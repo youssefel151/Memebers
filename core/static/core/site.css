@@ -216,6 +216,13 @@ img,video{max-width:100%}.page input,.page select,.page textarea{min-height:46px
 .workspace-app .page .form-card{max-width:700px}
 .workspace-app .footer{max-width:none;margin:0;padding:18px clamp(22px,4vw,58px) 26px;background:#fff;border-top:1px solid #e5e8f1}
 .workspace-backdrop{display:none}
+.join-callout{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:22px 0 0;padding:24px 28px;border:1px solid #e2e4f3;border-radius:22px;background:linear-gradient(110deg,rgba(140,120,242,.09),rgba(95,201,216,.1)),#fff;box-shadow:0 8px 24px rgba(14,20,49,.035)}
+.landing-page{padding-top:18px}
+.landing-page .join-callout{margin:0 0 28px}
+.join-callout h2{margin:7px 0 5px;font-size:clamp(20px,2.5vw,27px)}
+.join-callout p{margin:0;color:var(--muted);font-size:13px}
+.join-callout>.button{flex:0 0 auto;min-width:144px}
+html[data-theme="dark"] .join-callout{border-color:#303a63;background:linear-gradient(110deg,rgba(140,120,242,.13),rgba(95,201,216,.08)),#121a38}
 html[data-theme="dark"] .workspace-app{background:#0b1026}
 html[data-theme="dark"] .workspace-app .site-header,html[data-theme="dark"] .workspace-app .workspace-sidebar,html[data-theme="dark"] .workspace-app .footer{background:#121a38;border-color:#303a63}
 html[data-theme="dark"] .workspace-app .workspace-main{background:#0d142d}
@@ -243,4 +250,5 @@ html[data-theme="dark"] .workspace-sidebar-account{border-color:#293458}
   .workspace-app .page{min-height:calc(100vh - 130px);padding:27px 20px 42px}
   .workspace-app .footer{padding:17px 20px calc(22px + env(safe-area-inset-bottom))}
 }
+@media(max-width:600px){.landing-page{padding-top:12px}.landing-page .join-callout{margin-bottom:22px}.join-callout{align-items:stretch;flex-direction:column;gap:16px;margin-top:16px;padding:20px;border-radius:18px}.join-callout>.button{width:100%;min-height:46px}}
 @media(max-width:380px){.workspace-app .nav-wrap{gap:5px;padding-inline:9px}.workspace-app .brand{font-size:13px}.workspace-app .brand img{width:27px;height:27px}.workspace-app .mobile-menu-toggle,.workspace-app .nav-wrap>.theme-toggle,.workspace-app .nav-wrap>.notification-nav-button,.workspace-app .nav-wrap>.language-quick-toggle{width:34px;height:34px;flex-basis:34px}}
