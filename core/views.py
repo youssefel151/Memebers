@@ -43,6 +43,43 @@ def _email_link(request, path):
     return f"{email_site_url(request)}{path}"
 
 
+def _member_setup_url(request, user):
+    from django.contrib.auth.tokens import default_token_generator
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    return _email_link(request, f"/password/reset/{uid}/{token}/")
+
+
+def _send_member_welcome_email(request, user, *, initial_password_set=False):
+    setup_url = _member_setup_url(request, user)
+    language = request_language(request)
+    context = {
+        "first_name": user.first_name or user.get_username(),
+        "login_email": user.email or user.get_username(),
+        "signin_url": _email_link(request, "/login/"),
+        "setup_url": setup_url,
+        "site_url": email_site_url(request),
+        "language": language,
+        "initial_password_set": initial_password_set,
+    }
+    subject = "Your Orionex member account is ready" if language == "en" else "Votre compte membre Orionex est prêt"
+    text_body = render_to_string("core/emails/member_setup.txt", context)
+    html_body = render_to_string("core/emails/member_setup.html", context)
+    message = EmailMultiAlternatives(subject, text_body, None, [context["login_email"]])
+    message.attach_alternative(html_body, "text/html")
+    try:
+        sent = message.send() == 1
+    except Exception:
+        logger.error("Member welcome email delivery failed (user_id=%s).", user.pk)
+        return setup_url, False
+    if not sent:
+        logger.warning("Member welcome email was not accepted by the email backend (user_id=%s).", user.pk)
+    return setup_url, sent
+
+
 def _event_is_full(event, exclude_guest_id=None):
     if not event.capacity:
         return False
@@ -742,36 +779,20 @@ def add_member(request):
                     password=initial_password or secrets.token_urlsafe(32),
                     first_name=first,
                     last_name=last,
+                    is_active=True,
                 )
                 Member.objects.create(user=user, phone=phone)
-                setup_url = None
-                sent = 0
-                if not initial_password:
-                    from django.contrib.auth.tokens import default_token_generator
-                    from django.utils.http import urlsafe_base64_encode
-                    from django.utils.encoding import force_bytes
-                    setup_url = _email_link(request, f"/password/reset/{urlsafe_base64_encode(force_bytes(user.pk))}/{default_token_generator.make_token(user)}/")
-                    language = request_language(request)
-                    context = {"first_name": first, "setup_url": setup_url, "site_url": email_site_url(request), "language": language}
-                    subject = "Set up your Orionex member account" if language == "en" else "Configurez votre compte membre Orionex"
-                    text_body = render_to_string("core/emails/member_setup.txt", context)
-                    html_body = render_to_string("core/emails/member_setup.html", context)
-                    email_message = EmailMultiAlternatives(subject, text_body, None, [email])
-                    email_message.attach_alternative(html_body, "text/html")
-                    email_failed = False
-                    try:
-                        sent = email_message.send() == 1
-                        email_failed = not sent
-                    except Exception:
-                        email_failed = True
-                        logger.error("Member account setup email delivery failed (user_id=%s).", user.pk)
-                    if email_failed:
-                        messages.error(request, "Member account created, but the setup email could not be sent. Copy the setup link shown below and share it with the member.")
+                setup_url, sent = _send_member_welcome_email(
+                    request, user, initial_password_set=bool(initial_password)
+                )
+                email_failed = not sent
+                if email_failed:
+                    messages.error(request, "Member account created, but the welcome email could not be sent. Copy the setup link shown below and share it with the member.")
                 created = {
                     "name": f"{first} {last}".strip(),
                     "email": email,
                     "sent": sent,
-                    "email_failed": email_failed if setup_url else False,
+                    "email_failed": email_failed,
                     "setup_url": setup_url,
                     "password_set": bool(initial_password),
                     "console_email": "console.EmailBackend" in settings.EMAIL_BACKEND,
@@ -783,6 +804,21 @@ def add_member(request):
         "core/add_member.html",
         {"error": error, "created": created, "values": values},
     )
+
+
+@capability_required("can_manage_members")
+@require_POST
+def resend_member_welcome_email(request, member_id):
+    member = get_object_or_404(Member.objects.select_related("user"), pk=member_id)
+    setup_url, sent = _send_member_welcome_email(request, member.user)
+    if sent:
+        if "console.EmailBackend" in settings.EMAIL_BACKEND:
+            messages.warning(request, f"The local console backend did not deliver a welcome email to {member.user.email or member.user.username}. Share this password setup link: {setup_url}")
+        else:
+            messages.success(request, f"Welcome email sent to {member.user.email or member.user.username}.")
+    else:
+        messages.error(request, f"Welcome email could not be sent to {member.user.email or member.user.username}. Copy and share this setup link: {setup_url}")
+    return redirect("members")
 
 
 def _notify_members(title, message, url):

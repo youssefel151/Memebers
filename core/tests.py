@@ -1,6 +1,7 @@
 import json
 from datetime import timedelta
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 from django.contrib import admin
 from django.core import mail
@@ -252,8 +253,15 @@ class AccountAndGuestEmailTests(TestCase):
         message = mail.outbox[0]
         self.assertEqual(message.to, ["samira@example.com"])
         self.assertIn("https://orionex.example/password/reset/", message.body)
-        self.assertIn("Set up my password", message.alternatives[0][0])
+        self.assertIn("samira@example.com", message.body)
+        self.assertIn("https://orionex.example/login/", message.body)
+        self.assertIn("Set or reset my password", message.alternatives[0][0])
         self.assertTrue(response.context["created"]["setup_url"].startswith("https://orionex.example/"))
+        reset_path = urlsplit(response.context["created"]["setup_url"]).path
+        self.client.logout()
+        reset_response = self.client.get(reset_path, follow=True)
+        self.assertEqual(reset_response.status_code, 200)
+        self.assertTrue(reset_response.redirect_chain)
 
     @patch("core.views.EmailMultiAlternatives.send", side_effect=OSError("SMTP unavailable"))
     def test_member_setup_email_failure_keeps_account_and_link(self, _send):
@@ -263,5 +271,48 @@ class AccountAndGuestEmailTests(TestCase):
 
         member_user = User.objects.get(username="samira@example.com")
         self.assertTrue(Member.objects.filter(user=member_user).exists())
+        self.assertTrue(member_user.is_active)
         self.assertTrue(response.context["created"]["setup_url"])
-        self.assertTrue(any("setup email could not be sent" in str(message) for message in response.context["messages"]))
+        self.assertTrue(any("welcome email could not be sent" in str(message) for message in response.context["messages"]))
+
+    def test_initial_password_still_sends_email_without_disclosing_password(self):
+        password = "Z7$qT4!pL9#v"
+        response = self.client.post("/members/add/", {
+            "first_name": "Nadia", "last_name": "Member", "email": "nadia@example.com", "phone": "",
+            "initial_password": password, "password_confirmation": password,
+        })
+
+        user = User.objects.get(username="nadia@example.com")
+        self.assertTrue(user.is_active)
+        self.assertTrue(Member.objects.filter(user=user).exists())
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertIn("nadia@example.com", message.body)
+        self.assertIn("password the admin shared with you", message.body)
+        self.assertNotIn(password, message.body)
+        self.assertNotIn(password, message.alternatives[0][0])
+        self.assertIn("nadia@example.com", message.alternatives[0][0])
+        self.assertTrue(response.context["created"]["setup_url"])
+
+    def test_resend_welcome_email_requires_member_management_capability(self):
+        target_user = User.objects.create_user("target@example.com", password="a-long-test-password")
+        target_member = Member.objects.create(user=target_user)
+        member_user = User.objects.create_user("limited@example.com", password="a-long-test-password")
+        Member.objects.create(user=member_user)
+        self.client.force_login(member_user)
+
+        response = self.client.post(f"/members/{target_member.pk}/resend-welcome/")
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_resend_welcome_email_sends_to_member(self):
+        target_user = User.objects.create_user("target@example.com", password="a-long-test-password")
+        target_member = Member.objects.create(user=target_user)
+
+        response = self.client.post(f"/members/{target_member.pk}/resend-welcome/")
+
+        self.assertRedirects(response, "/members/")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["target@example.com"])
+        self.assertIn("target@example.com", mail.outbox[0].body)

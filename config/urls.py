@@ -29,6 +29,7 @@ urlpatterns = [
     path('responsibilities/', views.responsibilities_list, name='responsibilities'),
     path('responsibilities/<int:responsibility_id>/delete/', views.responsibility_delete, name='responsibility_delete'),
     path('members/<int:member_id>/remove/', views.member_remove, name='member_remove'),
+    path('members/<int:member_id>/resend-welcome/', views.resend_member_welcome_email, name='resend_member_welcome'),
     path('guests/', views.guests_list, name='guests'),
     path('events/', views.event_management, name='events'),
     path('events/new/', views.event_edit, name='event_new'),

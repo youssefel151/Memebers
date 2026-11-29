@@ -1,11 +1,19 @@
 {% if language == "fr" %}Bonjour {{ first_name }},
 
-Votre compte membre Orionex est prêt. Choisissez votre mot de passe avec ce lien :
-{{ setup_url }}
+Votre compte membre Orionex est prêt.
+E-mail de connexion : {{ login_email }}
+Page de connexion : {{ signin_url }}
+
+{% if initial_password_set %}Connectez-vous avec le mot de passe que l'administrateur vous a communiqué, ou utilisez le lien ci-dessous pour choisir votre propre mot de passe.{% else %}Utilisez le lien ci-dessous pour choisir votre mot de passe.{% endif %}
+Choisir ou réinitialiser mon mot de passe : {{ setup_url }}
 
 L'équipe Orionex{% else %}Hello {{ first_name }},
 
-Your Orionex member account is ready. Set your password using this link:
-{{ setup_url }}
+Your Orionex member account is ready.
+Login email: {{ login_email }}
+Sign-in page: {{ signin_url }}
+
+{% if initial_password_set %}Sign in with the password the admin shared with you, or use the link below to choose your own password.{% else %}Use the link below to choose your password.{% endif %}
+Set or reset my password: {{ setup_url }}
 
 The Orionex team{% endif %}
