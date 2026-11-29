@@ -1,0 +1,19 @@
+{% if language == "fr" %}Bonjour {{ guest_name }},
+
+Votre demande pour « {{ event_title }} » a été approuvée.
+Date et heure : {{ event_time|date:"d/m/Y H:i" }} (Africa/Casablanca)
+
+Ouvrez votre invitation et votre QR code :
+{{ invitation_url }}
+
+Veuillez présenter le QR code à l'entrée.
+L'équipe Orionex{% else %}Hello {{ guest_name }},
+
+Your registration for “{{ event_title }}” has been approved.
+Date and time: {{ event_time|date:"d/m/Y H:i" }} (Africa/Casablanca)
+
+Open your invitation and QR code:
+{{ invitation_url }}
+
+Please show the QR code at the entrance.
+The Orionex team{% endif %}

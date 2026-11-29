@@ -1,0 +1,32 @@
+from django.contrib.auth import views as auth_views
+from django.http import HttpResponseRedirect
+
+from .emailing import password_reset_site_context, request_language
+
+
+class OrionexPasswordResetView(auth_views.PasswordResetView):
+    """Django's standard non-disclosing reset flow with bilingual HTML email."""
+
+    def form_valid(self, form):
+        site_context = password_reset_site_context(self.request)
+        extra_email_context = {
+            **(self.extra_email_context or {}),
+            "language": request_language(self.request),
+        }
+        site_url = site_context.get("site_url")
+        if not site_url:
+            site_url = self.request.build_absolute_uri("/").rstrip("/")
+        extra_email_context["site_url"] = site_url
+
+        form.save(
+            use_https=site_context.get("use_https", self.request.is_secure()),
+            token_generator=self.token_generator,
+            from_email=self.from_email,
+            email_template_name=self.email_template_name,
+            subject_template_name=self.subject_template_name,
+            request=self.request,
+            html_email_template_name=self.html_email_template_name,
+            extra_email_context=extra_email_context,
+            domain_override=site_context.get("domain_override"),
+        )
+        return HttpResponseRedirect(self.get_success_url())

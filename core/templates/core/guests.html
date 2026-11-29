@@ -29,7 +29,7 @@
               <div class="guest-actions">
                 {% if row.guest.status == "pending" or row.guest.status == "rejected" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><button class="button button-small" type="submit" name="action" value="approve">Approve guest</button></form>{% endif %}
                 {% if row.guest.status == "pending" or row.guest.status == "approved" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><button class="button button-outline button-small" type="submit" name="action" value="reject">{% if row.guest.status == "approved" %}Revoke approval{% else %}Decline{% endif %}</button></form>{% endif %}
-                {% if row.link %}<a class="admin-link" href="{{ row.link }}">Open invitation </a>{% endif %}
+                {% if row.link %}<a class="admin-link" href="{{ row.link }}">Open invitation</a><button class="button button-outline button-small" type="button" data-copy-invitation="{{ row.link }}">Copy invitation link</button>{% endif %}
                 {% if row.mailto %}<a class="admin-link" href="{{ row.mailto }}">Prepare email </a>{% endif %}
               </div>
             </article>
@@ -41,3 +41,13 @@
   </div>
 </main>
 {% endblock %}
+{% block scripts %}<script>
+document.querySelectorAll('[data-copy-invitation]').forEach((button) => {
+  button.addEventListener('click', async () => {
+    const link = button.dataset.copyInvitation;
+    try { await navigator.clipboard.writeText(link); }
+    catch { const field = document.createElement('textarea'); field.value = link; document.body.appendChild(field); field.select(); document.execCommand('copy'); field.remove(); }
+    button.textContent = 'Link copied';
+  });
+});
+</script>{% endblock %}

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="{{ language }}">
+<body style="margin:0;background:#f4f6fb;color:#11162f;font-family:Arial,Helvetica,sans-serif;">
+  <div style="max-width:600px;margin:32px auto;padding:0 16px;"><div style="background:#fff;border:1px solid #e2e6f0;border-radius:18px;padding:32px;">
+    <p style="margin:0 0 20px;color:#686fe6;font-weight:700;letter-spacing:2px;">ORIONEX</p>
+    {% if language == "fr" %}<h1 style="font-size:24px;">Bienvenue chez Orionex</h1><p>Bonjour {{ first_name }}, votre compte membre est prêt. Utilisez le bouton ci-dessous pour choisir votre mot de passe.</p>{% else %}<h1 style="font-size:24px;">Welcome to Orionex</h1><p>Hello {{ first_name }}, your member account is ready. Use the button below to set your password.</p>{% endif %}
+    <p style="margin:28px 0;"><a href="{{ setup_url }}" style="display:inline-block;padding:13px 22px;border-radius:999px;background:#686fe6;color:#fff;text-decoration:none;font-weight:700;">{% if language == "fr" %}Configurer mon mot de passe{% else %}Set up my password{% endif %}</a></p>
+    <p style="margin-top:28px;">{% if language == "fr" %}L'équipe Orionex{% else %}The Orionex team{% endif %}</p>
+  </div></div>
+</body>
+</html>

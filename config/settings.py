@@ -173,6 +173,7 @@ EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'true').lower() == 'true'
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Orionex <noreply@orionex.local>')
+SITE_URL = os.environ.get('SITE_URL', '').rstrip('/')
 
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/home/'

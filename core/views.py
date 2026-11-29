@@ -4,6 +4,7 @@ import logging
 from urllib.parse import quote
 import secrets
 import csv
+from zoneinfo import ZoneInfo
 
 import qrcode
 from django.contrib.auth.decorators import login_required
@@ -12,7 +13,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib import messages
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.core.validators import validate_email
-from django.core.mail import EmailMultiAlternatives, send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q, Sum, Prefetch
@@ -26,6 +27,7 @@ from django.views.decorators.cache import never_cache
 from .models import Member, Event, Attendance, Announcement, Message, Guest, EventRegistration, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry
 from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm
 from .permissions import CAPABILITIES, capability_required, has_capability
+from .emailing import email_site_url, request_language
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +37,10 @@ def _qr_png(text):
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return HttpResponse(buf.getvalue(), content_type="image/png")
+
+
+def _email_link(request, path):
+    return f"{email_site_url(request)}{path}"
 
 
 def _event_is_full(event, exclude_guest_id=None):
@@ -286,12 +292,37 @@ def guests_list(request):
                 guest.status = "approved"
                 guest.save(update_fields=["status"])
             sent = False
+            email_failed = False
             if guest.email:
-                link = request.build_absolute_uri(f"/invite/{guest.qr_token}/")
-                body = f"Hello {guest.name},\n\nYour request for {guest.event.title} has been approved. Event time: {timezone.localtime(guest.event.date):%d/%m/%Y %H:%M}.\nYour invitation and QR pass: {link}\n\nPlease show the QR at the entrance."
-                sent = send_mail(f"Your invitation: {guest.event.title}", body, None, [guest.email], fail_silently=True)
-            mail_result = (" Invitation email was written to the application console; configure SMTP to deliver it." if sent and "console.EmailBackend" in settings.EMAIL_BACKEND else " Invitation email sent." if sent else " Email could not be sent; use the invitation link below." if guest.email else "")
-            messages.success(request, f"{guest.name} is approved." + mail_result)
+                invitation_url = _email_link(request, f"/invite/{guest.qr_token}/")
+                event_time = timezone.localtime(guest.event.date, ZoneInfo("Africa/Casablanca"))
+                language = request_language(request)
+                context = {
+                    "guest_name": guest.name,
+                    "event_title": guest.event.title,
+                    "event_time": event_time,
+                    "invitation_url": invitation_url,
+                    "site_url": email_site_url(request),
+                    "language": language,
+                }
+                subject = ("Your invitation: " if language == "en" else "Votre invitation : ") + guest.event.title
+                text_body = render_to_string("core/emails/guest_approval.txt", context)
+                html_body = render_to_string("core/emails/guest_approval.html", context)
+                email = EmailMultiAlternatives(subject, text_body, None, [guest.email])
+                email.attach_alternative(html_body, "text/html")
+                try:
+                    sent = email.send() == 1
+                    email_failed = not sent
+                except Exception:
+                    email_failed = True
+                    logger.error("Guest approval email delivery failed (guest_id=%s).", guest.pk)
+            messages.success(request, f"{guest.name} is approved." + (
+                " Invitation email was written to the application console; configure SMTP to deliver it."
+                if sent and "console.EmailBackend" in settings.EMAIL_BACKEND else
+                " Invitation email sent." if sent else ""
+            ))
+            if email_failed:
+                messages.error(request, "Guest approved, but the invitation email could not be sent. Use the invitation link shown below.")
         elif action == "reject":
             guest.status = "rejected"
             guest.save(update_fields=["status"])
@@ -317,7 +348,7 @@ def guests_list(request):
         page = Paginator(event_guests, 25).get_page(request.GET.get(f"page_{event.id}"))
         rows = []
         for guest in page:
-            link = request.build_absolute_uri(f"/invite/{guest.qr_token}/") if guest.status == "approved" else ""
+            link = _email_link(request, f"/invite/{guest.qr_token}/") if guest.status == "approved" else ""
             mailto = ""
             if link and guest.email:
                 subject = f"Your invitation: {guest.event.title}"
@@ -719,12 +750,28 @@ def add_member(request):
                     from django.contrib.auth.tokens import default_token_generator
                     from django.utils.http import urlsafe_base64_encode
                     from django.utils.encoding import force_bytes
-                    setup_url = request.build_absolute_uri(f"/password/reset/{urlsafe_base64_encode(force_bytes(user.pk))}/{default_token_generator.make_token(user)}/")
-                    sent = send_mail("Set up your Orionex member account", f"Hello {first},\n\nYour member account is ready. Set your password using this one-time link:\n{setup_url}\n", None, [email], fail_silently=True)
+                    setup_url = _email_link(request, f"/password/reset/{urlsafe_base64_encode(force_bytes(user.pk))}/{default_token_generator.make_token(user)}/")
+                    language = request_language(request)
+                    context = {"first_name": first, "setup_url": setup_url, "site_url": email_site_url(request), "language": language}
+                    subject = "Set up your Orionex member account" if language == "en" else "Configurez votre compte membre Orionex"
+                    text_body = render_to_string("core/emails/member_setup.txt", context)
+                    html_body = render_to_string("core/emails/member_setup.html", context)
+                    email_message = EmailMultiAlternatives(subject, text_body, None, [email])
+                    email_message.attach_alternative(html_body, "text/html")
+                    email_failed = False
+                    try:
+                        sent = email_message.send() == 1
+                        email_failed = not sent
+                    except Exception:
+                        email_failed = True
+                        logger.error("Member account setup email delivery failed (user_id=%s).", user.pk)
+                    if email_failed:
+                        messages.error(request, "Member account created, but the setup email could not be sent. Copy the setup link shown below and share it with the member.")
                 created = {
                     "name": f"{first} {last}".strip(),
                     "email": email,
                     "sent": sent,
+                    "email_failed": email_failed if setup_url else False,
                     "setup_url": setup_url,
                     "password_set": bool(initial_password),
                     "console_email": "console.EmailBackend" in settings.EMAIL_BACKEND,

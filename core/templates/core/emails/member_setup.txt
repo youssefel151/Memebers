@@ -1,0 +1,11 @@
+{% if language == "fr" %}Bonjour {{ first_name }},
+
+Votre compte membre Orionex est prêt. Choisissez votre mot de passe avec ce lien :
+{{ setup_url }}
+
+L'équipe Orionex{% else %}Hello {{ first_name }},
+
+Your Orionex member account is ready. Set your password using this link:
+{{ setup_url }}
+
+The Orionex team{% endif %}

@@ -177,3 +177,91 @@ class JoinApplicationEmailTests(TestCase):
             str(message) == "Application updated, but the email could not be sent."
             for message in response.context["messages"]
         ))
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    SITE_URL="https://orionex.example",
+)
+class AccountAndGuestEmailTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user("email-admin@example.com", password="a-long-test-password", is_staff=True)
+        Member.objects.create(user=self.admin, can_manage_guests=True, can_manage_members=True)
+        self.client.force_login(self.admin)
+        self.event = Event.objects.create(
+            title="Orionex Open Day",
+            date=timezone.now() + timedelta(days=3),
+        )
+
+    def test_password_reset_sends_text_and_html_for_existing_user(self):
+        user = User.objects.create_user("reset@example.com", email="reset@example.com", password="a-long-test-password")
+
+        response = self.client.post("/password/reset/", {"email": user.email})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, [user.email])
+        self.assertIn("https://orionex.example/password/reset/", message.body)
+        self.assertIn("ignore this email", message.body)
+        self.assertEqual(message.alternatives[0][1], "text/html")
+        self.assertIn("Choose a new password", message.alternatives[0][0])
+
+    def test_password_reset_does_not_send_for_unknown_email(self):
+        response = self.client.post("/password/reset/", {"email": "unknown@example.com"})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_guest_approval_sends_bilingual_capable_multipart_invitation(self):
+        guest = Guest.objects.create(event=self.event, name="Leila Guest", email="leila@example.com")
+
+        response = self.client.post("/guests/", {"guest_id": guest.pk, "action": "approve"})
+
+        self.assertRedirects(response, "/guests/")
+        guest.refresh_from_db()
+        self.assertEqual(guest.status, "approved")
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        invite_url = f"https://orionex.example/invite/{guest.qr_token}/"
+        self.assertIn(invite_url, message.body)
+        self.assertIn("Orionex Open Day", message.body)
+        self.assertIn("Please show the QR code at the entrance.", message.body)
+        self.assertIn(invite_url, message.alternatives[0][0])
+        self.assertEqual(message.alternatives[0][1], "text/html")
+
+    @patch("core.views.EmailMultiAlternatives.send", side_effect=OSError("SMTP unavailable"))
+    def test_guest_email_failure_keeps_approval_and_shows_message(self, _send):
+        guest = Guest.objects.create(event=self.event, name="Leila Guest", email="leila@example.com")
+
+        response = self.client.post("/guests/", {"guest_id": guest.pk, "action": "approve"}, follow=True)
+
+        guest.refresh_from_db()
+        self.assertEqual(guest.status, "approved")
+        self.assertTrue(any("invitation email could not be sent" in str(message) for message in response.context["messages"]))
+        self.assertContains(response, f"/invite/{guest.qr_token}/")
+
+    def test_member_setup_sends_email_with_site_url(self):
+        response = self.client.post("/members/add/", {
+            "first_name": "Samira", "last_name": "Member", "email": "samira@example.com", "phone": "",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        User.objects.get(username="samira@example.com")
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ["samira@example.com"])
+        self.assertIn("https://orionex.example/password/reset/", message.body)
+        self.assertIn("Set up my password", message.alternatives[0][0])
+        self.assertTrue(response.context["created"]["setup_url"].startswith("https://orionex.example/"))
+
+    @patch("core.views.EmailMultiAlternatives.send", side_effect=OSError("SMTP unavailable"))
+    def test_member_setup_email_failure_keeps_account_and_link(self, _send):
+        response = self.client.post("/members/add/", {
+            "first_name": "Samira", "last_name": "Member", "email": "samira@example.com", "phone": "",
+        }, follow=True)
+
+        member_user = User.objects.get(username="samira@example.com")
+        self.assertTrue(Member.objects.filter(user=member_user).exists())
+        self.assertTrue(response.context["created"]["setup_url"])
+        self.assertTrue(any("setup email could not be sent" in str(message) for message in response.context["messages"]))
