@@ -264,6 +264,10 @@
   };
 
   let activeLanguage = "en";
+  const persistLanguageForServer = (language) => {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `orionex-language=${language}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+  };
   const applyLanguage = (language) => {
     const lang = language === "fr" ? "fr" : "en";
     activeLanguage = lang;
@@ -309,6 +313,7 @@
     let preferred = "en";
     try { preferred = localStorage.getItem("orionex-language") || "en"; } catch (error) {}
     applyLanguage(preferred);
+    persistLanguageForServer(activeLanguage);
     const observer = new MutationObserver((records) => {
       let needsRefresh = false;
       records.forEach((record) => {
@@ -329,6 +334,7 @@
     picker?.addEventListener("change", () => {
       const language = picker.value === "fr" ? "fr" : "en";
       try { localStorage.setItem("orionex-language", language); } catch (error) {}
+      persistLanguageForServer(language);
       document.body.classList.add("language-switching");
       applyLanguage(language);
       window.setTimeout(() => document.body.classList.remove("language-switching"), 140);

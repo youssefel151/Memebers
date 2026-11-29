@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="{{ language }}">
+  <body style="margin:0;padding:0;background:#f6f7fb;font-family:Arial,Helvetica,sans-serif;color:#151a31;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f7fb;padding:32px 12px;">
+      <tr><td align="center">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e6e8f0;border-radius:18px;overflow:hidden;">
+          <tr><td style="padding:24px 30px;background:#0b1026;color:#ffffff;font-size:19px;font-weight:700;letter-spacing:2px;">ORION<span style="color:#8c78f2;">EX</span></td></tr>
+          <tr><td style="padding:32px 30px 20px;">
+            {% if language == "fr" %}
+              <p style="margin:0 0 12px;color:#6673bc;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;">Candidature Orionex</p>
+              <h1 style="margin:0 0 18px;color:#151a31;font-size:26px;line-height:1.25;">Votre candidature</h1>
+              <p style="margin:0 0 14px;font-size:16px;line-height:1.65;">Bonjour {{ first_name }},</p>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.7;">Nous vous remercions d’avoir présenté votre candidature pour rejoindre Orionex. Après examen, nous ne pouvons malheureusement pas vous proposer une adhésion pour le moment.</p>
+              <p style="margin:0 0 22px;font-size:15px;line-height:1.7;">Merci de l’intérêt que vous portez à notre communauté. Nous vous souhaitons le meilleur pour la suite.</p>
+              <p style="margin:0;font-size:15px;line-height:1.7;">Cordialement,<br><strong>L’équipe Orionex</strong></p>
+            {% else %}
+              <p style="margin:0 0 12px;color:#6673bc;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;">Orionex application</p>
+              <h1 style="margin:0 0 18px;color:#151a31;font-size:26px;line-height:1.25;">An update on your application</h1>
+              <p style="margin:0 0 14px;font-size:16px;line-height:1.65;">Hello {{ first_name }},</p>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.7;">Thank you for applying to join Orionex. After careful review, we’re sorry that we’re unable to offer you membership at this time.</p>
+              <p style="margin:0 0 22px;font-size:15px;line-height:1.7;">We appreciate your interest in our community and wish you all the best.</p>
+              <p style="margin:0;font-size:15px;line-height:1.7;">Kind regards,<br><strong>The Orionex team</strong></p>
+            {% endif %}
+          </td></tr>
+          <tr><td style="padding:16px 30px;background:#f8f8fc;color:#71778d;font-size:12px;line-height:1.5;">Orionex · Beyond theory, building the future.</td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>

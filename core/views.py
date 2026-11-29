@@ -1,5 +1,6 @@
 import io
 import json
+import logging
 from urllib.parse import quote
 import secrets
 import csv
@@ -11,19 +12,22 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib import messages
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.core.validators import validate_email
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives, send_mail
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q, Sum, Prefetch
 from django.core.paginator import Paginator
 from django.http import HttpResponse, Http404, JsonResponse, FileResponse
 from django.shortcuts import render, redirect, get_object_or_404
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.views.decorators.cache import never_cache
 from .models import Member, Event, Attendance, Announcement, Message, Guest, EventRegistration, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry
 from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm
 from .permissions import CAPABILITIES, capability_required, has_capability
+
+logger = logging.getLogger(__name__)
 
 
 def _qr_png(text):
@@ -1035,20 +1039,40 @@ def applications(request):
             item.delete()
             messages.success(request, "Join application removed.")
             return redirect("applications")
-        status = request.POST.get("status")
-        if status not in {"accepted", "rejected", "pending"}:
+        new_status = request.POST.get("status")
+        if new_status not in {"accepted", "rejected", "pending"}:
             raise Http404
-        item.status = status
+        old_status = item.status
+        item.status = new_status
         item.save(update_fields=["status"])
-        if item.email:
-            send_mail(
-                f"Orionex membership application: {item.get_status_display()}",
-                f"Hello {item.first_name},\n\nYour application to join Orionex has been marked as {item.get_status_display().lower()}. The club team will follow up with you if more information is needed.\n",
-                None,
-                [item.email],
-                fail_silently=True,
-            )
-        messages.success(request, f"Application updated to {item.get_status_display().lower()}.")
+        should_email = old_status != new_status and new_status in {"accepted", "rejected"}
+        if should_email:
+            language = getattr(request, "LANGUAGE_CODE", None) or request.COOKIES.get("orionex-language", "en")
+            language = "fr" if str(language).lower().startswith("fr") else "en"
+            email_templates = {
+                "accepted": ("Welcome to Orionex!" if language == "en" else "Bienvenue chez Orionex !", "accepted"),
+                "rejected": ("An update on your Orionex application" if language == "en" else "Votre candidature à Orionex", "rejected"),
+            }
+            subject, template_name = email_templates[new_status]
+            context = {"first_name": item.first_name, "language": language}
+            try:
+                text_body = render_to_string(f"core/emails/application_{template_name}.txt", context)
+                html_body = render_to_string(f"core/emails/application_{template_name}.html", context)
+                email = EmailMultiAlternatives(subject, text_body, settings.DEFAULT_FROM_EMAIL, [item.email])
+                email.attach_alternative(html_body, "text/html")
+                if email.send() != 1:
+                    raise RuntimeError("The email backend did not deliver the application status message.")
+            except Exception:
+                logger.exception(
+                    "Failed to email application status update (application_id=%s, status=%s)",
+                    item.pk,
+                    new_status,
+                )
+                messages.error(request, "Application updated, but the email could not be sent.")
+            else:
+                messages.success(request, f"Application updated to {item.get_status_display().lower()}.")
+        else:
+            messages.success(request, f"Application updated to {item.get_status_display().lower()}.")
         return redirect("applications")
     return render(request, "core/applications.html", {"applications": JoinApplication.objects.all()})
 

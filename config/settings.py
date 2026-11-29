@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 from django.core.exceptions import ImproperlyConfigured
 import dj_database_url
 
@@ -84,7 +85,13 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASE_URL = os.environ.get('DATABASE_URL')
+RUNNING_DJANGO_TESTS = len(sys.argv) > 1 and sys.argv[1] == 'test'
+if RUNNING_DJANGO_TESTS:
+    # Keep test runs isolated from the configured application/Neon database.
+    # Set DJANGO_TEST_DATABASE_URL only when PostgreSQL-specific tests are needed.
+    DATABASE_URL = os.environ.get('DJANGO_TEST_DATABASE_URL')
+else:
+    DATABASE_URL = os.environ.get('DATABASE_URL')
 
 if DATABASE_URL:
     DATABASES = {
@@ -102,7 +109,7 @@ else:
         }
     }
 
-if not DEBUG and DATABASES['default']['ENGINE'].endswith('sqlite3'):
+if not RUNNING_DJANGO_TESTS and not DEBUG and DATABASES['default']['ENGINE'].endswith('sqlite3'):
     raise ImproperlyConfigured(
         'Configure PostgreSQL using DATABASE_URL.'
     )

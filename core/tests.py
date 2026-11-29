@@ -1,14 +1,16 @@
 import json
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib import admin
+from django.core import mail
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from .admin import GuestAdmin
 from .forms import EventForm
-from .models import Attendance, Event, EventRegistration, Guest, Member
+from .models import Attendance, Event, EventRegistration, Guest, JoinApplication, Member
 from .views import _safe_csv_cell
 
 
@@ -108,3 +110,70 @@ class CheckInAndExportTests(TestCase):
         self.assertEqual(_safe_csv_cell("=1+1"), "'=1+1")
         self.assertEqual(_safe_csv_cell("  @SUM(A1:A2)"), "'  @SUM(A1:A2)")
         self.assertEqual(_safe_csv_cell("ordinary name"), "ordinary name")
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class JoinApplicationEmailTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user("applications@example.com", password="a-long-test-password")
+        Member.objects.create(user=self.admin, can_manage_applications=True)
+        self.application = JoinApplication.objects.create(
+            first_name="Amine",
+            last_name="Example",
+            email="amine@example.com",
+            department="Engineering",
+            motivation="I would like to join.",
+        )
+        self.client.force_login(self.admin)
+
+    def update_status(self, status, **extra):
+        return self.client.post(
+            "/applications/",
+            {"application_id": self.application.pk, "status": status},
+            **extra,
+        )
+
+    def test_accept_sends_plain_text_and_html_email(self):
+        response = self.update_status("accepted")
+
+        self.assertRedirects(response, "/applications/")
+        self.application.refresh_from_db()
+        self.assertEqual(self.application.status, "accepted")
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, "Welcome to Orionex!")
+        self.assertEqual(message.to, ["amine@example.com"])
+        self.assertIn("Hello Amine", message.body)
+        self.assertIn("set up your member account", message.body)
+        self.assertEqual(len(message.alternatives), 1)
+        self.assertEqual(message.alternatives[0][1], "text/html")
+        self.assertIn("Welcome to Orionex!", message.alternatives[0][0])
+
+    def test_french_language_cookie_selects_french_email(self):
+        self.client.cookies["orionex-language"] = "fr"
+
+        self.update_status("accepted")
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "Bienvenue chez Orionex !")
+        self.assertIn("Bonjour Amine", mail.outbox[0].body)
+        self.assertIn("Bienvenue chez Orionex", mail.outbox[0].alternatives[0][0])
+
+    def test_unchanged_status_does_not_send_email(self):
+        self.application.status = "accepted"
+        self.application.save(update_fields=["status"])
+
+        self.update_status("accepted")
+
+        self.assertEqual(len(mail.outbox), 0)
+
+    @patch("core.views.EmailMultiAlternatives.send", side_effect=OSError("SMTP unavailable"))
+    def test_email_failure_keeps_status_and_shows_admin_message(self, _send):
+        response = self.update_status("accepted", follow=True)
+
+        self.application.refresh_from_db()
+        self.assertEqual(self.application.status, "accepted")
+        self.assertTrue(any(
+            str(message) == "Application updated, but the email could not be sent."
+            for message in response.context["messages"]
+        ))

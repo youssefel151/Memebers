@@ -1,0 +1,17 @@
+{% if language == "fr" %}Bonjour {{ first_name }},
+
+Nous vous remercions d’avoir présenté votre candidature pour rejoindre Orionex. Après examen, nous ne pouvons malheureusement pas vous proposer une adhésion pour le moment.
+
+Merci de l’intérêt que vous portez à notre communauté. Nous vous souhaitons le meilleur pour la suite.
+
+Cordialement,
+L’équipe Orionex
+{% else %}Hello {{ first_name }},
+
+Thank you for applying to join Orionex. After careful review, we’re sorry that we’re unable to offer you membership at this time.
+
+We appreciate your interest in our community and wish you all the best.
+
+Kind regards,
+The Orionex team
+{% endif %}
