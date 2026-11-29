@@ -406,7 +406,8 @@ class AssignedApplicationReviewTests(TestCase):
         self.reviewer("unqualified@example.com", can_review=False)
 
         page = self.client.get("/applications/")
-        self.assertContains(page, "reviewer@example.com")
+        self.assertNotContains(page, "application-assignment-form")
+        self.assertNotContains(page, "reviewer@example.com")
         self.assertNotContains(page, "inactive-reviewer@example.com")
         self.assertNotContains(page, "unqualified@example.com")
         self.assertIn("can_review_assigned_applications", MemberPermissionsForm().fields)

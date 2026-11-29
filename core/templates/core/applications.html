@@ -43,12 +43,6 @@
               </select>
               <button class="button button-small" type="submit">Update</button>
             </form>
-            <form method="post" class="application-assignment-form">
-              {% csrf_token %}<input type="hidden" name="application_id" value="{{ item.id }}"><input type="hidden" name="action" value="assign">
-              <label for="application-assignee-{{ item.id }}">Assign reviewer</label>
-              <select id="application-assignee-{{ item.id }}" name="assigned_to"><option value="">Unassigned</option>{% for reviewer in assignable_members %}<option value="{{ reviewer.pk }}" {% if item.assigned_to_id == reviewer.pk %}selected{% endif %}>{{ reviewer.user.get_full_name|default:reviewer.user.username }}</option>{% endfor %}</select>
-              <button class="button button-outline button-small" type="submit">Save assignment</button>
-            </form>
             <details class="application-remove">
               <summary>Remove application</summary>
               <div class="application-remove-panel"><p>This permanently deletes the application and its submitted information.</p>
