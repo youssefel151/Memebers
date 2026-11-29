@@ -15,6 +15,7 @@ class Member(models.Model):
     public_team_visible = models.BooleanField(default=True)
     can_manage_members = models.BooleanField(default=False)
     can_manage_applications = models.BooleanField(default=False)
+    can_review_assigned_applications = models.BooleanField(default=False)
     can_manage_events = models.BooleanField(default=False)
     can_manage_guests = models.BooleanField(default=False)
     can_scan = models.BooleanField(default=False)
@@ -27,6 +28,7 @@ class Member(models.Model):
     can_access_messages = models.BooleanField(default=True)
     can_access_resources = models.BooleanField(default=True)
     can_access_notifications = models.BooleanField(default=True)
+    password_email_sent_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return self.user.get_full_name() or self.user.username
@@ -209,6 +211,12 @@ class JoinApplication(models.Model):
     motivation = models.TextField(max_length=3000)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
+    member = models.ForeignKey(
+        Member, on_delete=models.SET_NULL, null=True, blank=True, related_name="join_applications"
+    )
+    assigned_to = models.ForeignKey(
+        Member, on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_applications"
+    )
 
     class Meta:
         ordering = ["-created_at"]

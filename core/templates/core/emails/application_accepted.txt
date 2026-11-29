@@ -2,7 +2,9 @@
 
 Bienvenue dans la communauté Orionex ! Nous sommes ravis de vous accueillir.
 
-L’équipe du club vous contactera prochainement pour vous présenter les prochaines étapes. Vous recevrez également un lien pour configurer votre compte membre.
+L’équipe du club vous contactera prochainement pour vous présenter les prochaines étapes. L’équipe Orionex vous enverra bientôt un e-mail séparé pour configurer le mot de passe de votre compte membre.
+
+Découvrez Orionex : {{ site_url }}
 
 Chaleureusement,
 L’équipe Orionex
@@ -10,7 +12,9 @@ L’équipe Orionex
 
 Welcome to the Orionex community! We’re delighted that you’d like to join us.
 
-The club team will contact you soon to explain the next steps. You’ll also receive a separate link to set up your member account.
+The Orionex team will contact you soon with the next steps and will send a password setup email soon so you can set up your member account.
+
+Discover Orionex: {{ site_url }}
 
 Warmly,
 The Orionex team

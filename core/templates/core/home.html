@@ -22,7 +22,7 @@
       {% if capabilities.can_manage_guests %}<a href="/guests/">Guest requests <span>{{ admin_summary.pending_guests }} pending</span></a>{% endif %}
       {% if capabilities.can_manage_announcements %}<a href="/announcements/">Announcements</a>{% endif %}
       {% if capabilities.can_manage_members %}<a href="/members/">Manage members</a>{% endif %}
-      {% if capabilities.can_manage_applications %}<a href="/applications/">Join applications <span>{{ admin_summary.pending_applications }} pending</span></a>{% endif %}
+      {% if capabilities.can_manage_applications or capabilities.can_review_assigned_applications %}<a href="/applications/">Join applications <span>{{ admin_summary.pending_applications }} pending</span></a>{% endif %}
       {% if capabilities.can_manage_permissions %}<a href="/responsibilities/">Team responsibilities</a>{% endif %}
     </div>
   </section>

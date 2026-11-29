@@ -1,5 +1,6 @@
 from .permissions import CAPABILITIES, has_capability
 from .models import Notification, Message
+from .application_access import pending_applications_count
 
 
 def member_capabilities(request):
@@ -14,4 +15,5 @@ def member_capabilities(request):
         },
         "notification_unread": unread_notifications,
         "unread": unread_messages,
+        "pending_application_count": pending_applications_count(request.user),
     }

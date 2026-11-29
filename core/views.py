@@ -15,7 +15,7 @@ from django.core.exceptions import ValidationError, PermissionDenied
 from django.core.validators import validate_email
 from django.core.mail import EmailMultiAlternatives
 from django.conf import settings
-from django.db import transaction
+from django.db import transaction, IntegrityError
 from django.db.models import Q, Sum, Prefetch, Count
 from django.core.paginator import Paginator
 from django.http import HttpResponse, Http404, JsonResponse, FileResponse
@@ -28,6 +28,7 @@ from .models import Member, Event, Attendance, Announcement, Message, Guest, Eve
 from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm
 from .permissions import CAPABILITIES, capability_required, has_capability
 from .emailing import email_site_url, request_language
+from .application_access import application_access_level, applications_visible_to, pending_applications_count
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,43 @@ def _send_member_welcome_email(request, user, *, initial_password_set=False):
         return setup_url, False
     if not sent:
         logger.warning("Member welcome email was not accepted by the email backend (user_id=%s).", user.pk)
+    else:
+        Member.objects.filter(user=user).update(password_email_sent_at=timezone.now())
     return setup_url, sent
+
+
+def _create_or_link_application_member(application):
+    email = application.email.strip().lower()
+    existing_user = User.objects.filter(
+        Q(username__iexact=email) | Q(email__iexact=email)
+    ).order_by("pk").first()
+    user = existing_user
+    if user is None:
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=email,
+                    email=email,
+                    first_name=application.first_name,
+                    last_name=application.last_name,
+                    password=secrets.token_urlsafe(32),
+                    is_active=True,
+                )
+        except IntegrityError:
+            user = User.objects.filter(
+                Q(username__iexact=email) | Q(email__iexact=email)
+            ).order_by("pk").first()
+            if user is None:
+                raise
+
+    member = Member.objects.filter(user=user).first()
+    if member is not None:
+        return member
+    try:
+        with transaction.atomic():
+            return Member.objects.create(user=user, phone=application.phone)
+    except IntegrityError:
+        return Member.objects.get(user=user)
 
 
 def _event_is_full(event, exclude_guest_id=None):
@@ -247,14 +284,21 @@ def members_list(request):
     if query:
         members = members.filter(Q(user__first_name__icontains=query) | Q(user__last_name__icontains=query) | Q(user__email__icontains=query))
     page = Paginator(members, 25).get_page(request.GET.get("page"))
+    application_member_ids = set(JoinApplication.objects.filter(
+        member_id__in=[member.pk for member in page], member__isnull=False
+    ).values_list("member_id", flat=True))
     for member in page:
         member.permissions_form = MemberPermissionsForm(instance=member)
         member.has_full_admin_access = all(getattr(member, capability, False) for capability in CAPABILITIES)
+        member.new_from_application = member.pk in application_member_ids
+    setup_link = request.session.pop("member_password_setup_link", None)
     return render(request, "core/members.html", {
         "members": page,
         "query": query,
         "status_filter": status_filter,
         "member_counts": counts,
+        "setup_link": setup_link,
+        "language": request_language(request),
     })
 
 
@@ -711,8 +755,8 @@ def home(request):
         admin_summary["upcoming_events"] = Event.objects.filter(date__gte=timezone.now()).count()
     if has_capability(request.user, "can_manage_guests"):
         admin_summary["pending_guests"] = Guest.objects.filter(status="pending").count()
-    if has_capability(request.user, "can_manage_applications"):
-        admin_summary["pending_applications"] = JoinApplication.objects.filter(status="pending").count()
+    if has_capability(request.user, "can_manage_applications") or has_capability(request.user, "can_review_assigned_applications"):
+        admin_summary["pending_applications"] = pending_applications_count(request.user)
     if has_capability(request.user, "can_manage_announcements"):
         admin_summary["announcement_link"] = "/announcements/"
     return render(
@@ -725,7 +769,7 @@ def home(request):
 @login_required
 def manage_home(request):
     allowed = any(has_capability(request.user, capability) for capability in (
-        "can_manage_members", "can_manage_applications", "can_manage_events", "can_manage_guests", "can_scan", "can_manage_permissions",
+        "can_manage_members", "can_manage_applications", "can_review_assigned_applications", "can_manage_events", "can_manage_guests", "can_scan", "can_manage_permissions",
         "can_manage_announcements",
     ))
     if not allowed and not request.user.is_staff:
@@ -733,7 +777,7 @@ def manage_home(request):
     return render(request, "core/manage.html", {
         "upcoming_event_count": Event.objects.filter(date__gte=timezone.now()).count() if has_capability(request.user, "can_manage_events") else 0,
         "pending_guest_count": Guest.objects.filter(status="pending").count() if has_capability(request.user, "can_manage_guests") else 0,
-        "pending_application_count": JoinApplication.objects.filter(status="pending").count() if has_capability(request.user, "can_manage_applications") else 0,
+        "pending_application_count": pending_applications_count(request.user),
         "member_count": Member.objects.count() if has_capability(request.user, "can_manage_members") else 0,
     })
 
@@ -867,11 +911,13 @@ def resend_member_welcome_email(request, member_id):
     setup_url, sent = _send_member_welcome_email(request, member.user)
     if sent:
         if "console.EmailBackend" in settings.EMAIL_BACKEND:
-            messages.warning(request, f"The local console backend did not deliver a welcome email to {member.user.email or member.user.username}. Share this password setup link: {setup_url}")
+            request.session["member_password_setup_link"] = {"member_id": member.pk, "url": setup_url}
+            messages.warning(request, f"The local console backend did not deliver a password setup email to {member.user.email or member.user.username}. Copy the link below and share it manually.")
         else:
-            messages.success(request, f"Welcome email sent to {member.user.email or member.user.username}.")
+            messages.success(request, f"Password setup email sent to {member.user.email or member.user.username}.")
     else:
-        messages.error(request, f"Welcome email could not be sent to {member.user.email or member.user.username}. Copy and share this setup link: {setup_url}")
+        request.session["member_password_setup_link"] = {"member_id": member.pk, "url": setup_url}
+        messages.error(request, f"Password setup email could not be sent to {member.user.email or member.user.username}. Copy the link below and share it manually.")
     return redirect("members")
 
 
@@ -1168,30 +1214,84 @@ def apply_to_join(request):
     return render(request, "core/apply.html", {"form": form, "submitted": submitted})
 
 
-@capability_required("can_manage_applications")
+@capability_required("can_manage_applications", "can_review_assigned_applications")
 def applications(request):
+    access_level = application_access_level(request.user)
+    if access_level is None:
+        raise PermissionDenied
+
     if request.method == "POST":
-        item = get_object_or_404(JoinApplication, pk=request.POST.get("application_id"))
-        if request.POST.get("action") == "delete":
+        action = request.POST.get("action", "status")
+        if action in {"delete", "assign"} and access_level != "manager":
+            raise PermissionDenied
+
+        if action == "delete":
+            item = get_object_or_404(JoinApplication, pk=request.POST.get("application_id"))
             item.delete()
             messages.success(request, "Join application removed.")
             return redirect("applications")
+
+        if action == "assign":
+            item = get_object_or_404(JoinApplication, pk=request.POST.get("application_id"))
+            assigned_id = request.POST.get("assigned_to", "").strip()
+            assigned_member = None
+            if assigned_id:
+                assigned_member = Member.objects.filter(
+                    pk=assigned_id,
+                    user__is_active=True,
+                    can_review_assigned_applications=True,
+                ).select_related("user").first()
+                if assigned_member is None:
+                    messages.error(request, "Choose an active member who can review assigned applications.")
+                    return redirect("applications")
+            previous_assignee_id = item.assigned_to_id
+            item.assigned_to = assigned_member
+            item.save(update_fields=["assigned_to"])
+            if assigned_member and assigned_member.pk != previous_assignee_id:
+                Notification.objects.create(
+                    recipient=assigned_member.user,
+                    title="Join application assigned",
+                    message=f"Review the application from {item.first_name} {item.last_name}.",
+                    url="/applications/",
+                )
+            messages.success(request, "Application assignment updated.")
+            return redirect("applications")
+
         new_status = request.POST.get("status")
-        if new_status not in {"accepted", "rejected", "pending"}:
+        allowed_statuses = {"accepted", "rejected", "pending"} if access_level == "manager" else {"accepted", "rejected"}
+        if new_status not in allowed_statuses:
+            if access_level == "reviewer":
+                raise PermissionDenied
             raise Http404
-        old_status = item.status
-        item.status = new_status
-        item.save(update_fields=["status"])
+
+        with transaction.atomic():
+            item = get_object_or_404(
+                JoinApplication.objects.select_for_update(),
+                pk=request.POST.get("application_id"),
+            )
+            if access_level == "reviewer" and item.assigned_to_id != getattr(getattr(request.user, "member", None), "pk", None):
+                raise PermissionDenied
+            old_status = item.status
+            member_created_or_linked = False
+            if old_status != new_status and new_status == "accepted":
+                item.member = _create_or_link_application_member(item)
+                member_created_or_linked = True
+            item.status = new_status
+            item.save(update_fields=["status", "member"] if member_created_or_linked else ["status"])
+
         should_email = old_status != new_status and new_status in {"accepted", "rejected"}
         if should_email:
-            language = getattr(request, "LANGUAGE_CODE", None) or request.COOKIES.get("orionex-language", "en")
-            language = "fr" if str(language).lower().startswith("fr") else "en"
+            language = request_language(request)
             email_templates = {
                 "accepted": ("Welcome to Orionex!" if language == "en" else "Bienvenue chez Orionex !", "accepted"),
                 "rejected": ("An update on your Orionex application" if language == "en" else "Votre candidature à Orionex", "rejected"),
             }
             subject, template_name = email_templates[new_status]
-            context = {"first_name": item.first_name, "language": language}
+            context = {
+                "first_name": item.first_name,
+                "language": language,
+                "site_url": email_site_url(request),
+            }
             try:
                 text_body = render_to_string(f"core/emails/application_{template_name}.txt", context)
                 html_body = render_to_string(f"core/emails/application_{template_name}.html", context)
@@ -1205,13 +1305,43 @@ def applications(request):
                     item.pk,
                     new_status,
                 )
-                messages.error(request, "Application updated, but the email could not be sent.")
+                if new_status == "accepted":
+                    messages.error(request, "The member was added to the roster, but the acceptance email could not be sent.")
+                elif item.member_id:
+                    messages.error(request, "Application updated, but the email could not be sent. The member account remains on the roster.")
+                else:
+                    messages.error(request, "Application updated, but the email could not be sent.")
             else:
-                messages.success(request, f"Application updated to {item.get_status_display().lower()}.")
+                if new_status == "accepted":
+                    messages.success(request, "Application accepted and member added to the roster. Acceptance email sent.")
+                else:
+                    messages.success(request, "Application rejected. The member account remains on the roster." if item.member_id else "Application rejected and email sent.")
+        elif old_status != new_status and new_status in {"pending", "rejected"} and item.member_id:
+            messages.success(request, f"Application updated to {item.get_status_display().lower()}. The member account remains on the roster.")
         else:
             messages.success(request, f"Application updated to {item.get_status_display().lower()}.")
         return redirect("applications")
-    return render(request, "core/applications.html", {"applications": JoinApplication.objects.all()})
+
+    applications_qs = applications_visible_to(request.user).select_related("member__user", "assigned_to__user")
+    application_filter = request.GET.get("filter", "all")
+    if application_filter == "unassigned":
+        applications_qs = applications_qs.filter(assigned_to__isnull=True)
+    elif application_filter == "assigned_to_me":
+        applications_qs = applications_qs.filter(assigned_to__user=request.user)
+    elif application_filter in {"pending", "accepted", "rejected"}:
+        applications_qs = applications_qs.filter(status=application_filter)
+    else:
+        application_filter = "all"
+    assignable_members = Member.objects.filter(
+        user__is_active=True,
+        can_review_assigned_applications=True,
+    ).select_related("user").order_by("user__first_name", "user__last_name", "user__username") if access_level == "manager" else []
+    return render(request, "core/applications.html", {
+        "applications": applications_qs,
+        "access_level": access_level,
+        "assignable_members": assignable_members,
+        "application_filter": application_filter,
+    })
 
 
 @capability_required("can_manage_applications")

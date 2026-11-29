@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied
 CAPABILITIES = (
     "can_manage_members",
     "can_manage_applications",
+    "can_review_assigned_applications",
     "can_manage_events",
     "can_manage_guests",
     "can_scan",

@@ -10,8 +10,8 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from .admin import GuestAdmin
-from .forms import EventForm, ProjectForm, ResponsibilityForm, TaskForm
-from .models import Attendance, Event, EventRegistration, Guest, JoinApplication, Member
+from .forms import EventForm, MemberPermissionsForm, ProjectForm, ResponsibilityForm, TaskForm
+from .models import Attendance, Event, EventRegistration, Guest, JoinApplication, Member, Notification
 from .views import _safe_csv_cell
 
 
@@ -113,7 +113,7 @@ class CheckInAndExportTests(TestCase):
         self.assertEqual(_safe_csv_cell("ordinary name"), "ordinary name")
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", SITE_URL="https://orionex.example")
 class JoinApplicationEmailTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_user("applications@example.com", password="a-long-test-password")
@@ -140,12 +140,21 @@ class JoinApplicationEmailTests(TestCase):
         self.assertRedirects(response, "/applications/")
         self.application.refresh_from_db()
         self.assertEqual(self.application.status, "accepted")
+        self.assertIsNotNone(self.application.member_id)
+        linked_member = Member.objects.get(pk=self.application.member_id)
+        self.assertTrue(linked_member.user.is_active)
+        self.assertEqual(linked_member.user.username, "amine@example.com")
+        self.assertEqual(linked_member.user.email, "amine@example.com")
+        self.assertEqual(linked_member.user.first_name, "Amine")
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
         self.assertEqual(message.subject, "Welcome to Orionex!")
         self.assertEqual(message.to, ["amine@example.com"])
         self.assertIn("Hello Amine", message.body)
         self.assertIn("set up your member account", message.body)
+        self.assertIn("https://orionex.example", message.body)
+        self.assertNotIn("/password/reset/", message.body)
+        self.assertNotIn("/password/reset/", message.alternatives[0][0])
         self.assertEqual(len(message.alternatives), 1)
         self.assertEqual(message.alternatives[0][1], "text/html")
         self.assertIn("Welcome to Orionex!", message.alternatives[0][0])
@@ -168,14 +177,49 @@ class JoinApplicationEmailTests(TestCase):
 
         self.assertEqual(len(mail.outbox), 0)
 
+    def test_accepting_twice_creates_only_one_user_member_and_email(self):
+        self.update_status("accepted")
+        self.update_status("accepted")
+
+        self.application.refresh_from_db()
+        self.assertEqual(User.objects.filter(username="amine@example.com").count(), 1)
+        self.assertEqual(Member.objects.filter(user__username="amine@example.com").count(), 1)
+        self.assertIsNotNone(self.application.member_id)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_existing_user_and_member_are_reused(self):
+        existing_user = User.objects.create_user(
+            "amine@example.com", email="amine@example.com", password="a-long-test-password"
+        )
+        existing_member = Member.objects.create(user=existing_user, phone="Keep this phone")
+
+        self.update_status("accepted")
+
+        self.application.refresh_from_db()
+        self.assertEqual(self.application.member_id, existing_member.pk)
+        self.assertEqual(User.objects.filter(username="amine@example.com").count(), 1)
+        self.assertEqual(existing_member.phone, "Keep this phone")
+
+    def test_member_stays_on_roster_after_application_is_rejected_or_pending(self):
+        self.update_status("accepted")
+        self.application.refresh_from_db()
+        member_id = self.application.member_id
+
+        rejected = self.update_status("rejected", follow=True)
+        self.assertTrue(Member.objects.filter(pk=member_id, user__is_active=True).exists())
+        self.assertTrue(any("remains on the roster" in str(message) for message in rejected.context["messages"]))
+        self.update_status("pending")
+        self.assertTrue(Member.objects.filter(pk=member_id, user__is_active=True).exists())
+
     @patch("core.views.EmailMultiAlternatives.send", side_effect=OSError("SMTP unavailable"))
     def test_email_failure_keeps_status_and_shows_admin_message(self, _send):
         response = self.update_status("accepted", follow=True)
 
         self.application.refresh_from_db()
         self.assertEqual(self.application.status, "accepted")
+        self.assertTrue(Member.objects.filter(user__username="amine@example.com", user__is_active=True).exists())
         self.assertTrue(any(
-            str(message) == "Application updated, but the email could not be sent."
+            str(message) == "The member was added to the roster, but the acceptance email could not be sent."
             for message in response.context["messages"]
         ))
 
@@ -311,11 +355,147 @@ class AccountAndGuestEmailTests(TestCase):
         target_member = Member.objects.create(user=target_user)
 
         response = self.client.post(f"/members/{target_member.pk}/resend-welcome/")
+        target_member.refresh_from_db()
+        self.assertIsNotNone(target_member.password_email_sent_at)
+        self.assertContains(self.client.get("/members/"), "Send password setup email")
+        self.client.post(f"/members/{target_member.pk}/resend-welcome/")
 
         self.assertRedirects(response, "/members/")
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(mail.outbox), 2)
         self.assertEqual(mail.outbox[0].to, ["target@example.com"])
         self.assertIn("target@example.com", mail.outbox[0].body)
+        self.assertIn("/login/", mail.outbox[0].body)
+        self.assertIn("/password/reset/", mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].alternatives[0][1], "text/html")
+
+    @patch("core.views.EmailMultiAlternatives.send", side_effect=OSError("SMTP unavailable"))
+    def test_failed_roster_setup_email_keeps_a_copyable_link(self, _send):
+        target_user = User.objects.create_user("target@example.com", password="a-long-test-password")
+        target_member = Member.objects.create(user=target_user)
+
+        response = self.client.post(f"/members/{target_member.pk}/resend-welcome/", follow=True)
+
+        target_member.refresh_from_db()
+        self.assertIsNone(target_member.password_email_sent_at)
+        self.assertContains(response, "Copy link")
+        self.assertContains(response, "/password/reset/")
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    SITE_URL="https://orionex.example",
+)
+class AssignedApplicationReviewTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user("application-manager@example.com", password="a-long-test-password")
+        Member.objects.create(user=self.admin, can_manage_applications=True)
+        self.client.force_login(self.admin)
+        self.application = JoinApplication.objects.create(
+            first_name="Meryem", last_name="Applicant", email="meryem@example.com",
+            phone="0612345678", department="Design", motivation="I want to help.",
+        )
+
+    def reviewer(self, username, *, active=True, can_review=True):
+        user = User.objects.create_user(username, password="a-long-test-password", is_active=active)
+        member = Member.objects.create(user=user, can_review_assigned_applications=can_review)
+        return user, member
+
+    def test_assignment_dropdown_is_limited_to_active_reviewers_and_notifies_assignee(self):
+        reviewer_user, reviewer_member = self.reviewer("reviewer@example.com")
+        self.reviewer("inactive-reviewer@example.com", active=False)
+        self.reviewer("unqualified@example.com", can_review=False)
+
+        page = self.client.get("/applications/")
+        self.assertContains(page, "reviewer@example.com")
+        self.assertNotContains(page, "inactive-reviewer@example.com")
+        self.assertNotContains(page, "unqualified@example.com")
+        self.assertIn("can_review_assigned_applications", MemberPermissionsForm().fields)
+
+        response = self.client.post("/applications/", {
+            "action": "assign", "application_id": self.application.pk,
+            "assigned_to": reviewer_member.pk,
+        })
+
+        self.assertRedirects(response, "/applications/")
+        self.application.refresh_from_db()
+        self.assertEqual(self.application.assigned_to_id, reviewer_member.pk)
+        notification = Notification.objects.get(recipient=reviewer_user)
+        self.assertEqual(notification.url, "/applications/")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_reviewer_only_sees_assigned_applications_and_gets_403_for_restricted_actions(self):
+        reviewer_user, reviewer_member = self.reviewer("assigned-reviewer@example.com")
+        _, other_member = self.reviewer("another-reviewer@example.com")
+        self.application.assigned_to = reviewer_member
+        self.application.save(update_fields=["assigned_to"])
+        other_application = JoinApplication.objects.create(
+            first_name="Hidden", last_name="Person", email="hidden@example.com",
+            motivation="Assigned elsewhere.", assigned_to=other_member,
+        )
+        unassigned = JoinApplication.objects.create(
+            first_name="Unassigned", email="unassigned@example.com", motivation="Not assigned.",
+        )
+        self.client.force_login(reviewer_user)
+
+        page = self.client.get("/applications/")
+        self.assertContains(page, "Meryem")
+        self.assertNotContains(page, "Hidden")
+        self.assertNotContains(page, "unassigned@example.com")
+        self.assertNotContains(page, "Download applicants")
+        self.assertNotContains(page, "Remove application")
+        manage_page = self.client.get("/manage/")
+        self.assertContains(manage_page, "1 pending")
+        self.assertContains(manage_page, "Join applications")
+
+        other_status = self.client.post("/applications/", {
+            "application_id": other_application.pk, "action": "status", "status": "accepted",
+        })
+        assign = self.client.post("/applications/", {
+            "application_id": self.application.pk, "action": "assign", "assigned_to": "",
+        })
+        delete = self.client.post("/applications/", {
+            "application_id": self.application.pk, "action": "delete",
+        })
+        export = self.client.get("/applications/export.xlsx")
+        unassigned_status = self.client.post("/applications/", {
+            "application_id": unassigned.pk, "action": "status", "status": "rejected",
+        })
+
+        self.assertEqual(other_status.status_code, 403)
+        self.assertEqual(assign.status_code, 403)
+        self.assertEqual(delete.status_code, 403)
+        self.assertEqual(export.status_code, 403)
+        self.assertEqual(unassigned_status.status_code, 403)
+
+    def test_reviewer_can_accept_or_reject_assigned_applications(self):
+        reviewer_user, reviewer_member = self.reviewer("reviewer@example.com")
+        self.application.assigned_to = reviewer_member
+        self.application.save(update_fields=["assigned_to"])
+        self.client.force_login(reviewer_user)
+
+        accepted = self.client.post("/applications/", {
+            "application_id": self.application.pk, "action": "status", "status": "accepted",
+        })
+        self.application.refresh_from_db()
+        self.assertRedirects(accepted, "/applications/")
+        self.assertEqual(self.application.status, "accepted")
+        self.assertIsNotNone(self.application.member_id)
+        self.assertEqual(len(mail.outbox), 1)
+
+        rejected_application = JoinApplication.objects.create(
+            first_name="Another", email="another@example.com", motivation="Another request.", assigned_to=reviewer_member,
+        )
+        rejected = self.client.post("/applications/", {
+            "application_id": rejected_application.pk, "action": "status", "status": "rejected",
+        })
+        rejected_application.refresh_from_db()
+        self.assertRedirects(rejected, "/applications/")
+        self.assertEqual(rejected_application.status, "rejected")
+
+    def test_manager_can_export_applications(self):
+        response = self.client.get("/applications/export.xlsx")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("spreadsheetml", response["Content-Type"])
 
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
