@@ -3,11 +3,12 @@ from django.urls import path
 from core import views
 from core.auth_views import OrionexPasswordResetView
 from core.admin_site import admin_site
+from core.forms import OrionexAuthenticationForm
 
 urlpatterns = [
     path('admin/', admin_site.urls),
     path('', views.landing),
-    path('login/', auth_views.LoginView.as_view(template_name='core/login.html')),
+    path('login/', auth_views.LoginView.as_view(template_name='core/login.html', authentication_form=OrionexAuthenticationForm)),
     path('password/reset/', OrionexPasswordResetView.as_view(template_name='core/password_reset.html', email_template_name='core/password_reset_email.html', html_email_template_name='core/emails/password_reset.html', subject_template_name='core/password_reset_subject.txt', success_url='/password/reset/sent/'), name='password_reset'),
     path('password/reset/sent/', auth_views.PasswordResetDoneView.as_view(template_name='core/password_reset_done.html'), name='password_reset_done'),
     path('password/reset/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(template_name='core/password_reset_confirm.html', success_url='/password/reset/complete/'), name='password_reset_confirm'),
@@ -26,6 +27,7 @@ urlpatterns = [
     path('messages/', views.inbox),
     path('messages/<int:user_id>/', views.conversation),
     path('members/', views.members_list, name='members'),
+    path('members/<int:member_id>/toggle-access/', views.toggle_member_access, name='toggle_member_access'),
     path('responsibilities/', views.responsibilities_list, name='responsibilities'),
     path('responsibilities/<int:responsibility_id>/delete/', views.responsibility_delete, name='responsibility_delete'),
     path('members/<int:member_id>/remove/', views.member_remove, name='member_remove'),

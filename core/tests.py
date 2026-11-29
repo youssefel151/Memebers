@@ -10,7 +10,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from .admin import GuestAdmin
-from .forms import EventForm
+from .forms import EventForm, ProjectForm, ResponsibilityForm, TaskForm
 from .models import Attendance, Event, EventRegistration, Guest, JoinApplication, Member
 from .views import _safe_csv_cell
 
@@ -316,3 +316,159 @@ class AccountAndGuestEmailTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["target@example.com"])
         self.assertIn("target@example.com", mail.outbox[0].body)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class MemberAccessToggleTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user("manager@example.com", password="a-long-test-password")
+        Member.objects.create(
+            user=self.admin,
+            can_manage_members=True,
+            can_scan=True,
+            can_access_directory=True,
+        )
+        self.target_user = User.objects.create_user(
+            "target-member@example.com", email="target-member@example.com", password="a-long-test-password",
+            first_name="Target",
+        )
+        self.target = Member.objects.create(user=self.target_user, public_team_visible=True, directory_visible=True)
+        self.client.force_login(self.admin)
+
+    def toggle(self, member=None):
+        return self.client.post(f"/members/{(member or self.target).pk}/toggle-access/")
+
+    def test_toggle_requires_capability_and_post(self):
+        self.assertEqual(self.client.get(f"/members/{self.target.pk}/toggle-access/").status_code, 405)
+        self.assertTrue(self.target_user.is_active)
+
+        limited_user = User.objects.create_user("limited-access@example.com", password="a-long-test-password")
+        Member.objects.create(user=limited_user)
+        self.client.force_login(limited_user)
+        self.assertEqual(self.toggle().status_code, 403)
+        self.target_user.refresh_from_db()
+        self.assertTrue(self.target_user.is_active)
+
+    def test_admin_cannot_disable_their_own_account(self):
+        response = self.toggle(Member.objects.get(user=self.admin))
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+        self.assertTrue(any("cannot disable your own account" in str(message).lower() for message in response.wsgi_request._messages))
+
+    def test_manager_can_disable_member_and_roster_filters_with_counts(self):
+        response = self.toggle()
+        self.assertEqual(response.status_code, 302)
+        self.target_user.refresh_from_db()
+        self.assertFalse(self.target_user.is_active)
+
+        roster = self.client.get("/members/?status=disabled")
+        self.assertContains(roster, "Disabled")
+        self.assertContains(roster, "2 total")
+        self.assertContains(roster, "1 active")
+        self.assertContains(roster, "1 disabled")
+        self.assertContains(roster, "target-member@example.com")
+
+    def test_disabled_members_are_not_assignable(self):
+        self.target_user.is_active = False
+        self.target_user.save(update_fields=["is_active"])
+
+        self.assertFalse(ProjectForm().fields["leader"].queryset.filter(pk=self.target.pk).exists())
+        self.assertFalse(ProjectForm().fields["members"].queryset.filter(pk=self.target.pk).exists())
+        self.assertFalse(TaskForm().fields["assignees"].queryset.filter(pk=self.target.pk).exists())
+        self.assertFalse(ResponsibilityForm().fields["members"].queryset.filter(pk=self.target.pk).exists())
+
+    def test_superuser_protection_and_last_active_superuser(self):
+        superuser = User.objects.create_superuser("root@example.com", "root@example.com", "a-long-test-password")
+        superuser_member = Member.objects.create(user=superuser)
+
+        blocked = self.toggle(superuser_member)
+        self.assertTrue(any("only a superuser" in str(message).lower() for message in blocked.wsgi_request._messages))
+        root_admin = User.objects.create_superuser("root2@example.com", "root2@example.com", "a-long-test-password")
+        root_member = Member.objects.create(user=root_admin)
+        self.client.force_login(root_admin)
+        last_superuser = self.toggle(superuser_member)
+        superuser.refresh_from_db()
+        root_admin.refresh_from_db()
+        self.assertFalse(superuser.is_active)
+        self.assertTrue(root_admin.is_active)
+        self.assertTrue(any("access disabled" in str(message).lower() for message in last_superuser.wsgi_request._messages))
+        self_superuser = self.toggle(root_member)
+        root_admin.refresh_from_db()
+        self.assertTrue(root_admin.is_active)
+        self.assertTrue(any("cannot disable your own account" in str(message).lower() for message in self_superuser.wsgi_request._messages))
+
+    def test_disabled_user_login_message_only_follows_correct_password(self):
+        self.client.logout()
+        self.target_user.is_active = False
+        self.target_user.save(update_fields=["is_active"])
+
+        correct = self.client.post("/login/", {"username": self.target_user.username, "password": "a-long-test-password"})
+        self.assertContains(correct, "Your account is disabled. Please contact the Orionex team.")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        self.client.cookies["orionex-language"] = "fr"
+        french = self.client.post("/login/", {"username": self.target_user.username, "password": "wrong-password"})
+        self.assertNotContains(french, "Votre compte est désactivé. Veuillez contacter l'équipe Orionex.")
+        self.assertNotContains(french, "Your account is disabled. Please contact the Orionex team.")
+
+        french_correct = self.client.post("/login/", {"username": self.target_user.username, "password": "a-long-test-password"})
+        self.assertIn(
+            "Votre compte est désactivé. Veuillez contacter l'équipe Orionex.",
+            str(french_correct.context["form"].non_field_errors()[0]),
+        )
+
+    def test_existing_session_is_logged_out_after_account_is_disabled(self):
+        self.client.force_login(self.target_user)
+        User.objects.filter(pk=self.target_user.pk).update(is_active=False)
+
+        response = self.client.get("/profile/")
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_disabled_members_are_hidden_from_team_and_directory(self):
+        self.target_user.is_active = False
+        self.target_user.save(update_fields=["is_active"])
+        active = User.objects.create_user("active-public@example.com", password="a-long-test-password", first_name="Visible")
+        Member.objects.create(user=active, public_team_visible=True, directory_visible=True)
+
+        team_response = self.client.get("/team/")
+        directory_response = self.client.get("/directory/")
+
+        self.assertNotContains(team_response, "Target")
+        self.assertContains(team_response, "Visible")
+        self.assertNotContains(directory_response, "Target")
+        self.assertContains(directory_response, "Visible")
+
+    def test_disabled_member_qr_is_refused_without_attendance(self):
+        self.target_user.is_active = False
+        self.target_user.save(update_fields=["is_active"])
+        event = Event.objects.create(title="Check-in", date=timezone.now() + timedelta(days=1))
+
+        response = self.client.post(
+            "/scan/mark/",
+            data=json.dumps({"token": str(self.target.qr_token), "event": event.pk}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["message"], "This member account is disabled")
+        self.assertFalse(Attendance.objects.filter(member=self.target, event=event).exists())
+
+    def test_reenable_restores_login_and_disabled_password_reset_is_silent(self):
+        self.target_user.is_active = False
+        self.target_user.save(update_fields=["is_active"])
+        response = self.toggle()
+        self.target_user.refresh_from_db()
+        self.assertTrue(self.target_user.is_active)
+        self.client.logout()
+        login_response = self.client.post("/login/", {"username": self.target_user.username, "password": "a-long-test-password"})
+        self.assertEqual(login_response.status_code, 302)
+
+        self.client.logout()
+        self.target_user.is_active = False
+        self.target_user.save(update_fields=["is_active"])
+        reset_response = self.client.post("/password/reset/", {"email": self.target_user.email})
+        self.assertEqual(reset_response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 0)

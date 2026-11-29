@@ -1,6 +1,33 @@
 from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import AuthenticationForm
+from django.core.exceptions import ValidationError
 
 from .models import Event, Member, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, BudgetEntry
+from .emailing import request_language
+
+
+class OrionexAuthenticationForm(AuthenticationForm):
+    def clean(self):
+        try:
+            return super().clean()
+        except ValidationError:
+            username = self.cleaned_data.get("username")
+            password = self.cleaned_data.get("password")
+            if username and password:
+                user_model = get_user_model()
+                try:
+                    user = user_model._default_manager.get_by_natural_key(username)
+                except user_model.DoesNotExist:
+                    user = None
+                if user and not user.is_active and user.check_password(password):
+                    message = (
+                        "Votre compte est désactivé. Veuillez contacter l'équipe Orionex."
+                        if request_language(self.request) == "fr"
+                        else "Your account is disabled. Please contact the Orionex team."
+                    )
+                    raise ValidationError(message, code="inactive")
+            raise
 
 
 class EventForm(forms.ModelForm):
@@ -77,7 +104,7 @@ class ResponsibilityForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["members"].queryset = Member.objects.select_related("user").order_by(
+        self.fields["members"].queryset = Member.objects.filter(user__is_active=True).select_related("user").order_by(
             "user__first_name", "user__last_name", "user__username"
         )
 
@@ -90,7 +117,7 @@ class ProjectForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        members = Member.objects.select_related("user").order_by("user__first_name", "user__last_name")
+        members = Member.objects.filter(user__is_active=True).select_related("user").order_by("user__first_name", "user__last_name")
         self.fields["leader"].queryset = members
         self.fields["members"].queryset = members
 
@@ -103,7 +130,7 @@ class TaskForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["assignees"].queryset = Member.objects.select_related("user").order_by("user__first_name", "user__last_name")
+        self.fields["assignees"].queryset = Member.objects.filter(user__is_active=True).select_related("user").order_by("user__first_name", "user__last_name")
 
 
 class EventFeedbackForm(forms.ModelForm):

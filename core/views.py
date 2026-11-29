@@ -16,7 +16,7 @@ from django.core.validators import validate_email
 from django.core.mail import EmailMultiAlternatives
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q, Sum, Prefetch
+from django.db.models import Q, Sum, Prefetch, Count
 from django.core.paginator import Paginator
 from django.http import HttpResponse, Http404, JsonResponse, FileResponse
 from django.shortcuts import render, redirect, get_object_or_404
@@ -229,7 +229,20 @@ def members_list(request):
             else:
                 messages.error(request, "Please review the permission settings and try again.")
         return redirect("members")
-    members = Member.objects.select_related("user").prefetch_related("responsibilities").order_by("user__first_name", "user__last_name")
+    all_members = Member.objects.select_related("user").prefetch_related("responsibilities")
+    counts = all_members.aggregate(
+        total=Count("pk"),
+        active=Count("pk", filter=Q(user__is_active=True)),
+        disabled=Count("pk", filter=Q(user__is_active=False)),
+    )
+    status_filter = request.GET.get("status", "all")
+    if status_filter not in {"all", "active", "disabled"}:
+        status_filter = "all"
+    members = all_members.order_by("user__first_name", "user__last_name")
+    if status_filter == "active":
+        members = members.filter(user__is_active=True)
+    elif status_filter == "disabled":
+        members = members.filter(user__is_active=False)
     query = request.GET.get("q", "").strip()
     if query:
         members = members.filter(Q(user__first_name__icontains=query) | Q(user__last_name__icontains=query) | Q(user__email__icontains=query))
@@ -237,7 +250,43 @@ def members_list(request):
     for member in page:
         member.permissions_form = MemberPermissionsForm(instance=member)
         member.has_full_admin_access = all(getattr(member, capability, False) for capability in CAPABILITIES)
-    return render(request, "core/members.html", {"members": page, "query": query})
+    return render(request, "core/members.html", {
+        "members": page,
+        "query": query,
+        "status_filter": status_filter,
+        "member_counts": counts,
+    })
+
+
+@capability_required("can_manage_members")
+@require_POST
+def toggle_member_access(request, member_id):
+    with transaction.atomic():
+        member = get_object_or_404(Member.objects.select_related("user"), pk=member_id)
+        user = User.objects.select_for_update().get(pk=member.user_id)
+        if user.is_active and user.pk == request.user.pk:
+            messages.error(request, "You cannot disable your own account.")
+        elif user.is_active and user.is_superuser and not request.user.is_superuser:
+            messages.error(request, "Only a superuser can disable a superuser account.")
+        elif user.is_active and user.is_superuser:
+            active_superuser_ids = list(
+                User.objects.select_for_update()
+                .filter(is_superuser=True, is_active=True)
+                .order_by("pk")
+                .values_list("pk", flat=True)
+            )
+            if len(active_superuser_ids) <= 1:
+                messages.error(request, "The last active superuser account cannot be disabled.")
+            else:
+                user.is_active = False
+                user.save(update_fields=["is_active"])
+                messages.success(request, f"Access disabled for {member}.")
+        else:
+            user.is_active = not user.is_active
+            user.save(update_fields=["is_active"])
+            state = "enabled" if user.is_active else "disabled"
+            messages.success(request, f"Access {state} for {member}.")
+    return redirect("members")
 
 
 @capability_required("can_manage_permissions")
@@ -586,6 +635,11 @@ def mark_attendance(request):
 
     if member:
         name = member.user.get_full_name() or member.user.username
+        if not member.user.is_active:
+            return JsonResponse(
+                {"status": "error", "message": "This member account is disabled"},
+                status=400,
+            )
         _, created = Attendance.objects.get_or_create(member=member, event=event)
         registered = EventRegistration.objects.filter(member=member, event=event).exists()
         return JsonResponse({"status": "ok" if created else "already", "name": name, "entry_type": "rsvp" if registered else "walkin"})
@@ -689,7 +743,7 @@ def directory(request):
     members = (
         Member.objects.select_related("user").prefetch_related("responsibilities")
         .exclude(user=request.user)
-        .filter(directory_visible=True)
+        .filter(directory_visible=True, user__is_active=True)
         .order_by("user__first_name", "user__last_name")
     )
     query = request.GET.get("q", "").strip()
@@ -834,7 +888,7 @@ def about(request):
 
 @never_cache
 def team(request):
-    team_members = Member.objects.filter(public_team_visible=True).select_related("user").prefetch_related("responsibilities").order_by("user__first_name", "user__last_name", "user__username")
+    team_members = Member.objects.filter(public_team_visible=True, user__is_active=True).select_related("user").prefetch_related("responsibilities").order_by("user__first_name", "user__last_name", "user__username")
     return render(request, "core/team_public.html", {"team_members": team_members})
 
 
