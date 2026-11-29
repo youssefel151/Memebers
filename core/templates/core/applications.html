@@ -1,1 +1,48 @@
-{% extends 'core/base.html' %}{% block title %}Join applications{% endblock %}{% block body %}<main class="page"><span class="eyebrow">Membership</span><h1>Join applications</h1><div class="stack">{% for item in applications %}<article class="card"><div class="toolbar" style="justify-content:space-between"><div><span class="badge">{{ item.get_status_display }}</span><h2 style="margin-top:12px">{{ item.first_name }} {{ item.last_name }}</h2><p><a href="mailto:{{ item.email }}">{{ item.email }}</a>{% if item.phone %} · {{ item.phone }}{% endif %}</p><p class="meta">{{ item.department|default:'Department not provided' }} · Applied {{ item.created_at|date:'d M Y' }}</p><p>{{ item.motivation|linebreaksbr }}</p></div><form method="post" class="toolbar">{% csrf_token %}<input type="hidden" name="application_id" value="{{ item.id }}"><select name="status" aria-label="Application status"><option value="pending" {% if item.status == 'pending' %}selected{% endif %}>Pending</option><option value="accepted" {% if item.status == 'accepted' %}selected{% endif %}>Accept</option><option value="rejected" {% if item.status == 'rejected' %}selected{% endif %}>Decline</option></select><button class="button button-small">Update</button></form></div></article>{% empty %}<div class="empty">No applications to review.</div>{% endfor %}</div></main>{% endblock %}
+{% extends 'core/base.html' %}
+{% block title %}Join applications{% endblock %}
+{% block body %}
+<main class="page applications-page">
+  <span class="eyebrow">Membership</span>
+  <header class="applications-header"><div><h1>Join applications</h1><p class="muted">Review applicants and their membership status.</p></div><a class="button button-outline" href="/applications/export.xlsx">Download applicants (.xlsx)</a></header>
+  <div class="stack application-list">
+    {% for item in applications %}
+      <article class="card application-card">
+        <div class="application-info">
+          <span class="badge">{{ item.get_status_display }}</span>
+          <h2>{{ item.first_name }} {{ item.last_name }}</h2>
+          <p class="application-contact"><a href="mailto:{{ item.email }}">{{ item.email }}</a>{% if item.phone %}<span>{{ item.phone }}</span>{% endif %}</p>
+          <p class="meta application-meta">{{ item.department|default:'Department not provided' }} <span aria-hidden="true">·</span> Applied {{ item.created_at|date:'d M Y' }}</p>
+          {% if item.motivation %}<p class="application-motivation">{{ item.motivation|linebreaksbr }}</p>{% endif %}
+        </div>
+        <div class="application-actions">
+          <form method="post" class="application-status-form">
+            {% csrf_token %}
+            <input type="hidden" name="application_id" value="{{ item.id }}">
+            <label class="sr-only" for="application-status-{{ item.id }}">Application status for {{ item.first_name }} {{ item.last_name }}</label>
+            <select id="application-status-{{ item.id }}" name="status" aria-label="Application status">
+              <option value="pending" {% if item.status == 'pending' %}selected{% endif %}>Pending</option>
+              <option value="accepted" {% if item.status == 'accepted' %}selected{% endif %}>Accept</option>
+              <option value="rejected" {% if item.status == 'rejected' %}selected{% endif %}>Decline</option>
+            </select>
+            <button class="button button-small" type="submit">Update</button>
+          </form>
+          <details class="application-remove">
+            <summary>Remove application</summary>
+            <div class="application-remove-panel">
+              <p>This permanently deletes the application and its submitted information.</p>
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="application_id" value="{{ item.id }}">
+                <input type="hidden" name="action" value="delete">
+                <button class="button button-danger" type="submit">Confirm removal</button>
+              </form>
+            </div>
+          </details>
+        </div>
+      </article>
+    {% empty %}
+      <div class="empty">No applications to review.</div>
+    {% endfor %}
+  </div>
+</main>
+{% endblock %}

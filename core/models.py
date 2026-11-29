@@ -14,6 +14,7 @@ class Member(models.Model):
     directory_visible = models.BooleanField(default=True)
     public_team_visible = models.BooleanField(default=True)
     can_manage_members = models.BooleanField(default=False)
+    can_manage_applications = models.BooleanField(default=False)
     can_manage_events = models.BooleanField(default=False)
     can_manage_guests = models.BooleanField(default=False)
     can_scan = models.BooleanField(default=False)

@@ -23,7 +23,7 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.cache import never_cache
 from .models import Member, Event, Attendance, Announcement, Message, Guest, EventRegistration, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry
 from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm
-from .permissions import capability_required, has_capability
+from .permissions import CAPABILITIES, capability_required, has_capability
 
 
 def _qr_png(text):
@@ -172,7 +172,12 @@ def members_list(request):
         else:
             form = MemberPermissionsForm(request.POST, instance=member)
             if form.is_valid():
-                form.save()
+                member = form.save(commit=False)
+                if request.POST.get("grant_full_access") == "on":
+                    for capability in CAPABILITIES:
+                        setattr(member, capability, True)
+                member.save()
+                form.save_m2m()
                 messages.success(request, f"App permissions updated for {member}.")
             else:
                 messages.error(request, "Please review the permission settings and try again.")
@@ -184,6 +189,7 @@ def members_list(request):
     page = Paginator(members, 25).get_page(request.GET.get("page"))
     for member in page:
         member.permissions_form = MemberPermissionsForm(instance=member)
+        member.has_full_admin_access = all(getattr(member, capability, False) for capability in CAPABILITIES)
     return render(request, "core/members.html", {"members": page, "query": query})
 
 
@@ -579,7 +585,7 @@ def home(request):
         admin_summary["upcoming_events"] = Event.objects.filter(date__gte=timezone.now()).count()
     if has_capability(request.user, "can_manage_guests"):
         admin_summary["pending_guests"] = Guest.objects.filter(status="pending").count()
-    if has_capability(request.user, "can_manage_members"):
+    if has_capability(request.user, "can_manage_applications"):
         admin_summary["pending_applications"] = JoinApplication.objects.filter(status="pending").count()
     if has_capability(request.user, "can_manage_announcements"):
         admin_summary["announcement_link"] = "/announcements/"
@@ -593,15 +599,15 @@ def home(request):
 @login_required
 def manage_home(request):
     allowed = any(has_capability(request.user, capability) for capability in (
-        "can_manage_members", "can_manage_events", "can_manage_guests", "can_scan",
-        "can_manage_announcements", "can_manage_permissions",
+        "can_manage_members", "can_manage_applications", "can_manage_events", "can_manage_guests", "can_scan", "can_manage_permissions",
+        "can_manage_announcements",
     ))
     if not allowed and not request.user.is_staff:
         raise PermissionDenied
     return render(request, "core/manage.html", {
         "upcoming_event_count": Event.objects.filter(date__gte=timezone.now()).count() if has_capability(request.user, "can_manage_events") else 0,
         "pending_guest_count": Guest.objects.filter(status="pending").count() if has_capability(request.user, "can_manage_guests") else 0,
-        "pending_application_count": JoinApplication.objects.filter(status="pending").count() if has_capability(request.user, "can_manage_members") else 0,
+        "pending_application_count": JoinApplication.objects.filter(status="pending").count() if has_capability(request.user, "can_manage_applications") else 0,
         "member_count": Member.objects.count() if has_capability(request.user, "can_manage_members") else 0,
     })
 
@@ -1021,10 +1027,14 @@ def apply_to_join(request):
     return render(request, "core/apply.html", {"form": form, "submitted": submitted})
 
 
-@capability_required("can_manage_members")
+@capability_required("can_manage_applications")
 def applications(request):
     if request.method == "POST":
         item = get_object_or_404(JoinApplication, pk=request.POST.get("application_id"))
+        if request.POST.get("action") == "delete":
+            item.delete()
+            messages.success(request, "Join application removed.")
+            return redirect("applications")
         status = request.POST.get("status")
         if status not in {"accepted", "rejected", "pending"}:
             raise Http404
@@ -1041,6 +1051,54 @@ def applications(request):
         messages.success(request, f"Application updated to {item.get_status_display().lower()}.")
         return redirect("applications")
     return render(request, "core/applications.html", {"applications": JoinApplication.objects.all()})
+
+
+@capability_required("can_manage_applications")
+def applications_export(request):
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Applications"
+    headers = ["ID", "First name", "Last name", "Email", "Phone", "Department", "Motivation", "Status", "Applied at"]
+    sheet.append(headers)
+    for cell in sheet[1]:
+        cell.fill = PatternFill(fill_type="solid", fgColor="18204A")
+        cell.font = Font(color="FFFFFF", bold=True)
+        cell.alignment = Alignment(vertical="center")
+
+    for application in JoinApplication.objects.all().iterator():
+        values = [
+            application.pk,
+            application.first_name,
+            application.last_name,
+            application.email,
+            application.phone,
+            application.department,
+            application.motivation,
+            application.get_status_display(),
+            timezone.localtime(application.created_at).replace(tzinfo=None),
+        ]
+        row = sheet.max_row + 1
+        sheet.append([_safe_csv_cell(value) for value in values])
+        sheet.cell(row=row, column=9).number_format = "yyyy-mm-dd hh:mm"
+        for cell in sheet[row]:
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = sheet.dimensions
+    for column, width in {"A": 10, "B": 18, "C": 18, "D": 30, "E": 18, "F": 24, "G": 56, "H": 16, "I": 22}.items():
+        sheet.column_dimensions[column].width = width
+    output = io.BytesIO()
+    workbook.save(output)
+    filename = f"orionex-applications-{timezone.localdate():%Y-%m-%d}.xlsx"
+    response = HttpResponse(
+        output.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
 
 
 @capability_required("can_manage_events")

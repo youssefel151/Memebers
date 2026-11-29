@@ -31,6 +31,7 @@ class MemberPermissionsForm(forms.ModelForm):
         model = Member
         fields = (
             "can_manage_members",
+            "can_manage_applications",
             "can_manage_events",
             "can_manage_guests",
             "can_scan",
@@ -46,6 +47,7 @@ class MemberPermissionsForm(forms.ModelForm):
         )
         labels = {
             "can_manage_members": "Manage members",
+            "can_manage_applications": "Review and manage join applications",
             "can_manage_events": "Create and edit events and view reports",
             "can_manage_guests": "Review guest requests",
             "can_scan": "Use the check-in scanner",
@@ -151,7 +153,12 @@ class JoinApplicationForm(forms.ModelForm):
     class Meta:
         model = JoinApplication
         fields = ("first_name", "last_name", "email", "phone", "department", "motivation")
-        widgets = {"motivation": forms.Textarea(attrs={"rows": 5})}
+        widgets = {
+            "first_name": forms.TextInput(attrs={"autocapitalize": "none", "autocorrect": "off"}),
+            "last_name": forms.TextInput(attrs={"autocapitalize": "none", "autocorrect": "off"}),
+            "email": forms.EmailInput(attrs={"autocapitalize": "none"}),
+            "motivation": forms.Textarea(attrs={"rows": 5}),
+        }
 
 
 class BudgetEntryForm(forms.ModelForm):
