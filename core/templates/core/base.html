@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <script>try{if(localStorage.getItem('orionex-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
-  <link rel="stylesheet" href="{% static 'core/site.css' %}?v=responsive-inbox-1">
-  <script defer src="{% static 'core/language.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'core/site.css' %}?v=mobile-nav-profile-2">
+  <script defer src="{% static 'core/language.js' %}?v=fr-audit-1"></script>
   {% block head %}{% endblock %}
 </head>
 <body{% if user.is_authenticated %} class="workspace-app"{% endif %}>
@@ -71,6 +71,14 @@
       {% if user.is_authenticated %}<span class="nav-user">{{ user.first_name|default:user.username }}</span>{% endif %}
     </div>
   </header>
+  <div class="navigation-skeleton" aria-hidden="true">
+    <div class="navigation-skeleton-content">
+      <div class="skeleton-heading"><i></i><i></i><i></i></div>
+      <div class="skeleton-card-row"><i></i><i></i><i></i></div>
+      <div class="skeleton-body-row"><i></i><i></i></div>
+    </div>
+  </div>
+  <span id="page-loading-status" class="sr-only" role="status" aria-live="polite"></span>
   {% if user.is_authenticated %}
   <aside class="workspace-sidebar" id="workspace-sidebar" aria-label="Workspace navigation">
     <div class="workspace-sidebar-heading"><span class="workspace-mark">O</span><div><small>ORIONEX</small><strong>Member workspace</strong></div></div>
@@ -85,6 +93,13 @@
     <a class="workspace-sidebar-account" href="/profile/"><span class="workspace-avatar">{{ user.first_name|default:user.username|slice:':1'|upper }}</span><span><b>{{ user.first_name|default:user.username }}</b><small>View account</small></span></a>
   </aside>
   <div class="workspace-backdrop" data-workspace-close></div>
+  <nav class="mobile-bottom-nav" aria-label="Quick navigation">
+    <a href="/home/" class="{% if request.path == '/home/' %}active{% endif %}" {% if request.path == '/home/' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+    {% if capabilities.can_access_events %}<a href="/activities/" class="{% if request.path == '/activities/' or '/events/' in request.path %}active{% endif %}" {% if request.path == '/activities/' or '/events/' in request.path %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Events</span></a>{% endif %}
+    <a href="/profile/" class="{% if request.path == '/profile/' %}active{% endif %}" {% if request.path == '/profile/' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></a>
+    {% if capabilities.can_access_messages %}<a href="/messages/" class="{% if '/messages/' in request.path %}active{% endif %}" {% if '/messages/' in request.path %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8 8 0 0 1-3.5-.8L4 20l1.2-3.2A7 7 0 0 1 4 12c0-4.2 3.6-7.5 8-7.5s8 2.8 8 7z"/></svg><span>Messages{% if unread %}<i class="mobile-nav-badge">{{ unread }}</i>{% endif %}</span></a>{% endif %}
+    <button type="button" class="mobile-bottom-more" aria-label="Open more navigation" aria-expanded="false" aria-controls="workspace-sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></button>
+  </nav>
   <div class="workspace-main">
   {% endif %}
   {% if messages %}<div class="toast-region" aria-live="polite" aria-label="Notifications">{% for message in messages %}<div class="toast {% if message.tags == 'error' %}toast-error{% else %}toast-success{% endif %}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}"><span>{{ message }}</span><button type="button" class="toast-close" aria-label="Dismiss notification">Close</button></div>{% endfor %}</div>{% endif %}
@@ -99,9 +114,29 @@
   <script>
     const navWrap = document.querySelector('.nav-wrap');
     const mobileMenuToggle = document.querySelector('.mobile-menu-toggle');
+    const mobileBottomMore = document.querySelector('.mobile-bottom-more');
     const workspaceSidebarToggle = document.querySelector('.workspace-sidebar-toggle');
     const navLinks = document.querySelector('.nav-links');
     const workspaceApp = document.body.classList.contains('workspace-app');
+    const pageLoadingStatus = document.getElementById('page-loading-status');
+    let navigationSkeletonTimer;
+    document.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest('a[href]');
+      if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+      const destination = new URL(link.href, window.location.href);
+      if (destination.origin !== window.location.origin) return;
+      if (destination.pathname === window.location.pathname && destination.search === window.location.search && destination.hash) return;
+      navigationSkeletonTimer = window.setTimeout(() => {
+        document.body.classList.add('navigation-loading');
+        if (pageLoadingStatus) pageLoadingStatus.textContent = 'Loading page';
+      }, 120);
+    });
+    window.addEventListener('pageshow', () => {
+      window.clearTimeout(navigationSkeletonTimer);
+      document.body.classList.remove('navigation-loading');
+      if (pageLoadingStatus) pageLoadingStatus.textContent = '';
+    });
     if (workspaceApp && workspaceSidebarToggle) {
       try {
         if (localStorage.getItem('orionex-sidebar') === 'collapsed') document.body.classList.add('workspace-sidebar-collapsed');
@@ -124,12 +159,19 @@
       navWrap.classList.toggle('mobile-nav-open', isOpen && !workspaceApp);
       document.body.classList.toggle('workspace-sidebar-open', isOpen && workspaceApp);
       mobileMenuToggle.setAttribute('aria-expanded', String(isOpen));
+      if (mobileBottomMore) {
+        mobileBottomMore.setAttribute('aria-expanded', String(isOpen && workspaceApp));
+        mobileBottomMore.setAttribute('aria-label', isOpen ? 'Close more navigation' : 'Open more navigation');
+      }
       const label = isOpen ? 'Close navigation' : 'Open navigation';
       mobileMenuToggle.setAttribute('aria-label', label);
       mobileMenuToggle.title = label;
     };
     mobileMenuToggle.addEventListener('click', () => {
       setMobileMenuOpen(workspaceApp ? !document.body.classList.contains('workspace-sidebar-open') : !navWrap.classList.contains('mobile-nav-open'));
+    });
+    if (mobileBottomMore) mobileBottomMore.addEventListener('click', () => {
+      setMobileMenuOpen(!document.body.classList.contains('workspace-sidebar-open'));
     });
     document.querySelectorAll('.nav-links a, .workspace-nav a, [data-workspace-close]').forEach((link) => link.addEventListener('click', () => setMobileMenuOpen(false)));
     navWrap.addEventListener('keydown', (event) => {
