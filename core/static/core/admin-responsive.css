@@ -1,0 +1,173 @@
+/* Keep Django Admin usable on narrow screens without changing its desktop layout. */
+@media (max-width: 767px) {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  #container,
+  #main,
+  #content,
+  #content-main,
+  #content-related {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 10px 14px;
+  }
+
+  #branding,
+  #user-tools {
+    float: none;
+    margin: 0;
+    max-width: 100%;
+  }
+
+  #branding {
+    flex: 1 1 100%;
+  }
+
+  #user-tools {
+    text-align: left;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+  }
+
+  #user-tools a {
+    display: inline-block;
+    margin: 0 12px 0 0;
+  }
+
+  .breadcrumbs {
+    padding: 10px 14px;
+    overflow-wrap: anywhere;
+  }
+
+  #content {
+    padding: 16px 12px 24px;
+  }
+
+  #content h1 {
+    font-size: 1.6rem;
+    overflow-wrap: anywhere;
+  }
+
+  .module,
+  .inline-group,
+  .inline-related,
+  .results {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .object-tools {
+    float: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 0;
+  }
+
+  .object-tools li {
+    float: none;
+    margin: 0;
+  }
+
+  #changelist,
+  #changelist-form,
+  #changelist .changelist-form-container {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #changelist .results,
+  .inline-group .tabular,
+  .change-list .results {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #changelist table,
+  .inline-group .tabular table {
+    min-width: 620px;
+  }
+
+  #changelist-filter {
+    float: none;
+    width: auto;
+    margin: 14px 0 0;
+  }
+
+  #changelist-filter details,
+  #changelist-filter h2 {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+
+  .aligned .form-row,
+  .form-row {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 10px 12px;
+  }
+
+  .aligned label,
+  .aligned .form-row > div {
+    float: none;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    text-align: left;
+  }
+
+  .aligned label {
+    padding: 0 0 5px;
+  }
+
+  input,
+  select,
+  textarea,
+  .vTextField,
+  .vLargeTextField,
+  .related-widget-wrapper,
+  .select2-container {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+
+  .submit-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .submit-row input,
+  .submit-row a,
+  .submit-row input.default {
+    float: none;
+    flex: 1 1 100%;
+    box-sizing: border-box;
+    min-height: 44px;
+    margin: 0;
+    text-align: center;
+  }
+
+  .paginator,
+  .help,
+  .help-tooltip {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
