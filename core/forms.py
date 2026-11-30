@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
+from django.conf import settings
 
 from .models import Event, Member, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, BudgetEntry
 from .emailing import request_language
@@ -149,16 +150,25 @@ class LearningResourceForm(forms.ModelForm):
         labels = {"url": "Resource link", "file": "Upload a file"}
         help_texts = {
             "url": "Optional when you upload a file.",
-            "file": "Optional when you add a link. PDF, PPT, or PPTX up to 15 MB.",
+            "file": "Optional when you add a link.",
         }
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        max_mb = settings.LIBRARY_MAX_UPLOAD_SIZE // (1024 * 1024)
+        self.fields["file"].help_text = (
+            f"Optional when you add a link. PDF, PPT, or PPTX up to {max_mb} MB."
+        )
 
     def clean_file(self):
         upload = self.cleaned_data.get("file")
         if not upload:
             return upload
-        if upload.size > 15 * 1024 * 1024:
-            raise forms.ValidationError("Files must be 15 MB or smaller.")
+        max_size = settings.LIBRARY_MAX_UPLOAD_SIZE
+        if upload.size > max_size:
+            max_mb = max_size // (1024 * 1024)
+            raise forms.ValidationError(f"Files must be {max_mb} MB or smaller.")
         extension = upload.name.rsplit(".", 1)[-1].lower() if "." in upload.name else ""
         signature = upload.read(8)
         upload.seek(0)

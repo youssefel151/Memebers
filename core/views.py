@@ -29,6 +29,7 @@ from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, Responsib
 from .permissions import CAPABILITIES, capability_required, has_capability
 from .emailing import email_site_url, request_language
 from .application_access import application_access_level, applications_visible_to, pending_applications_count
+from .storage import VercelBlobStorageError
 
 logger = logging.getLogger(__name__)
 
@@ -1158,9 +1159,17 @@ def resource_add(request):
     if request.method == "POST" and form.is_valid():
         resource = form.save(commit=False)
         resource.contributor = Member.objects.filter(user=request.user).first()
-        resource.save()
-        messages.success(request, "Resource added to the library.")
-        return redirect("resources")
+        try:
+            resource.save()
+        except VercelBlobStorageError as exc:
+            logger.exception("Could not store uploaded library resource.")
+            messages.error(request, str(exc))
+        except Exception:
+            logger.exception("Could not create library resource.")
+            messages.error(request, "The resource could not be added. Please try again.")
+        else:
+            messages.success(request, "Resource added to the library.")
+            return redirect("resources")
     return render(request, "core/resource_form.html", {"form": form, "title": "Add a library resource", "cancel_url": "/resources/"})
 
 
@@ -1170,11 +1179,23 @@ def resource_edit(request, resource_id):
     previous_file = resource.file
     form = LearningResourceForm(request.POST or None, request.FILES or None, instance=resource)
     if request.method == "POST" and form.is_valid():
-        saved = form.save()
-        if previous_file and previous_file.name != saved.file.name:
-            previous_file.delete(save=False)
-        messages.success(request, f"Resource '{saved.title}' updated.")
-        return redirect("resources")
+        try:
+            saved = form.save()
+        except VercelBlobStorageError as exc:
+            logger.exception("Could not store updated library resource.")
+            messages.error(request, str(exc))
+        except Exception:
+            logger.exception("Could not update library resource (resource_id=%s).", resource.pk)
+            messages.error(request, "The resource could not be updated. Please try again.")
+        else:
+            if previous_file and previous_file.name != saved.file.name:
+                try:
+                    previous_file.delete(save=False)
+                except VercelBlobStorageError:
+                    logger.exception("Could not remove replaced library file (resource_id=%s).", resource.pk)
+                    messages.warning(request, "The resource was updated, but the previous file could not be removed.")
+            messages.success(request, f"Resource '{saved.title}' updated.")
+            return redirect("resources")
     return render(request, "core/resource_form.html", {"form": form, "title": "Edit library resource", "cancel_url": "/resources/", "resource": resource})
 
 
@@ -1183,8 +1204,13 @@ def resource_delete(request, resource_id):
     resource = get_object_or_404(LearningResource, pk=resource_id)
     if request.method == "POST":
         title = resource.title
-        if resource.file:
-            resource.file.delete(save=False)
+        try:
+            if resource.file:
+                resource.file.delete(save=False)
+        except VercelBlobStorageError as exc:
+            logger.exception("Could not remove library file (resource_id=%s).", resource.pk)
+            messages.error(request, str(exc))
+            return redirect("resources")
         resource.delete()
         messages.success(request, f"Resource '{title}' deleted.")
         return redirect("resources")
@@ -1201,7 +1227,13 @@ def resource_file(request, resource_id):
     resource = get_object_or_404(LearningResource, pk=resource_id)
     if not resource.file:
         raise Http404
-    return FileResponse(resource.file.open("rb"), as_attachment=True)
+    try:
+        file_handle = resource.file.open("rb")
+    except VercelBlobStorageError as exc:
+        logger.exception("Could not retrieve library file (resource_id=%s).", resource.pk)
+        messages.error(request, str(exc))
+        return redirect("resources")
+    return FileResponse(file_handle, as_attachment=True, filename=resource.file.name.rsplit("/", 1)[-1])
 
 
 def apply_to_join(request):

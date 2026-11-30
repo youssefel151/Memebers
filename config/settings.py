@@ -154,9 +154,18 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# Vercel's function filesystem is read-only, so uploaded library files must use
+# object storage there. Local development keeps using the normal media folder.
+VERCEL_DEPLOYMENT = os.environ.get('VERCEL') == '1'
+LIBRARY_MAX_UPLOAD_SIZE = 4 * 1024 * 1024 if VERCEL_DEPLOYMENT else 15 * 1024 * 1024
+
 STORAGES = {
     'default': {
-        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        'BACKEND': (
+            'core.storage.VercelBlobStorage'
+            if VERCEL_DEPLOYMENT or os.environ.get('BLOB_READ_WRITE_TOKEN')
+            else 'django.core.files.storage.FileSystemStorage'
+        ),
     },
     'staticfiles': {
         'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
