@@ -23,6 +23,7 @@ urlpatterns = [
     ),
     path('home/', views.home),
     path('profile/', views.profile),
+    path('settings/', views.profile_settings, name='profile_settings'),
     path('directory/', views.directory),
     path('messages/', views.inbox),
     path('messages/<int:user_id>/', views.conversation),

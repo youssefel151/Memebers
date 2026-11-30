@@ -751,16 +751,6 @@ def mark_attendance(request):
 def profile(request):
     member = Member.objects.filter(user=request.user).first()
 
-    if request.method == "POST" and member:
-        user = request.user
-        user.first_name = request.POST.get("first_name", "").strip()
-        user.last_name = request.POST.get("last_name", "").strip()
-        user.save()
-        member.phone = request.POST.get("phone", "").strip()
-        member.directory_visible = request.POST.get("directory_visible") == "on"
-        member.save()
-        return redirect("/profile/")
-
     attendances = []
     if member:
         attendances = (
@@ -771,6 +761,21 @@ def profile(request):
     registrations = EventRegistration.objects.filter(member=member, event__date__gte=timezone.now()).select_related("event") if member else []
     responsibilities = member.responsibilities.all() if member else []
     return render(request, "core/profile.html", {"member": member, "attendances": attendances, "registrations": registrations, "responsibilities": responsibilities})
+
+
+@login_required
+def profile_settings(request):
+    member = Member.objects.filter(user=request.user).first()
+    if request.method == "POST" and member:
+        user = request.user
+        user.first_name = request.POST.get("first_name", "").strip()
+        user.last_name = request.POST.get("last_name", "").strip()
+        user.save()
+        member.phone = request.POST.get("phone", "").strip()
+        member.directory_visible = request.POST.get("directory_visible") == "on"
+        member.save()
+        return redirect("/settings/")
+    return render(request, "core/profile_settings.html", {"member": member})
 
 
 @login_required
