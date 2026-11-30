@@ -1,15 +1,12 @@
 """Persistent, private file storage for uploads made on Vercel."""
 
-import json
 import mimetypes
 import os
 import posixpath
 import secrets
 from datetime import datetime
 from pathlib import PurePosixPath
-from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
-from urllib.request import Request, urlopen
+from urllib.parse import quote
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import Storage
@@ -21,47 +18,52 @@ class VercelBlobStorageError(Exception):
 
 
 class VercelBlobStorage(Storage):
-    """Store Django files in a private Vercel Blob store using its HTTP API."""
+    """Store Django files in a private Vercel Blob store."""
 
-    api_url = "https://vercel.com/api/blob"
-    api_version = "13"
-
-    def _credentials(self):
-        token = os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip()
-        parts = token.split("_")
-        if not token or len(parts) < 5 or parts[:3] != ["vercel", "blob", "rw"]:
+    def _blob_api(self):
+        has_oidc_credentials = bool(
+            os.environ.get("VERCEL_OIDC_TOKEN", "").strip()
+            and os.environ.get("BLOB_STORE_ID", "").strip()
+        )
+        has_read_write_token = bool(
+            os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip()
+            or os.environ.get("VERCEL_BLOB_READ_WRITE_TOKEN", "").strip()
+        )
+        if not (has_oidc_credentials or has_read_write_token):
             raise VercelBlobStorageError(
-                "File storage is not configured. Connect a Vercel Blob store and "
-                "set its BLOB_READ_WRITE_TOKEN environment variable."
+                "Vercel Blob is not connected to this deployment. Connect a Blob "
+                "store to the project for this environment, then redeploy."
             )
-        return token, parts[3]
-
-    def _api_headers(self, token, store_id):
-        return {
-            "Authorization": f"Bearer {token}",
-            "x-api-version": self.api_version,
-            "x-api-blob-request-id": f"{store_id}:{secrets.token_hex(12)}",
-            "x-vercel-blob-store-id": store_id,
-            "x-api-blob-request-attempt": "0",
-        }
-
-    def _request(self, url, *, method="GET", data=None, headers=None):
         try:
-            with urlopen(Request(url, data=data, headers=headers or {}, method=method), timeout=30) as response:
-                return response.read(), response.headers
-        except HTTPError as exc:
-            # Do not include response text or request headers: provider errors may
-            # contain operational details, while request headers include secrets.
+            from vercel.blob import sync as blob
+        except ImportError:
             raise VercelBlobStorageError(
-                f"Vercel Blob returned HTTP {exc.code} while handling a library file."
-            ) from exc
-        except (URLError, TimeoutError, OSError) as exc:
-            raise VercelBlobStorageError(
-                "Vercel Blob could not be reached. Please try again."
-            ) from exc
+                "Vercel Blob support is unavailable. Install the vercel-blob package."
+            ) from None
+        return blob
+
+    @staticmethod
+    def _store_id():
+        store_id = os.environ.get("BLOB_STORE_ID", "").strip()
+        if store_id.startswith("store_"):
+            store_id = store_id[len("store_"):]
+        if store_id:
+            return store_id
+
+        token = (
+            os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip()
+            or os.environ.get("VERCEL_BLOB_READ_WRITE_TOKEN", "").strip()
+        )
+        parts = token.split("_")
+        if len(parts) >= 5 and parts[:3] == ["vercel", "blob", "rw"]:
+            return parts[3]
+        raise VercelBlobStorageError(
+            "Vercel Blob is not connected to this deployment. Connect a Blob "
+            "store to the project for this environment, then redeploy."
+        )
 
     def _save(self, name, content):
-        token, store_id = self._credentials()
+        blob = self._blob_api()
         folder = posixpath.dirname(name).replace("\\", "/")
         original = PurePosixPath(name.replace("\\", "/")).name
         suffix = PurePosixPath(original).suffix[:10]
@@ -78,40 +80,43 @@ class VercelBlobStorage(Storage):
             body = content.read()
 
         content_type = getattr(content, "content_type", None) or mimetypes.guess_type(pathname)[0] or "application/octet-stream"
-        headers = self._api_headers(token, store_id)
-        headers.update({
-            "x-vercel-blob-access": "private",
-            "x-add-random-suffix": "1",
-            "x-content-type": content_type,
-        })
-        url = f"{self.api_url}/?{urlencode({'pathname': pathname})}"
-        response_body, _ = self._request(url, method="PUT", data=body, headers=headers)
         try:
-            return json.loads(response_body.decode("utf-8"))["pathname"]
-        except (UnicodeDecodeError, json.JSONDecodeError, KeyError) as exc:
+            uploaded = blob.put_blob(
+                pathname,
+                body,
+                access="private",
+                content_type=content_type,
+                add_random_suffix=True,
+            )
+            return uploaded.pathname
+        except Exception:
             raise VercelBlobStorageError(
-                "Vercel Blob returned an invalid response for the uploaded file."
-            ) from exc
+                "Vercel Blob could not store the library file. Check the Blob "
+                "store connection and try again."
+            ) from None
 
     def _open(self, name, mode="rb"):
         if mode not in ("r", "rb"):
             raise ValueError("Vercel Blob files can only be opened for reading.")
-        token, store_id = self._credentials()
-        url = f"https://{store_id}.private.blob.vercel-storage.com/{quote(name, safe='/')}"
-        body, _ = self._request(url, headers={"Authorization": f"Bearer {token}"})
-        return ContentFile(body, name=PurePosixPath(name).name)
+        blob = self._blob_api()
+        try:
+            result = blob.get_blob(name, access="private")
+            return ContentFile(result.body, name=PurePosixPath(name).name)
+        except Exception:
+            raise VercelBlobStorageError(
+                "Vercel Blob could not retrieve the library file. Check the Blob "
+                "store connection and try again."
+            ) from None
 
     def delete(self, name):
-        token, store_id = self._credentials()
-        url = f"{self.api_url}/delete"
-        headers = self._api_headers(token, store_id)
-        headers["Content-Type"] = "application/json"
-        self._request(
-            url,
-            method="POST",
-            data=json.dumps({"urls": [name]}).encode("utf-8"),
-            headers=headers,
-        )
+        blob = self._blob_api()
+        try:
+            blob.delete_blob(name)
+        except Exception:
+            raise VercelBlobStorageError(
+                "Vercel Blob could not remove the library file. Check the Blob "
+                "store connection and try again."
+            ) from None
 
     def exists(self, name):
         # Upload names contain a random component generated in _save(), so a
@@ -119,6 +124,5 @@ class VercelBlobStorage(Storage):
         return False
 
     def url(self, name):
-        token, store_id = self._credentials()
-        del token
+        store_id = self._store_id()
         return f"https://{store_id}.private.blob.vercel-storage.com/{quote(name, safe='/')}"
