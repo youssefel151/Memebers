@@ -1,7 +1,33 @@
 from django.contrib.auth import views as auth_views
+from django.conf import settings
 from django.http import HttpResponseRedirect
+from django.shortcuts import redirect, resolve_url
+from django.utils.http import url_has_allowed_host_and_scheme
+from urllib.parse import urlsplit
 
 from .emailing import password_reset_site_context, request_language
+
+
+class OrionexLoginView(auth_views.LoginView):
+    """Send members to their workspace and reserve ``next`` for Django admin."""
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            return redirect("/home/")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_success_url(self):
+        redirect_to = self.get_redirect_url()
+        if redirect_to:
+            parts = urlsplit(redirect_to)
+            is_safe = url_has_allowed_host_and_scheme(
+                redirect_to,
+                allowed_hosts={self.request.get_host()},
+                require_https=self.request.is_secure(),
+            )
+            if is_safe and (parts.path == "/admin" or parts.path.startswith("/admin/")):
+                return redirect_to
+        return resolve_url(settings.LOGIN_REDIRECT_URL)
 
 
 class OrionexPasswordResetView(auth_views.PasswordResetView):

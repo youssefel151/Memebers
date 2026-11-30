@@ -189,6 +189,7 @@ PASSWORD_RESET_TIMEOUT = 7 * 24 * 60 * 60
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/home/'
 LOGOUT_REDIRECT_URL = '/login/'
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
 
 if not DEBUG:
     if 'console.EmailBackend' in EMAIL_BACKEND or DEFAULT_FROM_EMAIL.endswith('.local>'):

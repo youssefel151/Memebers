@@ -1,7 +1,7 @@
 import io
 import json
 import logging
-from urllib.parse import quote
+from urllib.parse import parse_qsl, quote, urlencode
 import secrets
 import csv
 from zoneinfo import ZoneInfo
@@ -139,6 +139,8 @@ def _can_manage_projects(user):
 
 
 def landing(request):
+    if request.user.is_authenticated:
+        return redirect("/home/")
     now = timezone.now()
     upcoming = Event.objects.filter(registration_open=True, date__gte=now).order_by("date")[:3]
     return render(request, "core/landing.html", {"upcoming": upcoming, "member_count": Member.objects.count(), "upcoming_count": Event.objects.filter(date__gte=now).count(), "open_registration_count": Event.objects.filter(date__gte=now, registration_open=True).count()})
@@ -411,15 +413,30 @@ def member_remove(request, member_id):
 @capability_required("can_manage_guests")
 def guests_list(request):
     if request.method == "POST":
-        guest = get_object_or_404(Guest, id=request.POST.get("guest_id"))
         action = request.POST.get("action")
+        if action == "delete":
+            with transaction.atomic():
+                guest = get_object_or_404(
+                    Guest.objects.select_for_update(), pk=request.POST.get("guest_id")
+                )
+                if guest.checked_in_at:
+                    messages.error(
+                        request,
+                        f"{guest.name} has already checked in. The guest cannot be removed because this would erase attendance history.",
+                    )
+                else:
+                    guest.delete()
+                    messages.success(request, "Guest removed.")
+            return _guest_list_redirect(request)
+
+        guest = get_object_or_404(Guest, id=request.POST.get("guest_id"))
         if action == "approve":
             with transaction.atomic():
                 event = Event.objects.select_for_update().get(pk=guest.event_id)
                 guest = Guest.objects.select_for_update().get(pk=guest.pk)
                 if _event_is_full(event, exclude_guest_id=guest.pk):
                     messages.error(request, f"{event.title} is at capacity; {guest.name} was not approved.")
-                    return redirect("guests")
+                    return _guest_list_redirect(request)
                 guest.status = "approved"
                 guest.save(update_fields=["status"])
             sent = False
@@ -460,7 +477,7 @@ def guests_list(request):
             messages.success(request, f"{guest.name} was declined.")
         else:
             messages.error(request, "Choose approve or decline to update this guest.")
-        return redirect("guests")
+        return _guest_list_redirect(request)
 
     guests = Guest.objects.select_related("event").order_by("-event__date", "status", "name")
     status_filter = request.GET.get("status", "")
@@ -500,6 +517,20 @@ def guests_list(request):
             "checked_in": event_guests.filter(checked_in_at__isnull=False).count(),
         })
     return render(request, "core/guests.html", {"event_groups": event_groups, "status_filter": status_filter, "event_filter": event_filter, "query": query, "events": Event.objects.order_by("date")})
+
+
+def _guest_list_redirect(request):
+    """Return to the list state that submitted an action, without accepting a path."""
+    allowed_query_keys = {"q", "status", "event"}
+    query = [
+        (key, value)
+        for key, value in parse_qsl(request.POST.get("return_query", ""), keep_blank_values=True)
+        if key in allowed_query_keys or (key.startswith("page_") and key[5:].isdigit())
+    ]
+    url = "/guests/"
+    if query:
+        url = f"{url}?{urlencode(query)}"
+    return redirect(url)
 
 
 @capability_required("can_manage_events")
@@ -799,6 +830,60 @@ def directory(request):
 
 @capability_required("can_access_messages")
 def inbox(request):
+    active_members = (
+        Member.objects.filter(user__is_active=True)
+        .exclude(user=request.user)
+        .select_related("user")
+        .order_by("user__first_name", "user__last_name", "user__username")
+    )
+    compose_open = False
+    compose_body = ""
+    selected_recipient_id = ""
+
+    if request.method == "POST":
+        if request.POST.get("action") == "delete_conversation":
+            recipient_id = request.POST.get("recipient_id", "")
+            other = get_object_or_404(
+                User.objects.filter(member__isnull=False).exclude(pk=request.user.pk),
+                pk=recipient_id,
+            )
+            thread = Message.objects.filter(
+                Q(sender=request.user, recipient=other)
+                | Q(sender=other, recipient=request.user)
+            )
+            if not thread.exists():
+                raise Http404
+            thread.delete()
+            messages.success(request, "Conversation removed for both participants.")
+            return redirect("/messages/")
+        if request.POST.get("action") != "compose":
+            return redirect("/messages/")
+        compose_open = True
+        compose_body = request.POST.get("body", "")
+        selected_recipient_id = request.POST.get("recipient_id", "")
+        body = compose_body.strip()
+        recipient = None
+        if selected_recipient_id.isdigit():
+            recipient = (
+                User.objects.filter(
+                    pk=int(selected_recipient_id), is_active=True, member__isnull=False
+                )
+                .exclude(pk=request.user.pk)
+                .first()
+            )
+
+        if not body:
+            messages.error(request, "Write a message before sending it.")
+        elif recipient is None:
+            messages.error(request, "Choose an active member other than yourself.")
+        else:
+            Message.objects.create(
+                sender=request.user,
+                recipient=recipient,
+                body=body[:2000],
+            )
+            return redirect(f"/messages/{recipient.pk}/")
+
     msgs = (
         Message.objects.filter(Q(sender=request.user) | Q(recipient=request.user))
         .select_related("sender", "recipient")
@@ -811,7 +896,13 @@ def inbox(request):
             seen[other.id] = {"user": other, "last": m, "unread": 0}
         if m.recipient_id == request.user.id and not m.is_read:
             seen[other.id]["unread"] += 1
-    return render(request, "core/inbox.html", {"conversations": list(seen.values())})
+    return render(request, "core/inbox.html", {
+        "conversations": list(seen.values()),
+        "available_members": active_members,
+        "compose_open": compose_open,
+        "compose_body": compose_body,
+        "selected_recipient_id": selected_recipient_id,
+    })
 
 
 @capability_required("can_access_messages")
@@ -821,6 +912,9 @@ def conversation(request, user_id):
         return redirect("/messages/")
 
     if request.method == "POST":
+        if not other.is_active:
+            messages.error(request, "You cannot send a message to a disabled member.")
+            return redirect("/messages/")
         body = request.POST.get("body", "").strip()
         if body:
             Message.objects.create(sender=request.user, recipient=other, body=body[:2000])

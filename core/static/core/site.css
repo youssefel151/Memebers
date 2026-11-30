@@ -303,3 +303,42 @@ html[data-theme="dark"] .workspace-sidebar-account{border-color:#293458}
 }
 @media(max-width:600px){.landing-page{padding-top:12px}.landing-page .join-callout{margin-bottom:22px}.join-callout{align-items:stretch;flex-direction:column;gap:16px;margin-top:16px;padding:20px;border-radius:18px}.join-callout>.button{width:100%;min-height:46px}.applications-header{align-items:stretch;flex-direction:column;gap:12px;margin-bottom:17px}.applications-header .button{width:100%;min-height:46px}.application-card{grid-template-columns:minmax(0,1fr);gap:16px;padding:17px}.application-info h2{font-size:18px}.application-actions{gap:9px}.application-status-form{grid-template-columns:minmax(0,1fr) auto;gap:8px}.application-status-form select{height:46px;min-height:46px;max-height:46px;font-size:13px}.application-status-form button{min-width:98px}.application-remove summary{min-height:44px}}
 @media(max-width:380px){.workspace-app .nav-wrap{gap:5px;padding-inline:9px}.workspace-app .brand{font-size:13px}.workspace-app .brand img{width:27px;height:27px}.workspace-app .mobile-menu-toggle,.workspace-app .nav-wrap>.theme-toggle,.workspace-app .nav-wrap>.notification-nav-button,.workspace-app .nav-wrap>.language-quick-toggle{width:34px;height:34px;flex-basis:34px}}
+
+/* Responsive conversation rows and shared page overflow safeguards */
+.inbox-conversation{min-width:0}
+.inbox-conversation-link{display:flex;flex:1 1 auto;align-items:center;justify-content:space-between;gap:18px;min-width:0;color:inherit}
+.inbox-conversation-link .person{min-width:0;flex:1 1 auto}
+.inbox-conversation-copy{min-width:0}
+.inbox-conversation-copy h3,.inbox-conversation-copy p{overflow-wrap:anywhere}
+.inbox-conversation-copy h3{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.inbox-conversation-copy p{margin:0}
+.inbox-conversation-time{flex:0 0 auto;white-space:nowrap}
+.inbox-conversation-remove{flex:0 0 auto;margin:0}
+.inbox-conversation-remove .button{white-space:nowrap}
+.page>*{min-width:0}
+.page img,.page video,.page iframe{max-width:100%}
+.page :where(p,li,td,th,a,button,label){overflow-wrap:anywhere}
+.page pre,.page table{max-width:100%}
+@media(max-width:760px){
+  .page :where(.grid,.grid-two,.split)>*{min-width:0}
+  .workspace-app .workspace-main{min-width:0}
+  .workspace-app .page{min-width:0}
+}
+@media(max-width:600px){
+  .inbox-conversation.row-card{align-items:center;flex-direction:row;gap:10px;padding:13px}
+  .inbox-conversation-link{align-items:flex-start;flex-direction:column;gap:8px}
+  .inbox-conversation-link .person{align-items:flex-start;gap:10px;width:100%}
+  .inbox-conversation-link .avatar{flex:0 0 38px;width:38px;height:38px}
+  .inbox-conversation-copy h3{font-size:15px}
+  .inbox-conversation-copy p{font-size:12px;line-height:1.45}
+  .inbox-conversation-time{align-self:flex-start;font-size:11px}
+  .inbox-conversation-remove .button{min-height:40px;padding:8px 10px;font-size:11px}
+  .page table{display:block;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+}
+@media(max-width:380px){
+  .inbox-conversation.row-card{gap:7px;padding:11px}
+  .inbox-conversation-link{gap:6px}
+  .inbox-conversation-link .avatar{flex-basis:32px;width:32px;height:32px;border-radius:11px}
+  .inbox-conversation-copy h3{font-size:14px}
+  .inbox-conversation-remove .button{min-height:38px;padding:7px 8px;font-size:10px}
+}

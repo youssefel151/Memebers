@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from .admin import GuestAdmin
 from .forms import EventForm, MemberPermissionsForm, ProjectForm, ResponsibilityForm, TaskForm
-from .models import Attendance, Event, EventRegistration, Guest, JoinApplication, Member, Notification
+from .models import Attendance, Event, EventRegistration, Guest, JoinApplication, Member, Message, Notification
 from .views import _safe_csv_cell
 
 
@@ -72,6 +72,234 @@ class CapacityPolicyTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertIn("capacity", form.errors)
+
+
+class GuestRemovalTests(TestCase):
+    def setUp(self):
+        self.event = Event.objects.create(
+            title="Guest removal event", date=timezone.now() + timedelta(days=2)
+        )
+        self.admin = User.objects.create_user("guest-admin@example.com", password="a-long-test-password")
+        Member.objects.create(user=self.admin, can_manage_guests=True, can_scan=True)
+        self.client.force_login(self.admin)
+
+    def test_guest_removal_is_post_only_and_requires_guest_permission(self):
+        guest = Guest.objects.create(event=self.event, name="Pending Guest")
+
+        get_response = self.client.get(f"/guests/?guest_id={guest.pk}&action=delete")
+        self.assertEqual(get_response.status_code, 200)
+        self.assertTrue(Guest.objects.filter(pk=guest.pk).exists())
+
+        self.client.logout()
+        no_permission = User.objects.create_user("no-guest-permission@example.com", password="a-long-test-password")
+        Member.objects.create(user=no_permission, can_access_events=True)
+        self.client.force_login(no_permission)
+        response = self.client.post("/guests/", {"guest_id": guest.pk, "action": "delete"})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Guest.objects.filter(pk=guest.pk).exists())
+
+    def test_removes_guests_in_any_status_and_invalidates_invite_qr_and_scanner(self):
+        for status in ("pending", "approved", "rejected"):
+            with self.subTest(status=status):
+                guest = Guest.objects.create(event=self.event, name=f"{status} guest", status=status)
+                token = guest.qr_token
+
+                response = self.client.post(
+                    "/guests/", {"guest_id": guest.pk, "action": "delete"}
+                )
+
+                self.assertRedirects(response, "/guests/")
+                self.assertFalse(Guest.objects.filter(pk=guest.pk).exists())
+                self.assertEqual(self.client.get(f"/invite/{token}/").status_code, 404)
+                self.assertEqual(self.client.get(f"/guest-qr/{token}/").status_code, 404)
+                scan = self.client.post(
+                    "/scan/mark/",
+                    data=json.dumps({"token": str(token), "event": self.event.pk}),
+                    content_type="application/json",
+                )
+                self.assertEqual(scan.status_code, 404)
+
+    def test_checked_in_guest_is_kept_to_preserve_attendance_history(self):
+        guest = Guest.objects.create(
+            event=self.event, name="Checked In", status="approved", checked_in_at=timezone.now()
+        )
+
+        response = self.client.post(
+            "/guests/", {"guest_id": guest.pk, "action": "delete"}, follow=True
+        )
+
+        self.assertTrue(Guest.objects.filter(pk=guest.pk, checked_in_at__isnull=False).exists())
+        self.assertTrue(any("attendance history" in str(message) for message in response.context["messages"]))
+
+    def test_guest_removal_keeps_search_filters_and_event_page(self):
+        guest = Guest.objects.create(event=self.event, name="Filtered Guest", status="approved")
+        return_query = f"q=Filtered&status=approved&event={self.event.pk}&page_{self.event.pk}=3"
+
+        response = self.client.post(
+            "/guests/", {
+                "guest_id": guest.pk,
+                "action": "delete",
+                "return_query": return_query,
+            }
+        )
+
+        self.assertEqual(
+            response["Location"],
+            f"/guests/?q=Filtered&status=approved&event={self.event.pk}&page_{self.event.pk}=3",
+        )
+        self.assertEqual(Guest.objects.count(), 0)
+
+
+class WorkspaceRoutingTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("workspace-user@example.com", password="a-long-test-password")
+        Member.objects.create(user=self.user)
+
+    def test_anonymous_root_is_public_and_authenticated_root_redirects_home(self):
+        anonymous = self.client.get("/")
+        self.assertEqual(anonymous.status_code, 200)
+
+        self.client.force_login(self.user)
+        signed_in = self.client.get("/")
+
+        self.assertEqual(signed_in.status_code, 302)
+        self.assertEqual(signed_in["Location"], "/home/")
+
+    def test_signed_in_login_page_and_successful_sign_in_go_to_home(self):
+        self.client.force_login(self.user)
+        already_signed_in = self.client.get("/login/")
+        self.assertRedirects(already_signed_in, "/home/")
+
+        self.client.logout()
+        response = self.client.post(
+            "/login/",
+            {"username": self.user.username, "password": "a-long-test-password"},
+        )
+        self.assertRedirects(response, "/home/")
+
+    def test_external_next_is_ignored_but_safe_admin_next_is_kept(self):
+        external = self.client.post(
+            "/login/",
+            {
+                "username": self.user.username,
+                "password": "a-long-test-password",
+                "next": "https://attacker.example/",
+            },
+        )
+        self.assertRedirects(external, "/home/")
+
+        self.client.logout()
+        admin = User.objects.create_superuser(
+            "admin-login@example.com", "admin-login@example.com", "a-long-test-password"
+        )
+        response = self.client.post(
+            "/login/",
+            {
+                "username": admin.username,
+                "password": "a-long-test-password",
+                "next": "/admin/",
+            },
+        )
+        self.assertRedirects(response, "/admin/", fetch_redirect_response=False)
+
+    def test_password_reset_completion_links_to_login(self):
+        response = self.client.get("/password/reset/complete/")
+        self.assertContains(response, 'href="/login/"')
+
+
+class InboxComposeTests(TestCase):
+    def setUp(self):
+        self.sender = User.objects.create_user(
+            "sender@example.com", password="a-long-test-password", first_name="Sender"
+        )
+        Member.objects.create(user=self.sender, can_access_messages=True)
+        self.recipient = User.objects.create_user(
+            "recipient@example.com", password="a-long-test-password", first_name="Active"
+        )
+        Member.objects.create(user=self.recipient)
+        self.client.force_login(self.sender)
+
+    def test_inbox_lists_only_other_active_members_and_shows_compose(self):
+        inactive = User.objects.create_user(
+            "inactive@example.com", password="a-long-test-password", is_active=False
+        )
+        Member.objects.create(user=inactive)
+        User.objects.create_user("no-profile@example.com", password="a-long-test-password")
+
+        response = self.client.get("/messages/")
+
+        self.assertContains(response, "New message")
+        self.assertContains(response, 'id="new-message-form"')
+        self.assertContains(response, "recipient@example.com")
+        self.assertNotContains(response, "inactive@example.com")
+        self.assertNotContains(response, "no-profile@example.com")
+        self.assertNotContains(response, 'value="%s"' % self.sender.pk)
+
+    def test_compose_sends_stripped_truncated_message_to_active_member(self):
+        long_body = "  " + ("hello " * 400) + "  "
+
+        response = self.client.post(
+            "/messages/",
+            {"action": "compose", "recipient_id": self.recipient.pk, "body": long_body},
+        )
+
+        self.assertRedirects(response, f"/messages/{self.recipient.pk}/")
+        message = Message.objects.get(sender=self.sender, recipient=self.recipient)
+        self.assertEqual(len(message.body), 2000)
+        self.assertFalse(message.body.startswith(" "))
+
+    def test_compose_rejects_self_unknown_disabled_and_empty_recipients(self):
+        inactive = User.objects.create_user(
+            "disabled-recipient@example.com", password="a-long-test-password", is_active=False
+        )
+        Member.objects.create(user=inactive)
+        cases = (
+            (self.sender.pk, "hello", "Choose an active member"),
+            ("999999", "hello", "Choose an active member"),
+            (inactive.pk, "hello", "Choose an active member"),
+            (self.recipient.pk, "  \n  ", "Write a message"),
+        )
+
+        for recipient_id, body, expected_message in cases:
+            with self.subTest(recipient=recipient_id, body=body):
+                response = self.client.post(
+                    "/messages/",
+                    {"action": "compose", "recipient_id": recipient_id, "body": body},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["compose_body"], body)
+                self.assertTrue(any(expected_message in str(item) for item in response.context["messages"]))
+        self.assertEqual(Message.objects.count(), 0)
+
+    def test_compose_requires_message_capability(self):
+        self.client.logout()
+        unauthorized = User.objects.create_user(
+            "unauthorized@example.com", password="a-long-test-password"
+        )
+        Member.objects.create(user=unauthorized, can_access_messages=False)
+        self.client.force_login(unauthorized)
+
+        response = self.client.post(
+            "/messages/",
+            {"action": "compose", "recipient_id": self.recipient.pk, "body": "Hello"},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(Message.objects.count(), 0)
+
+    def test_existing_conversation_refuses_disabled_recipient(self):
+        self.recipient.is_active = False
+        self.recipient.save(update_fields=["is_active"])
+
+        response = self.client.post(
+            f"/messages/{self.recipient.pk}/", {"body": "Hello"}, follow=True
+        )
+
+        self.assertRedirects(response, "/messages/")
+        self.assertEqual(Message.objects.count(), 0)
+        self.assertTrue(any("disabled member" in str(item) for item in response.context["messages"]))
 
 
 class CheckInAndExportTests(TestCase):
