@@ -1,6 +1,6 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
-from core import views
+from core import pwa, views
 from core.auth_views import OrionexLoginView, OrionexPasswordResetView
 from core.admin_site import admin_site
 from core.forms import OrionexAuthenticationForm
@@ -76,4 +76,7 @@ urlpatterns = [
     path('analytics/', views.analytics, name='analytics'),
     path('budget/', views.budget_tracker, name='budget_tracker'),
     path('manage/', views.manage_home, name='manage_home'),
+    path('manifest.webmanifest', pwa.manifest, name='pwa_manifest'),
+    path('sw.js', pwa.service_worker, name='pwa_service_worker'),
+    path('offline/', pwa.offline, name='pwa_offline'),
 ]

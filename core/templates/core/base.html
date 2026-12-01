@@ -3,16 +3,23 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f6f7fb" id="theme-color-meta">
   <link rel="icon" type="image/svg+xml" href="{% static 'core/orionex-mark.svg' %}">
-  <link rel="apple-touch-icon" href="{% static 'core/orionex-mark.svg' %}">
+  <link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Orionex">
   <title>{% block title %}Orionex{% endblock %} · Orionex</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <script>try{if(localStorage.getItem('orionex-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
-  <link rel="stylesheet" href="{% static 'core/site.css' %}?v=mobile-nav-profile-2">
-  <script defer src="{% static 'core/language.js' %}?v=fr-audit-1"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
+  <script>try{var s=localStorage.getItem('orionex-theme');if(s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.dataset.theme='dark';document.getElementById('theme-color-meta').content='#0b1026'}}catch(e){}</script>
+  <link rel="stylesheet" href="{% static 'core/site.css' %}?v=glass-cards-1">
+  <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=1">
+  <script defer src="{% static 'core/polish.js' %}?v=1"></script>
+  <script defer src="{% static 'core/language.js' %}?v=fr-dashboard-1"></script>
   {% block head %}{% endblock %}
 </head>
 <body{% if user.is_authenticated %} class="workspace-app"{% endif %}>

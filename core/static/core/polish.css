@@ -1,0 +1,100 @@
+/* Orionex mobile polish layer. Loaded after site.css; safe to delete to roll back. */
+
+/* 1. Smooth page-to-page transitions (Chrome, Edge, Safari 18+). Others ignore it. */
+@view-transition{navigation:auto}
+.site-header{view-transition-name:site-header}
+.mobile-bottom-nav{view-transition-name:bottom-nav}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
+
+/* 2. Readability: muted text was just under AA contrast, and many labels were 9-10px. */
+:root{--muted:#5f657c}
+.eyebrow{font-size:11px}
+.workspace-nav-label,.nav-dropdown-label{font-size:10.5px}
+@media(max-width:760px){
+  .mobile-bottom-nav>a,.mobile-bottom-more{font-size:11px}
+  .stat span,.workspace-sidebar-account small,.message-time{font-size:11px}
+  .badge{font-size:11.5px}
+  .meta,.event-date{font-size:13px}
+}
+/* Buttons: wrap at spaces instead of splitting words (long French labels). */
+.page .button,.page button:not([type=checkbox]):not([type=radio]),.page input[type=submit]{overflow-wrap:normal;word-break:normal;text-wrap:balance}
+
+/* 3. Touch feedback so taps feel native. */
+@media(hover:none){
+  .button:active,.card:active,.quicklink-card:active,.dashboard-stat:active,.dashboard-featured-event:active,.dashboard-work-row:active,.roster-card:active{transform:scale(.97);transition-duration:.08s}
+  .mobile-bottom-nav>a:active svg,.mobile-bottom-more:active svg{transform:scale(.88)}
+}
+.mobile-bottom-nav svg{transition:transform .15s ease}
+@media(max-width:760px){
+  .mobile-bottom-nav>a.active:before{content:'';position:absolute;top:-6px;left:32%;right:32%;height:3px;border-radius:0 0 4px 4px;background:var(--amethyst);animation:nav-pip .28s cubic-bezier(.3,1.4,.5,1)}
+}
+@keyframes nav-pip{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
+
+/* 4. Scroll reveal without JavaScript (progressive: browsers without support just show everything). */
+@supports (animation-timeline:view()){
+  @media(prefers-reduced-motion:no-preference){
+    .page .card:not(.membership-card),.page .event-card,.dashboard-stat,.dashboard-featured-event,.dashboard-work-row,.stat,.empty{
+      animation:reveal-up linear both;animation-timeline:view();animation-range:entry 0% entry 35%}
+  }
+}
+@keyframes reveal-up{from{opacity:0;transform:translateY(22px)}}
+
+/* 5. Landing hero: starfield image, a gentle twinkle, and a logo mark that now also shows on phones. */
+.hero{background-image:radial-gradient(ellipse at 82% 25%,rgba(95,201,216,.23),transparent 25%),radial-gradient(ellipse at 80% 90%,rgba(140,120,242,.35),transparent 35%),linear-gradient(125deg,rgba(9,13,32,.86),rgba(20,27,66,.82) 65%,rgba(32,41,83,.78)),url('orionex-starfield.webp');background-size:auto,auto,auto,cover;background-position:center}
+@media(prefers-reduced-motion:no-preference){
+  .hero:before{animation:twinkle 5s ease-in-out infinite alternate}
+  .hero-art{animation:hero-float 7s ease-in-out infinite}
+}
+@keyframes twinkle{from{opacity:.45}to{opacity:.9}}
+@keyframes hero-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media(max-width:560px){
+  .hero-art{display:block;width:150px;top:14px;right:-30px;opacity:.22}
+}
+.landing-page .join-callout{margin:22px 0 4px}
+
+/* 6. Toasts sit in the thumb zone on phones, above the bottom navigation. */
+@media(max-width:760px){
+  .toast-region{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
+  .workspace-app .toast-region{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .toast{animation-name:toast-enter-up}
+}
+@keyframes toast-enter-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* 7. Header declutter on phones for signed-in members: theme and language move into the menu drawer. */
+.pref-row{display:none}
+@media(max-width:560px){
+  .workspace-app .site-header .theme-toggle,.workspace-app .site-header .language-quick-toggle{display:none}
+  .workspace-app .pref-row{display:flex;gap:10px;padding:12px 8px 6px;border-top:1px solid #edf0f6}
+  html[data-theme="dark"] .pref-row{border-color:#293458}
+}
+.pref-btn{display:inline-grid;place-items:center;min-width:44px;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;font-size:12px;font-weight:800;letter-spacing:.04em;cursor:pointer}
+.pref-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pref-theme .icon-moon{display:none}
+html[data-theme="dark"] .pref-theme .icon-sun{display:none}
+html[data-theme="dark"] .pref-theme .icon-moon{display:block}
+
+/* 8. Password field: show/hide button. */
+.field.has-toggle{position:relative}
+.field.has-toggle input{padding-right:64px}
+.password-toggle{position:absolute;right:6px;bottom:3px;min-height:40px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer}
+
+/* 9. Scanner: result is large, colour-coded and flashes, readable at arm's length at an event door. */
+.scanner #result.status-ok,.scanner #result.status-already,.scanner #result.status-error{display:block;margin-top:14px;padding:16px;border-radius:14px;font-size:18px;font-weight:700;text-align:center;animation:scan-flash .5s ease-out}
+.scanner #result.status-ok{background:#e9f8f5}.scanner #result.status-already{background:#fff4e5}.scanner #result.status-error{background:#fff0f1}
+html[data-theme="dark"] .scanner #result.status-ok{background:rgba(95,201,216,.14)}
+html[data-theme="dark"] .scanner #result.status-already{background:rgba(231,173,87,.14)}
+html[data-theme="dark"] .scanner #result.status-error{background:rgba(220,83,112,.15)}
+@keyframes scan-flash{0%{transform:scale(.94);box-shadow:0 0 0 0 currentColor}60%{transform:scale(1.02)}100%{transform:scale(1);box-shadow:0 0 0 14px transparent}}
+
+/* 10. Profile pass: tap the QR to enlarge it for scanning. */
+.profile-qr-panel .qr-frame{cursor:zoom-in}
+.qr-zoom{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:24px;background:rgba(5,8,22,.86);animation:qr-zoom-in .18s ease-out}
+.qr-zoom img{width:min(86vw,420px);height:auto;padding:18px;border-radius:22px;background:#fff}
+.qr-zoom p{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));margin:0;color:#c3cbed;font-size:13px}
+@keyframes qr-zoom-in{from{opacity:0}to{opacity:1}}
+@media(max-width:560px){.workspace-app .pref-row{margin-top:auto}.workspace-app .pref-row+.workspace-sidebar-account{margin-top:0}}
+
+/* Fonts: these two rules named Manrope with no fallback, so numbers showed in a serif font while it loaded. */
+.stat strong,.dashboard-event-date b{font-family:Manrope,'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+@media(max-width:760px){.stat span{line-height:1.35}}
+@media(max-width:560px){.hero-art{width:140px;top:76px;right:-38px;opacity:.2}}

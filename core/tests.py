@@ -1,4 +1,4 @@
-import json
+﻿import json
 from datetime import timedelta
 from unittest.mock import patch
 from urllib.parse import urlsplit

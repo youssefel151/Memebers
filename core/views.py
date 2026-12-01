@@ -115,7 +115,13 @@ def _create_or_link_application_member(application):
         with transaction.atomic():
             return Member.objects.create(user=user, phone=application.phone)
     except IntegrityError:
-        return Member.objects.get(user=user)
+        # A concurrent request may have created the member after the lookup above.
+        # If this was another integrity problem (for example, a database constraint),
+        # preserve the original error instead of masking it with DoesNotExist.
+        member = Member.objects.filter(user=user).first()
+        if member is None:
+            raise
+        return member
 
 
 def _event_is_full(event, exclude_guest_id=None):
@@ -780,12 +786,17 @@ def profile_settings(request):
 
 @login_required
 def home(request):
-    upcoming = Event.objects.filter(date__gte=timezone.now()).order_by("date")[:4]
-    announcements = Announcement.objects.filter(published=True).select_related("event")[:20]
+    upcoming = list(Event.objects.filter(date__gte=timezone.now()).order_by("date")[:4])
+    next_event = upcoming[0] if upcoming else None
+    other_events = upcoming[1:]
+    announcements = Announcement.objects.filter(published=True).select_related("event")[:3]
     unread = Message.objects.filter(recipient=request.user, is_read=False).count()
     member = Member.objects.filter(user=request.user).first()
     my_tasks = Task.objects.filter(assignees=member, status__in=["todo", "active"]).select_related("project").order_by("due_date", "priority")[:5] if member else Task.objects.none()
     my_projects = Project.objects.filter(Q(members=member) | Q(leader=member)).distinct().order_by("status", "due_date")[:4] if member else Project.objects.none()
+    open_task_count = Task.objects.filter(assignees=member, status__in=["todo", "active"]).count() if member and has_capability(request.user, "can_access_projects") else 0
+    active_project_count = Project.objects.filter(Q(members=member) | Q(leader=member), status="active").distinct().count() if member and has_capability(request.user, "can_access_projects") else 0
+    upcoming_event_count = Event.objects.filter(date__gte=timezone.now()).count() if has_capability(request.user, "can_access_events") else 0
     is_manager = _can_manage_projects(request.user)
     admin_summary = {}
     if is_manager:
@@ -799,7 +810,7 @@ def home(request):
     return render(
         request,
         "core/home.html",
-        {"upcoming": upcoming, "announcements": announcements, "unread": unread, "member": member, "my_tasks": my_tasks, "my_projects": my_projects, "dashboard_admin": bool(admin_summary), "admin_summary": admin_summary},
+        {"upcoming": upcoming, "next_event": next_event, "other_events": other_events, "announcements": announcements, "unread": unread, "member": member, "my_tasks": my_tasks, "my_projects": my_projects, "open_task_count": open_task_count, "active_project_count": active_project_count, "upcoming_event_count": upcoming_event_count, "dashboard_admin": bool(admin_summary), "admin_summary": admin_summary},
     )
 
 

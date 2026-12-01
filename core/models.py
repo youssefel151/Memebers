@@ -8,6 +8,7 @@ from django.core.validators import FileExtensionValidator
 class Member(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     phone = models.CharField(max_length=30, blank=True)
+    bio = models.TextField(blank=True, default="")
     qr_token = models.UUIDField(default=uuid.uuid4, unique=True)
     interests = models.CharField(max_length=300, blank=True)
     location = models.CharField(max_length=120, blank=True)

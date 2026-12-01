@@ -210,6 +210,29 @@
     "· Due":"· Échéance",
     "team members ·":"membres d’équipe ·",
     "← Back to the library":"← Retour à la bibliothèque",
+    "A quick look at what’s happening in your community.":"Un aperçu de l’actualité de votre communauté.",
+    "Your Orionex space":"Votre espace Orionex",
+    "View my profile":"Voir mon profil",
+    "At a glance":"En bref",
+    "Your overview":"Votre aperçu",
+    "Tasks to do":"Tâches à faire",
+    "Upcoming events":"Événements à venir",
+    "Unread messages":"Messages non lus",
+    "Your next event":"Votre prochain événement",
+    "All events":"Tous les événements",
+    "Projects and tasks":"Projets et tâches",
+    "Your work":"Votre travail",
+    "Workspace":"Espace de travail",
+    "View all":"Tout voir",
+    "No open tasks assigned to you.":"Aucune tâche en cours ne vous est attribuée.",
+    "Your projects":"Vos projets",
+    "You’re not on a project yet.":"Vous ne participez pas encore à un projet.",
+    "Stay connected":"Restez connecté",
+    "Community":"Communauté",
+    "Member directory":"Annuaire des membres",
+    "Meet the Orionex community":"Rencontrez la communauté Orionex",
+    "Latest updates":"Dernières actualités",
+    "Manage":"Gérer",
     "Profile":"Profil"
   });
 
@@ -226,6 +249,7 @@
   const translatableAttributes = ["placeholder", "title", "aria-label", "value"];
   const dynamic = [
     [/^Welcome, (.+)\.$/, "Bienvenue, $1."],
+    [/^Welcome back, (.+)\.$/, "Bienvenue, $1."],
     [/^(\d+) unread$/, "$1 non lu(s)"],
     [/^(\d+) pending$/, "$1 en attente"],
     [/^(\d+) upcoming$/, "$1 à venir"],
