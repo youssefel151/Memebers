@@ -77,6 +77,7 @@ html[data-theme="dark"] .pref-theme .icon-moon{display:block}
 .field.has-toggle{position:relative}
 .field.has-toggle input{padding-right:64px}
 .password-toggle{position:absolute;right:6px;bottom:3px;min-height:40px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer}
+.login-wrap .form-card form .password-toggle{width:auto;min-width:56px;margin:0;right:8px;padding:0 10px}
 
 /* 9. Scanner: result is large, colour-coded and flashes, readable at arm's length at an event door. */
 .scanner #result.status-ok,.scanner #result.status-already,.scanner #result.status-error{display:block;margin-top:14px;padding:16px;border-radius:14px;font-size:18px;font-weight:700;text-align:center;animation:scan-flash .5s ease-out}
