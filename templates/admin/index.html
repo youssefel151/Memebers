@@ -40,7 +40,7 @@
     <p class="admin-no-results" id="admin-no-results" hidden>No tools match that search. Try another word.</p>
   </section>
 </main>
-<script>
+<script nonce="{{ csp_nonce }}">
   (() => {
     const search = document.getElementById('admin-tool-search');
     const cards = [...document.querySelectorAll('.admin-model-card')];

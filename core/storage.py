@@ -1,6 +1,5 @@
 """Persistent, private file storage for uploads made on Vercel."""
 
-import mimetypes
 import os
 import posixpath
 import secrets
@@ -79,13 +78,12 @@ class VercelBlobStorage(Storage):
         else:
             body = content.read()
 
-        content_type = getattr(content, "content_type", None) or mimetypes.guess_type(pathname)[0] or "application/octet-stream"
         try:
             uploaded = blob.put_blob(
                 pathname,
                 body,
                 access="private",
-                content_type=content_type,
+                content_type="application/octet-stream",
                 add_random_suffix=True,
             )
             return uploaded.pathname

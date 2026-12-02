@@ -24,7 +24,7 @@ CAPABILITIES = (
 
 
 def has_capability(user, capability):
-    if not user.is_authenticated:
+    if not user.is_authenticated or not user.is_active:
         return False
     if user.is_superuser:
         return True

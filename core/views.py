@@ -2,6 +2,7 @@ import io
 import json
 import logging
 from urllib.parse import parse_qsl, quote, urlencode
+from uuid import UUID
 import secrets
 import csv
 from zoneinfo import ZoneInfo
@@ -16,22 +17,34 @@ from django.core.validators import validate_email
 from django.core.mail import EmailMultiAlternatives
 from django.conf import settings
 from django.db import transaction, IntegrityError
-from django.db.models import Q, Sum, Prefetch, Count
+from django.db.models import Q, Sum, Prefetch, Count, F
 from django.core.paginator import Paginator
 from django.http import HttpResponse, Http404, JsonResponse, FileResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.template.loader import render_to_string
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_safe
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from .models import Member, Event, Attendance, Announcement, Message, Guest, EventRegistration, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry
-from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm
+from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm, ProfileSettingsForm
 from .permissions import CAPABILITIES, capability_required, has_capability
 from .emailing import email_site_url, request_language
 from .application_access import application_access_level, applications_visible_to, pending_applications_count
 from .storage import VercelBlobStorageError
 
 logger = logging.getLogger(__name__)
+security_logger = logging.getLogger("core.security")
+
+
+def _parse_id(value):
+    if not isinstance(value, (str, int)) or isinstance(value, bool):
+        return None
+    value = str(value)
+    if len(value) > 19 or not value.isascii() or not value.isdecimal():
+        return None
+    number = int(value)
+    return number if 0 < number <= 2**63 - 1 else None
 
 
 def _qr_png(text):
@@ -152,18 +165,32 @@ def landing(request):
     return render(request, "core/landing.html", {"upcoming": upcoming, "member_count": Member.objects.count(), "upcoming_count": Event.objects.filter(date__gte=now).count(), "open_registration_count": Event.objects.filter(date__gte=now, registration_open=True).count()})
 
 
+@never_cache
+@require_safe
 def member_qr(request, token):
-    if not Member.objects.filter(qr_token=token).exists():
+    if not request.user.is_authenticated:
         raise Http404
-    return _qr_png(token)
+    passes = Member.objects.filter(qr_token=token, user__is_active=True)
+    if not has_capability(request.user, "can_manage_members"):
+        passes = passes.filter(user=request.user)
+    if not passes.exists():
+        raise Http404
+    response = _qr_png(token)
+    if passes.filter(user=request.user).exists():
+        response["X-Orionex-Offline-Pass"] = "1"
+    return response
 
 
+@never_cache
+@require_safe
 def guest_qr(request, token):
     if not Guest.objects.filter(qr_token=token, status="approved").exists():
         raise Http404
     return _qr_png(token)
 
 
+@never_cache
+@require_safe
 def invite(request, token):
     guest = get_object_or_404(Guest.objects.select_related("event"), qr_token=token)
     return render(request, "core/invite.html", {"guest": guest})
@@ -176,7 +203,7 @@ def register(request):
     error = ""
     done = request.GET.get("done") == "1"
     selected_event = request.GET.get("event", "")
-    if not events.filter(id=selected_event).exists():
+    if not events.filter(id=_parse_id(selected_event)).exists():
         selected_event = ""
     if not selected_event and events.count() == 1:
         selected_event = str(events.first().id)
@@ -197,18 +224,20 @@ def register(request):
         }
 
         try:
-            event = events.get(id=request.POST.get("event"))
+            event = events.get(id=_parse_id(request.POST.get("event")))
         except (Event.DoesNotExist, ValueError, TypeError):
             event = None
 
         try:
             validate_email(email)
-            email_ok = True
+            email_ok = len(email) <= Guest._meta.get_field("email").max_length
         except ValidationError:
             email_ok = False
 
         if not name:
             error = "Please enter your name."
+        elif any("\x00" in value for value in (name, phone)):
+            error = "Remove unsupported characters and try again."
         elif not email_ok:
             error = "Please enter a valid email address."
         elif event is None:
@@ -222,9 +251,7 @@ def register(request):
                     error = "Please choose an event that is open for registration."
                 elif _event_is_full(event):
                     error = "This event has reached capacity."
-                elif Guest.objects.filter(event=event, email__iexact=email).exists():
-                    error = "This email is already registered for this event."
-                else:
+                elif not Guest.objects.filter(event=event, email__iexact=email).exists():
                     Guest.objects.create(
                         event=event, name=name, email=email, phone=phone, status="pending"
                     )
@@ -239,8 +266,8 @@ def register(request):
             "error": error,
             "values": values,
             "done": done,
-            "selected_event": events.filter(id=values["event"]).first() if values["event"] else None,
-            "event_picker": not (events.filter(id=values["event"]).exists() if values["event"] else False) and events.count() > 1,
+            "selected_event": events.filter(id=_parse_id(values["event"])).first(),
+            "event_picker": not events.filter(id=_parse_id(values["event"])).exists() and events.count() > 1,
         },
     )
 
@@ -249,7 +276,7 @@ def register(request):
 def members_list(request):
     if request.method == "POST":
         if request.POST.get("action") == "team_visibility":
-            member = get_object_or_404(Member.objects.select_related("user"), pk=request.POST.get("member_id"))
+            member = get_object_or_404(Member.objects.select_related("user"), pk=_parse_id(request.POST.get("member_id")))
             if member.user.is_superuser:
                 messages.error(request, "Public team visibility cannot be changed for a superuser here.")
             else:
@@ -259,7 +286,7 @@ def members_list(request):
             return redirect("members")
         if not has_capability(request.user, "can_manage_permissions"):
             raise PermissionDenied
-        member = get_object_or_404(Member.objects.select_related("user"), pk=request.POST.get("member_id"))
+        member = get_object_or_404(Member.objects.select_related("user"), pk=_parse_id(request.POST.get("member_id")))
         if member.user.is_superuser or member.user_id == request.user.id:
             messages.error(request, "You cannot change your own app permissions or a superuser's access here.")
         else:
@@ -269,8 +296,9 @@ def members_list(request):
                 if request.POST.get("grant_full_access") == "on":
                     for capability in CAPABILITIES:
                         setattr(member, capability, True)
-                member.save()
+                member.save(update_fields=form.fields)
                 form.save_m2m()
+                security_logger.info("Member permissions changed actor=%s target=%s", request.user.pk, member.pk)
                 messages.success(request, f"App permissions updated for {member}.")
             else:
                 messages.error(request, "Please review the permission settings and try again.")
@@ -301,6 +329,8 @@ def members_list(request):
         member.has_full_admin_access = all(getattr(member, capability, False) for capability in CAPABILITIES)
         member.new_from_application = member.pk in application_member_ids
     setup_link = request.session.pop("member_password_setup_link", None)
+    if settings.PRODUCTION and not request.user.is_superuser:
+        setup_link = None
     return render(request, "core/members.html", {
         "members": page,
         "query": query,
@@ -316,27 +346,34 @@ def members_list(request):
 def toggle_member_access(request, member_id):
     with transaction.atomic():
         member = get_object_or_404(Member.objects.select_related("user"), pk=member_id)
-        user = User.objects.select_for_update().get(pk=member.user_id)
-        if user.is_active and user.pk == request.user.pk:
-            messages.error(request, "You cannot disable your own account.")
-        elif user.is_active and user.is_superuser and not request.user.is_superuser:
-            messages.error(request, "Only a superuser can disable a superuser account.")
-        elif user.is_active and user.is_superuser:
+        active_superuser_ids = []
+        if member.user.is_superuser and request.user.is_superuser:
             active_superuser_ids = list(
                 User.objects.select_for_update()
                 .filter(is_superuser=True, is_active=True)
                 .order_by("pk")
                 .values_list("pk", flat=True)
             )
+        user = User.objects.select_for_update().get(pk=member.user_id)
+        if user.is_active and user.pk == request.user.pk:
+            messages.error(request, "You cannot disable your own account.")
+        elif user.is_superuser and not request.user.is_superuser:
+            messages.error(request, "Only a superuser can change access for a superuser account.")
+        elif user.is_active and user.is_superuser:
             if len(active_superuser_ids) <= 1:
                 messages.error(request, "The last active superuser account cannot be disabled.")
             else:
                 user.is_active = False
                 user.save(update_fields=["is_active"])
+                Member.objects.filter(pk=member.pk).update(session_version=F("session_version") + 1)
+                security_logger.info("Member access disabled actor=%s target=%s", request.user.pk, member.pk)
                 messages.success(request, f"Access disabled for {member}.")
         else:
             user.is_active = not user.is_active
             user.save(update_fields=["is_active"])
+            if not user.is_active:
+                Member.objects.filter(pk=member.pk).update(session_version=F("session_version") + 1)
+            security_logger.info("Member access changed actor=%s target=%s active=%s", request.user.pk, member.pk, user.is_active)
             state = "enabled" if user.is_active else "disabled"
             messages.success(request, f"Access {state} for {member}.")
     return redirect("members")
@@ -358,7 +395,7 @@ def responsibilities_list(request):
                 return redirect("responsibilities")
             messages.error(request, "Please correct the responsibility details below.")
         elif action == "update":
-            responsibility = get_object_or_404(Responsibility, pk=request.POST.get("responsibility_id"))
+            responsibility = get_object_or_404(Responsibility, pk=_parse_id(request.POST.get("responsibility_id")))
             bound_edit = ResponsibilityForm(
                 request.POST, instance=responsibility, prefix=f"r{responsibility.pk}"
             )
@@ -406,6 +443,7 @@ def member_remove(request, member_id):
     if request.method == "POST":
         name = str(member)
         member.user.delete()
+        security_logger.info("Member removed actor=%s target=%s", request.user.pk, member_id)
         messages.success(request, f"{name} and their sign-in account were removed.")
         return redirect("members")
     return render(request, "core/confirm_delete.html", {
@@ -423,7 +461,7 @@ def guests_list(request):
         if action == "delete":
             with transaction.atomic():
                 guest = get_object_or_404(
-                    Guest.objects.select_for_update(), pk=request.POST.get("guest_id")
+                    Guest.objects.select_for_update(), pk=_parse_id(request.POST.get("guest_id"))
                 )
                 if guest.checked_in_at:
                     messages.error(
@@ -435,7 +473,7 @@ def guests_list(request):
                     messages.success(request, "Guest removed.")
             return _guest_list_redirect(request)
 
-        guest = get_object_or_404(Guest, id=request.POST.get("guest_id"))
+        guest = get_object_or_404(Guest, id=_parse_id(request.POST.get("guest_id")))
         if action == "approve":
             with transaction.atomic():
                 event = Event.objects.select_for_update().get(pk=guest.event_id)
@@ -542,7 +580,7 @@ def _guest_list_redirect(request):
 @capability_required("can_manage_events")
 def event_management(request):
     if request.method == "POST":
-        event = get_object_or_404(Event, id=request.POST.get("event_id"))
+        event = get_object_or_404(Event, id=_parse_id(request.POST.get("event_id")))
         if request.POST.get("action") == "toggle_registration":
             event.registration_open = not event.registration_open
             event.save(update_fields=["registration_open"])
@@ -564,21 +602,23 @@ def event_management(request):
 
 @capability_required("can_manage_events")
 def event_edit(request, event_id=None):
-    event = get_object_or_404(Event, id=event_id) if event_id else None
+    saved = None
     if request.method == "POST":
-        form = EventForm(request.POST, instance=event)
-        if form.is_valid():
-            is_new = event is None
-            changed = bool(form.changed_data)
-            saved = form.save()
-            if is_new:
-                _notify_members(f"New event: {saved.title}", "A new club event is on the calendar.", f"/events/{saved.pk}/")
-            elif changed:
-                _notify_members(f"Event updated: {saved.title}", "Event details have changed. Check the latest information.", f"/events/{saved.pk}/")
-            messages.success(request, f"{saved.title} has been saved.")
-            return redirect("events")
+        with transaction.atomic():
+            event = get_object_or_404(Event.objects.select_for_update(), id=event_id) if event_id else None
+            form = EventForm(request.POST, instance=event)
+            if form.is_valid():
+                saved = form.save()
     else:
+        event = get_object_or_404(Event, id=event_id) if event_id else None
         form = EventForm(instance=event)
+    if saved is not None:
+        if event is None:
+            _notify_members(f"New event: {saved.title}", "A new club event is on the calendar.", f"/events/{saved.pk}/")
+        elif form.has_changed():
+            _notify_members(f"Event updated: {saved.title}", "Event details have changed. Check the latest information.", f"/events/{saved.pk}/")
+        messages.success(request, f"{saved.title} has been saved.")
+        return redirect("events")
     return render(request, "core/event_form.html", {"form": form, "event": event})
 
 
@@ -706,11 +746,11 @@ def scan_page(request):
 def mark_attendance(request):
     try:
         data = json.loads(request.body)
-        token = data["token"]
-        event = Event.objects.get(id=data["event"])
+        token = UUID(data["token"])
+        event = Event.objects.get(id=_parse_id(data["event"]))
         member = Member.objects.select_related("user").filter(qr_token=token).first()
         guest = None if member else Guest.objects.filter(qr_token=token).first()
-    except (ValueError, TypeError, KeyError, ValidationError, Event.DoesNotExist):
+    except (AttributeError, ValueError, TypeError, KeyError, ValidationError, Event.DoesNotExist):
         return JsonResponse(
             {"status": "error", "message": "Unknown QR code or event"}, status=404
         )
@@ -772,16 +812,15 @@ def profile(request):
 @login_required
 def profile_settings(request):
     member = Member.objects.filter(user=request.user).first()
+    form = ProfileSettingsForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and member:
-        user = request.user
-        user.first_name = request.POST.get("first_name", "").strip()
-        user.last_name = request.POST.get("last_name", "").strip()
-        user.save()
-        member.phone = request.POST.get("phone", "").strip()
-        member.directory_visible = request.POST.get("directory_visible") == "on"
-        member.save()
-        return redirect("/settings/")
-    return render(request, "core/profile_settings.html", {"member": member})
+        if form.is_valid():
+            values = form.cleaned_data
+            with transaction.atomic():
+                User.objects.filter(pk=request.user.pk).update(first_name=values["first_name"], last_name=values["last_name"])
+                Member.objects.filter(pk=member.pk).update(phone=values["phone"], directory_visible=values["directory_visible"])
+            return redirect("/settings/")
+    return render(request, "core/profile_settings.html", {"member": member, "form": form})
 
 
 @login_required
@@ -820,7 +859,7 @@ def manage_home(request):
         "can_manage_members", "can_manage_applications", "can_review_assigned_applications", "can_manage_events", "can_manage_guests", "can_scan", "can_manage_permissions",
         "can_manage_announcements",
     ))
-    if not allowed and not request.user.is_staff:
+    if not allowed:
         raise PermissionDenied
     return render(request, "core/manage.html", {
         "upcoming_event_count": Event.objects.filter(date__gte=timezone.now()).count() if has_capability(request.user, "can_manage_events") else 0,
@@ -858,7 +897,7 @@ def inbox(request):
 
     if request.method == "POST":
         if request.POST.get("action") == "delete_conversation":
-            recipient_id = request.POST.get("recipient_id", "")
+            recipient_id = _parse_id(request.POST.get("recipient_id"))
             other = get_object_or_404(
                 User.objects.filter(member__isnull=False).exclude(pk=request.user.pk),
                 pk=recipient_id,
@@ -879,10 +918,11 @@ def inbox(request):
         selected_recipient_id = request.POST.get("recipient_id", "")
         body = compose_body.strip()
         recipient = None
-        if selected_recipient_id.isdigit():
+        recipient_id = _parse_id(selected_recipient_id)
+        if recipient_id is not None:
             recipient = (
                 User.objects.filter(
-                    pk=int(selected_recipient_id), is_active=True, member__isnull=False
+                    pk=recipient_id, is_active=True, member__isnull=False
                 )
                 .exclude(pk=request.user.pk)
                 .first()
@@ -890,6 +930,8 @@ def inbox(request):
 
         if not body:
             messages.error(request, "Write a message before sending it.")
+        elif "\x00" in body:
+            messages.error(request, "Remove unsupported characters and try again.")
         elif recipient is None:
             messages.error(request, "Choose an active member other than yourself.")
         else:
@@ -928,23 +970,29 @@ def conversation(request, user_id):
         return redirect("/messages/")
 
     if request.method == "POST":
+        if request.POST.get("action") == "mark_read":
+            Message.objects.filter(sender=other, recipient=request.user, is_read=False).update(is_read=True)
+            return HttpResponse(status=204)
         if not other.is_active:
             messages.error(request, "You cannot send a message to a disabled member.")
             return redirect("/messages/")
         body = request.POST.get("body", "").strip()
-        if body:
+        if "\x00" in body:
+            messages.error(request, "Remove unsupported characters and try again.")
+        elif body:
             Message.objects.create(sender=request.user, recipient=other, body=body[:2000])
         return redirect(f"/messages/{other.id}/")
 
-    Message.objects.filter(sender=other, recipient=request.user, is_read=False).update(is_read=True)
     thread = Message.objects.filter(
         Q(sender=request.user, recipient=other) | Q(sender=other, recipient=request.user)
     ).order_by("created_at")
-    return render(request, "core/conversation.html", {"other": other, "thread": thread})
+    unread = thread.filter(sender=other, recipient=request.user, is_read=False).exists()
+    return render(request, "core/conversation.html", {"other": other, "thread": thread, "unread": unread})
 
     
 
 @capability_required("can_manage_members")
+@sensitive_post_parameters("initial_password", "password_confirmation")
 def add_member(request):
     error = ""
     created = None
@@ -961,12 +1009,14 @@ def add_member(request):
 
         try:
             validate_email(email)
-            email_ok = True
+            email_ok = len(email) <= User._meta.get_field("username").max_length
         except ValidationError:
             email_ok = False
 
         if not first:
             error = "Please enter a first name."
+        elif any("\x00" in value for value in (first, last, phone, initial_password)):
+            error = "Remove unsupported characters and try again."
         elif not email_ok:
             error = "Please enter a valid email address."
         elif User.objects.filter(username__iexact=email).exists():
@@ -978,19 +1028,22 @@ def add_member(request):
         else:
             try:
                 if initial_password:
-                    validate_password(initial_password)
+                    validate_password(initial_password, User(username=email, email=email, first_name=first, last_name=last))
             except ValidationError as exc:
                 error = " ".join(exc.messages)
             if not error:
-                user = User.objects.create_user(
-                    username=email,
-                    email=email,
-                    password=initial_password or secrets.token_urlsafe(32),
-                    first_name=first,
-                    last_name=last,
-                    is_active=True,
-                )
-                Member.objects.create(user=user, phone=phone)
+                try:
+                    with transaction.atomic():
+                        user = User.objects.create_user(
+                            username=email, email=email, password=initial_password or secrets.token_urlsafe(32),
+                            first_name=first, last_name=last, is_active=True,
+                        )
+                        Member.objects.create(user=user, phone=phone)
+                except IntegrityError:
+                    if not User.objects.filter(username__iexact=email).exists():
+                        raise
+                    error = "A member with this email already exists."
+            if not error:
                 setup_url, sent = _send_member_welcome_email(
                     request, user, initial_password_set=bool(initial_password)
                 )
@@ -1019,16 +1072,21 @@ def add_member(request):
 @require_POST
 def resend_member_welcome_email(request, member_id):
     member = get_object_or_404(Member.objects.select_related("user"), pk=member_id)
+    if member.user.is_superuser and not request.user.is_superuser:
+        raise PermissionDenied
     setup_url, sent = _send_member_welcome_email(request, member.user)
+    security_logger.info("Password setup email requested actor=%s target=%s delivered=%s", request.user.pk, member.pk, sent)
     if sent:
         if "console.EmailBackend" in settings.EMAIL_BACKEND:
             request.session["member_password_setup_link"] = {"member_id": member.pk, "url": setup_url}
             messages.warning(request, f"The local console backend did not deliver a password setup email to {member.user.email or member.user.username}. Copy the link below and share it manually.")
         else:
             messages.success(request, f"Password setup email sent to {member.user.email or member.user.username}.")
-    else:
+    elif request.user.is_superuser or not settings.PRODUCTION:
         request.session["member_password_setup_link"] = {"member_id": member.pk, "url": setup_url}
         messages.error(request, f"Password setup email could not be sent to {member.user.email or member.user.username}. Copy the link below and share it manually.")
+    else:
+        messages.error(request, "Password setup email could not be sent. Retry or contact a site administrator.")
     return redirect("members")
 
 
@@ -1058,7 +1116,7 @@ def gallery(request):
 
 
 def public_projects(request):
-    visible_members = Member.objects.filter(directory_visible=True).select_related("user")
+    visible_members = Member.objects.filter(directory_visible=True, user__is_active=True).select_related("user")
     projects = Project.objects.filter(public=True, status="completed").prefetch_related(Prefetch("members", queryset=visible_members, to_attr="public_members"), "tasks")
     return render(request, "core/public_projects.html", {"projects": projects})
 
@@ -1104,7 +1162,7 @@ def project_detail(request, project_id):
     task_form = TaskForm()
     if request.method == "POST":
         if request.POST.get("action") == "status":
-            task = get_object_or_404(Task, pk=request.POST.get("task_id"), project=project)
+            task = get_object_or_404(Task, pk=_parse_id(request.POST.get("task_id")), project=project)
             if not can_edit and not task.assignees.filter(pk=getattr(member, "pk", None)).exists():
                 raise PermissionDenied
             if request.POST.get("status") not in dict(Task.STATUS_CHOICES):
@@ -1163,10 +1221,14 @@ def calendar(request):
         month = month.replace(year=int(request.GET.get("year", month.year)), month=int(request.GET.get("month", month.month)))
     except (ValueError, TypeError):
         pass
+    if not 2 <= month.year <= 9998:
+        month = today.replace(day=1)
     if view == "week":
         try:
             week_date = timezone.datetime.strptime(request.GET.get("date", today.isoformat()), "%Y-%m-%d").date()
         except (ValueError, TypeError):
+            week_date = today
+        if not 2 <= week_date.year <= 9998:
             week_date = today
         start_date = week_date - timezone.timedelta(days=week_date.weekday())
         end_date = start_date + timezone.timedelta(days=7)
@@ -1190,31 +1252,43 @@ def calendar(request):
     return render(request, "core/calendar.html", {"month": month, "entries": entries, "previous": previous, "next": next_period, "view": view, "week_start": start_date, "week_end": end_date - timezone.timedelta(days=1)})
 
 
-@capability_required("can_access_notifications")
-def notifications(request):
+def _refresh_reminders(request):
     member = Member.objects.filter(user=request.user).first()
+    if member is None:
+        return False
     today = timezone.localdate()
     now = timezone.now()
-    if member:
+    created = False
+    with transaction.atomic():
+        User.objects.select_for_update().get(pk=request.user.pk)
         upcoming = EventRegistration.objects.filter(member=member, event__date__gte=now, event__date__lte=now + timezone.timedelta(days=1)).select_related("event")
         for registration in upcoming:
             title = f"Event reminder: {registration.event.title}"
             url = f"/events/{registration.event_id}/"
             if not Notification.objects.filter(recipient=request.user, title=title, url=url, created_at__date=today).exists():
                 Notification.objects.create(recipient=request.user, title=title, message="Your event is coming up within 24 hours.", url=url)
+                created = True
         due_tasks = Task.objects.filter(assignees=member, status__in=["todo", "active"], due_date__gte=today, due_date__lte=today + timezone.timedelta(days=3)).select_related("project").distinct()
         for task in due_tasks:
             title = f"Task reminder: {task.title}"
             url = f"/projects/{task.project_id}/"
             if not Notification.objects.filter(recipient=request.user, title=title, url=url, created_at__date=today).exists():
                 Notification.objects.create(recipient=request.user, title=title, message=f"Due {task.due_date:%d %b %Y} in {task.project.title}.", url=url)
+                created = True
+    return created
+
+
+@capability_required("can_access_notifications")
+def notifications(request):
     if request.method == "POST":
         action = request.POST.get("action")
+        if action == "refresh_reminders":
+            return HttpResponse(status=200 if _refresh_reminders(request) else 204)
         qs = Notification.objects.filter(recipient=request.user)
         if action == "read_all":
             qs.filter(read_at__isnull=True).update(read_at=timezone.now())
         else:
-            qs.filter(pk=request.POST.get("notification_id"), read_at__isnull=True).update(read_at=timezone.now())
+            qs.filter(pk=_parse_id(request.POST.get("notification_id")), read_at__isnull=True).update(read_at=timezone.now())
         return redirect("notifications")
     return render(request, "core/notifications.html", {"notifications": Notification.objects.filter(recipient=request.user)[:100]})
 
@@ -1271,11 +1345,11 @@ def resource_add(request):
         resource.contributor = Member.objects.filter(user=request.user).first()
         try:
             resource.save()
-        except VercelBlobStorageError as exc:
-            logger.exception("Could not store uploaded library resource.")
-            messages.error(request, str(exc))
+        except VercelBlobStorageError:
+            logger.error("Could not store uploaded library resource.")
+            messages.error(request, "File storage is unavailable. Please try again.")
         except Exception:
-            logger.exception("Could not create library resource.")
+            logger.error("Could not create library resource.")
             messages.error(request, "The resource could not be added. Please try again.")
         else:
             messages.success(request, "Resource added to the library.")
@@ -1291,18 +1365,18 @@ def resource_edit(request, resource_id):
     if request.method == "POST" and form.is_valid():
         try:
             saved = form.save()
-        except VercelBlobStorageError as exc:
-            logger.exception("Could not store updated library resource.")
-            messages.error(request, str(exc))
+        except VercelBlobStorageError:
+            logger.error("Could not store updated library resource.")
+            messages.error(request, "File storage is unavailable. Please try again.")
         except Exception:
-            logger.exception("Could not update library resource (resource_id=%s).", resource.pk)
+            logger.error("Could not update library resource (resource_id=%s).", resource.pk)
             messages.error(request, "The resource could not be updated. Please try again.")
         else:
             if previous_file and previous_file.name != saved.file.name:
                 try:
                     previous_file.delete(save=False)
                 except VercelBlobStorageError:
-                    logger.exception("Could not remove replaced library file (resource_id=%s).", resource.pk)
+                    logger.error("Could not remove replaced library file (resource_id=%s).", resource.pk)
                     messages.warning(request, "The resource was updated, but the previous file could not be removed.")
             messages.success(request, f"Resource '{saved.title}' updated.")
             return redirect("resources")
@@ -1317,9 +1391,9 @@ def resource_delete(request, resource_id):
         try:
             if resource.file:
                 resource.file.delete(save=False)
-        except VercelBlobStorageError as exc:
-            logger.exception("Could not remove library file (resource_id=%s).", resource.pk)
-            messages.error(request, str(exc))
+        except VercelBlobStorageError:
+            logger.error("Could not remove library file (resource_id=%s).", resource.pk)
+            messages.error(request, "File storage is unavailable. Please try again.")
             return redirect("resources")
         resource.delete()
         messages.success(request, f"Resource '{title}' deleted.")
@@ -1339,11 +1413,10 @@ def resource_file(request, resource_id):
         raise Http404
     try:
         file_handle = resource.file.open("rb")
-    except VercelBlobStorageError as exc:
-        logger.exception("Could not retrieve library file (resource_id=%s).", resource.pk)
-        messages.error(request, str(exc))
-        return redirect("resources")
-    return FileResponse(file_handle, as_attachment=True, filename=resource.file.name.rsplit("/", 1)[-1])
+    except (FileNotFoundError, VercelBlobStorageError):
+        logger.error("Could not retrieve library file (resource_id=%s).", resource.pk)
+        raise Http404 from None
+    return FileResponse(file_handle, as_attachment=True, filename=resource.file.name.rsplit("/", 1)[-1], content_type="application/octet-stream")
 
 
 def apply_to_join(request):
@@ -1368,18 +1441,20 @@ def applications(request):
             raise PermissionDenied
 
         if action == "delete":
-            item = get_object_or_404(JoinApplication, pk=request.POST.get("application_id"))
+            item = get_object_or_404(JoinApplication, pk=_parse_id(request.POST.get("application_id")))
+            application_id = item.pk
             item.delete()
+            security_logger.info("Application removed actor=%s application=%s", request.user.pk, application_id)
             messages.success(request, "Join application removed.")
             return redirect("applications")
 
         if action == "assign":
-            item = get_object_or_404(JoinApplication, pk=request.POST.get("application_id"))
+            item = get_object_or_404(JoinApplication, pk=_parse_id(request.POST.get("application_id")))
             assigned_id = request.POST.get("assigned_to", "").strip()
             assigned_member = None
             if assigned_id:
                 assigned_member = Member.objects.filter(
-                    pk=assigned_id,
+                    pk=_parse_id(assigned_id),
                     user__is_active=True,
                     can_review_assigned_applications=True,
                 ).select_related("user").first()
@@ -1409,7 +1484,7 @@ def applications(request):
         with transaction.atomic():
             item = get_object_or_404(
                 JoinApplication.objects.select_for_update(),
-                pk=request.POST.get("application_id"),
+                pk=_parse_id(request.POST.get("application_id")),
             )
             if access_level == "reviewer" and item.assigned_to_id != getattr(getattr(request.user, "member", None), "pk", None):
                 raise PermissionDenied
@@ -1421,6 +1496,10 @@ def applications(request):
             item.status = new_status
             item.save(update_fields=["status", "member"] if member_created_or_linked else ["status"])
 
+        if old_status != new_status:
+            security_logger.info(
+                "Application status changed actor=%s application=%s status=%s", request.user.pk, item.pk, new_status
+            )
         should_email = old_status != new_status and new_status in {"accepted", "rejected"}
         if should_email:
             language = request_language(request)
@@ -1442,7 +1521,7 @@ def applications(request):
                 if email.send() != 1:
                     raise RuntimeError("The email backend did not deliver the application status message.")
             except Exception:
-                logger.exception(
+                logger.error(
                     "Failed to email application status update (application_id=%s, status=%s)",
                     item.pk,
                     new_status,

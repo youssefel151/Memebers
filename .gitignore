@@ -13,7 +13,15 @@ venv/
 # Local data and generated deployment assets
 staticfiles/
 media/
+*.sqlite3
 *.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+/members.xlsx
+/*.zip
+/udpate version/
+.vercel/
+*.log
 
 # Editor and operating system files
 .vscode/

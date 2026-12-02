@@ -3,9 +3,17 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
 from django.conf import settings
+from zipfile import BadZipFile, ZipFile
 
 from .models import Event, Member, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, BudgetEntry
 from .emailing import request_language
+
+
+class ProfileSettingsForm(forms.Form):
+    first_name = forms.CharField(max_length=150, required=False)
+    last_name = forms.CharField(max_length=150, required=False)
+    phone = forms.CharField(max_length=30, required=False)
+    directory_visible = forms.BooleanField(required=False)
 
 
 class OrionexAuthenticationForm(AuthenticationForm):
@@ -13,6 +21,8 @@ class OrionexAuthenticationForm(AuthenticationForm):
         try:
             return super().clean()
         except ValidationError:
+            if settings.PRODUCTION:
+                raise
             username = self.cleaned_data.get("username")
             password = self.cleaned_data.get("password")
             if username and password:
@@ -163,32 +173,66 @@ class LearningResourceForm(forms.ModelForm):
 
     def clean_file(self):
         upload = self.cleaned_data.get("file")
-        if not upload:
+        if not upload or upload is self.instance.file:
             return upload
         max_size = settings.LIBRARY_MAX_UPLOAD_SIZE
         if upload.size > max_size:
             max_mb = max_size // (1024 * 1024)
             raise forms.ValidationError(f"Files must be {max_mb} MB or smaller.")
         extension = upload.name.rsplit(".", 1)[-1].lower() if "." in upload.name else ""
-        signature = upload.read(8)
-        upload.seek(0)
-        valid = (
-            (extension == "pdf" and signature.startswith(b"%PDF-"))
-            or (extension == "pptx" and signature.startswith(b"PK\x03\x04"))
-            or (extension == "ppt" and signature.startswith(bytes.fromhex("D0CF11E0A1B11AE1")))
-        )
+        try:
+            signature = upload.read(8)
+            if extension == "pdf" and signature.startswith(b"%PDF-"):
+                upload.seek(max(0, upload.size - 2048))
+                valid = upload.read().rstrip().endswith(b"%%EOF")
+            elif extension == "pptx" and signature.startswith(b"PK\x03\x04"):
+                valid = self._valid_pptx(upload)
+            else:
+                valid = extension == "ppt" and upload.size >= 512 and signature == bytes.fromhex("D0CF11E0A1B11AE1")
+        finally:
+            upload.seek(0)
         if not valid:
             raise forms.ValidationError("Upload a valid PDF, PowerPoint presentation, or PPTX file.")
         return upload
 
+    @staticmethod
+    def _valid_pptx(upload):
+        try:
+            with ZipFile(upload) as archive:
+                entries = archive.infolist()
+                names = {entry.filename for entry in entries}
+                if (
+                    len(entries) > 5000
+                    or len(entries) != len(names)
+                    or sum(entry.file_size for entry in entries) > 100 * 1024 * 1024
+                    or any(entry.flag_bits & 1 for entry in entries)
+                    or not {"[Content_Types].xml", "_rels/.rels", "ppt/presentation.xml"} <= names
+                    or any(name.lower().endswith("/vbaproject.bin") for name in names)
+                ):
+                    return False
+                with archive.open("[Content_Types].xml") as content_types:
+                    manifest = content_types.read(65536)
+                return b"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml" in manifest
+        except (BadZipFile, NotImplementedError, OSError, RuntimeError, ValueError):
+            return False
+
     def clean(self):
         cleaned = super().clean()
+        url = cleaned.get("url")
+        if url and not url.lower().startswith(("https://", "http://")):
+            self.add_error("url", "Enter an HTTP or HTTPS link.")
         if not cleaned.get("url") and not cleaned.get("file"):
             raise forms.ValidationError("Add a web link or upload a PDF or slide deck.")
         return cleaned
 
 
 class JoinApplicationForm(forms.ModelForm):
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if len(email) > 150:
+            raise forms.ValidationError("Email addresses must be 150 characters or fewer.")
+        return email
+
     class Meta:
         model = JoinApplication
         fields = ("first_name", "last_name", "email", "phone", "department", "motivation")

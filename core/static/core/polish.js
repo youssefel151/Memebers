@@ -14,6 +14,12 @@
   const saveMotionPreference = (enabled) => {
     try { localStorage.setItem(motionPreferenceKey, enabled ? 'on' : 'off'); } catch (e) {}
   };
+  const submitBackgroundForm = (form) => {
+    const destination = form.getAttribute('action') || window.location.href;
+    fetch(destination, { method: 'POST', body: new FormData(form), redirect: 'error' })
+      .then((response) => { if (response.status === 200) location.reload(); })
+      .catch(() => {});
+  };
 
   /* Service worker (installable app + offline pass). */
   if ('serviceWorker' in navigator) {
@@ -23,6 +29,47 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    const submittingForms = new Map();
+    document.addEventListener('submit', (event) => {
+      const form = event.target;
+      if (event.defaultPrevented || submittingForms.has(form)) {
+        event.preventDefault();
+        return;
+      }
+      if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+        event.preventDefault();
+        return;
+      }
+
+      const button = event.submitter;
+      if (!button || (button.getAttribute('formmethod') || form.method).toLowerCase() !== 'post') return;
+
+      submittingForms.set(form, button);
+      form.setAttribute('aria-busy', 'true');
+      // Keep the button enabled for native form serialization, including its name and value.
+      button.setAttribute('aria-disabled', 'true');
+      button.classList.add('is-submitting');
+    });
+
+    window.addEventListener('pageshow', (event) => {
+      if (!event.persisted) return;
+      for (const [form, button] of submittingForms) {
+        form.removeAttribute('aria-busy');
+        button.removeAttribute('aria-disabled');
+        button.classList.remove('is-submitting');
+      }
+      submittingForms.clear();
+    });
+
+    document.querySelectorAll('form[data-background-post]').forEach((form) => {
+      if (!document.hidden) submitBackgroundForm(form);
+      else document.addEventListener('visibilitychange', function submitWhenVisible() {
+        if (document.hidden) return;
+        document.removeEventListener('visibilitychange', submitWhenVisible);
+        submitBackgroundForm(form);
+      });
+    });
+
     const motionSetting = document.getElementById('membership-motion-tilt');
     const motionSettingStatus = document.getElementById('membership-motion-status');
     if (motionSetting) {
@@ -102,6 +149,7 @@
 
     /* Forget the stored pass when signing out. */
     document.addEventListener('submit', (event) => {
+      if (event.defaultPrevented) return;
       const form = event.target;
       if (form && form.getAttribute && /\/logout\/?$/.test(form.getAttribute('action') || '')) {
         try { localStorage.removeItem('orionex-pass'); } catch (e) {}
@@ -161,7 +209,7 @@
       const themeBtn = document.createElement('button');
       themeBtn.type = 'button';
       themeBtn.className = 'pref-btn pref-theme';
-      themeBtn.innerHTML = themeToggle.innerHTML;
+      themeBtn.replaceChildren(...Array.from(themeToggle.childNodes, (node) => node.cloneNode(true)));
       const languageBtn = document.createElement('button');
       languageBtn.type = 'button';
       languageBtn.className = 'pref-btn';

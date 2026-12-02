@@ -11,9 +11,12 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+from urllib.parse import urlsplit
 import os
 import sys
 from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
+from django.utils.csp import CSP
 import dj_database_url
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -23,13 +26,25 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# Development defaults keep the local project runnable. Production must provide
-# DJANGO_SECRET_KEY and DJANGO_ALLOWED_HOSTS explicitly.
-DEBUG = os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'dev-only-change-me-before-deploy')
-ALLOWED_HOSTS = [host.strip() for host in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if host.strip()]
-if not DEBUG and (SECRET_KEY == 'dev-only-change-me-before-deploy' or not ALLOWED_HOSTS):
-    raise ImproperlyConfigured('Set DJANGO_SECRET_KEY and DJANGO_ALLOWED_HOSTS when DJANGO_DEBUG is false.')
+VERCEL_DEPLOYMENT = os.environ.get('VERCEL') == '1'
+DJANGO_ENV = os.environ.get('DJANGO_ENV', 'production').strip().lower()
+if DJANGO_ENV not in {'development', 'production'}:
+    raise ImproperlyConfigured('Set DJANGO_ENV to development or production.')
+PRODUCTION = DJANGO_ENV == 'production' or VERCEL_DEPLOYMENT
+DEBUG = not PRODUCTION and os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '').strip()
+ALLOWED_HOSTS = [
+    host.strip() for host in os.environ.get(
+        'DJANGO_ALLOWED_HOSTS', '' if PRODUCTION else 'localhost,127.0.0.1,[::1]'
+    ).split(',') if host.strip()
+]
+if PRODUCTION:
+    if len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 5 or SECRET_KEY.startswith('django-insecure-'):
+        raise ImproperlyConfigured('Set DJANGO_SECRET_KEY to a strong, randomly generated value.')
+    if not ALLOWED_HOSTS or any(host == '*' or host.startswith('.') for host in ALLOWED_HOSTS):
+        raise ImproperlyConfigured('Set DJANGO_ALLOWED_HOSTS to explicit deployment hostnames.')
+elif not SECRET_KEY:
+    SECRET_KEY = get_random_secret_key()
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
@@ -37,6 +52,11 @@ CSRF_TRUSTED_ORIGINS = [
     ).split(',')
     if origin.strip()
 ]
+if PRODUCTION and any(
+    not origin.startswith('https://') or '*' in origin
+    for origin in CSRF_TRUSTED_ORIGINS
+):
+    raise ImproperlyConfigured('List explicit HTTPS origins in DJANGO_CSRF_TRUSTED_ORIGINS.')
 
 # Application definition
 
@@ -52,14 +72,17 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'core.middleware.RejectInactiveUserMiddleware',
+    'core.middleware.SecurityResponseMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'core.rate_limits.RateLimitMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -72,6 +95,7 @@ TEMPLATES = [
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.request',
+                'django.template.context_processors.csp',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'core.context_processors.member_capabilities',
@@ -95,13 +119,19 @@ else:
     DATABASE_URL = os.environ.get('DATABASE_URL')
 
 if DATABASE_URL:
-    DATABASES = {
-        'default': dj_database_url.parse(
+    try:
+        database = dj_database_url.parse(
             DATABASE_URL,
             conn_max_age=600,
-            ssl_require=not DEBUG,
         )
-    }
+    except ValueError:
+        raise ImproperlyConfigured('Set a valid database connection URL.') from None
+    if PRODUCTION and database['ENGINE'] == 'django.db.backends.postgresql':
+        database_options = database.setdefault('OPTIONS', {})
+        sslmode = database_options.setdefault('sslmode', 'require')
+        if sslmode not in ('require', 'verify-ca', 'verify-full'):
+            raise ImproperlyConfigured('Production PostgreSQL must require TLS.')
+    DATABASES = {'default': database}
 else:
     DATABASES = {
         'default': {
@@ -110,7 +140,7 @@ else:
         }
     }
 
-if not RUNNING_DJANGO_TESTS and not DEBUG and DATABASES['default']['ENGINE'].endswith('sqlite3'):
+if not RUNNING_DJANGO_TESTS and PRODUCTION and DATABASES['default']['ENGINE'] != 'django.db.backends.postgresql':
     raise ImproperlyConfigured(
         'Configure PostgreSQL using DATABASE_URL.'
     )
@@ -124,6 +154,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 12},
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
@@ -150,20 +181,22 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = '/static/'
-STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATIC_ROOT = Path(os.environ.get('DJANGO_STATIC_ROOT') or BASE_DIR / 'staticfiles')
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 # Vercel's function filesystem is read-only, so uploaded library files must use
 # object storage there. Local development keeps using the normal media folder.
-VERCEL_DEPLOYMENT = os.environ.get('VERCEL') == '1'
 LIBRARY_MAX_UPLOAD_SIZE = 4 * 1024 * 1024 if VERCEL_DEPLOYMENT else 15 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = 256 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 500
+DATA_UPLOAD_MAX_NUMBER_FILES = 2
 
 STORAGES = {
     'default': {
         'BACKEND': (
             'core.storage.VercelBlobStorage'
-            if VERCEL_DEPLOYMENT or os.environ.get('BLOB_READ_WRITE_TOKEN')
+            if VERCEL_DEPLOYMENT or os.environ.get('BLOB_READ_WRITE_TOKEN') or os.environ.get('VERCEL_BLOB_READ_WRITE_TOKEN')
             else 'django.core.files.storage.FileSystemStorage'
         ),
     },
@@ -176,30 +209,96 @@ STORAGES = {
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
+EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', (
+    'django.core.mail.backends.smtp.EmailBackend' if PRODUCTION
+    else 'django.core.mail.backends.console.EmailBackend'
+))
 EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'true').lower() == 'true'
+EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Orionex <noreply@orionex.local>')
 SITE_URL = os.environ.get('SITE_URL', '').rstrip('/')
-PASSWORD_RESET_TIMEOUT = 7 * 24 * 60 * 60
+PASSWORD_RESET_TIMEOUT = 24 * 60 * 60
 
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/home/'
 LOGOUT_REDIRECT_URL = '/login/'
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SAMESITE = 'Lax'
+SECURE_REFERRER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
 
-if not DEBUG:
-    if 'console.EmailBackend' in EMAIL_BACKEND or DEFAULT_FROM_EMAIL.endswith('.local>'):
-        raise ImproperlyConfigured('Configure a production email backend and sender address before deployment.')
+if PRODUCTION:
+    try:
+        site = urlsplit(SITE_URL)
+        valid_site = (
+            site.scheme == 'https' and site.hostname in {host.lower() for host in ALLOWED_HOSTS}
+            and site.username is None and not (site.path or site.query or site.fragment)
+        )
+    except ValueError:
+        valid_site = False
+    if not valid_site:
+        raise ImproperlyConfigured('Set SITE_URL to the canonical HTTPS origin in DJANGO_ALLOWED_HOSTS.')
+    if EMAIL_BACKEND.startswith('django.core.mail.backends.') and EMAIL_BACKEND != 'django.core.mail.backends.smtp.EmailBackend':
+        raise ImproperlyConfigured('Configure a production email delivery backend.')
+    if not DEFAULT_FROM_EMAIL or DEFAULT_FROM_EMAIL.endswith('.local>'):
+        raise ImproperlyConfigured('Configure DEFAULT_FROM_EMAIL for production delivery.')
+    if EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend' and not (
+        EMAIL_HOST and EMAIL_HOST_USER and EMAIL_HOST_PASSWORD and EMAIL_USE_TLS
+    ):
+        raise ImproperlyConfigured('Configure authenticated SMTP with TLS for production.')
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '3600'))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('DJANGO_HSTS_INCLUDE_SUBDOMAINS', 'false').lower() == 'true'
     SECURE_HSTS_PRELOAD = os.environ.get('DJANGO_HSTS_PRELOAD', 'false').lower() == 'true'
 
 
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+if VERCEL_DEPLOYMENT or os.environ.get('DJANGO_TRUST_PROXY_PROTO') == 'true':
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+CLIENT_IP_HEADER = (
+    'HTTP_X_VERCEL_FORWARDED_FOR' if VERCEL_DEPLOYMENT
+    else 'HTTP_X_REAL_IP' if os.environ.get('DJANGO_TRUST_PROXY_CLIENT_IP') == 'true' else None
+)
+
+SECURE_CSP = {
+    'default-src': [CSP.SELF],
+    'base-uri': [CSP.NONE],
+    'object-src': [CSP.NONE],
+    'frame-ancestors': [CSP.NONE],
+    'form-action': [CSP.SELF],
+    'script-src': [CSP.SELF, CSP.NONCE],
+    'script-src-attr': [CSP.NONE],
+    'style-src': [CSP.SELF, CSP.UNSAFE_INLINE, 'https://fonts.googleapis.com'],
+    'font-src': [CSP.SELF, 'https://fonts.gstatic.com'],
+    'img-src': [CSP.SELF, 'https:', 'data:', 'blob:'],
+    'media-src': [CSP.SELF, 'https:', 'blob:'],
+    'worker-src': [CSP.SELF],
+}
+
+if PRODUCTION:
+    LOGGING = {
+        'version': 1,
+        'disable_existing_loggers': False,
+        'filters': {'sanitize_django': {'()': 'core.security_logging.SanitizeDjangoLog'}},
+        'handlers': {
+            'security_console': {'class': 'logging.StreamHandler'},
+            'redacted_django_console': {
+                'class': 'logging.StreamHandler',
+                'filters': ['sanitize_django'],
+            },
+        },
+        'loggers': {
+            'core.security': {'handlers': ['security_console'], 'level': 'INFO', 'propagate': False},
+            'django.request': {'handlers': ['redacted_django_console'], 'level': 'WARNING', 'propagate': False},
+            'django.security': {'handlers': ['redacted_django_console'], 'level': 'WARNING', 'propagate': False},
+            'django.contrib.auth': {'handlers': ['redacted_django_console'], 'level': 'WARNING', 'propagate': False},
+        },
+    }

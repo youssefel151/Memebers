@@ -15,10 +15,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
-  <script>try{var s=localStorage.getItem('orionex-theme');if(s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.dataset.theme='dark';document.getElementById('theme-color-meta').content='#0b1026'}}catch(e){}</script>
+  <script nonce="{{ csp_nonce }}">try{var s=localStorage.getItem('orionex-theme');if(s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.dataset.theme='dark';document.getElementById('theme-color-meta').content='#0b1026'}}catch(e){}</script>
   <link rel="stylesheet" href="{% static 'core/site.css' %}?v=glass-cards-1">
-  <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=7">
-  <script defer src="{% static 'core/polish.js' %}?v=4"></script>
+  <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=8">
+  <script defer src="{% static 'core/polish.js' %}?v=5"></script>
   <script defer src="{% static 'core/language.js' %}?v=fr-dashboard-1"></script>
   {% block head %}{% endblock %}
 </head>
@@ -118,7 +118,7 @@
   </footer>
   {% if user.is_authenticated %}</div>{% endif %}
   {% block scripts %}{% endblock %}
-  <script>
+  <script nonce="{{ csp_nonce }}">
     const navWrap = document.querySelector('.nav-wrap');
     const mobileMenuToggle = document.querySelector('.mobile-menu-toggle');
     const mobileBottomMore = document.querySelector('.mobile-bottom-more');
@@ -226,9 +226,9 @@
     // Keep touch navigation native: details/summary opens on the first tap.
     // Desktop hover is handled by CSS so it cannot intercept phone taps.
   </script>
-  <script>
+  <script nonce="{{ csp_nonce }}">
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
-  <script defer src="/_vercel/insights/script.js"></script>
+  {% if vercel_deployment %}<script defer src="/_vercel/insights/script.js"></script>{% endif %}
 </body>
 </html>

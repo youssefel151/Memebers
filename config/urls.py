@@ -8,7 +8,7 @@ from core.forms import OrionexAuthenticationForm
 urlpatterns = [
     path('admin/', admin_site.urls),
     path('', views.landing),
-    path('login/', OrionexLoginView.as_view(template_name='core/login.html', authentication_form=OrionexAuthenticationForm)),
+    path('login/', OrionexLoginView.as_view(template_name='core/login.html', authentication_form=OrionexAuthenticationForm), name='login'),
     path('password/reset/', OrionexPasswordResetView.as_view(template_name='core/password_reset.html', email_template_name='core/password_reset_email.html', html_email_template_name='core/emails/password_reset.html', subject_template_name='core/password_reset_subject.txt', success_url='/password/reset/sent/'), name='password_reset'),
     path('password/reset/sent/', auth_views.PasswordResetDoneView.as_view(template_name='core/password_reset_done.html'), name='password_reset_done'),
     path('password/reset/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(template_name='core/password_reset_confirm.html', success_url='/password/reset/complete/'), name='password_reset_confirm'),
@@ -20,6 +20,7 @@ urlpatterns = [
             template_name='core/password_change.html',
             success_url='/profile/',
         ),
+        name='password_change',
     ),
     path('home/', views.home),
     path('profile/', views.profile),

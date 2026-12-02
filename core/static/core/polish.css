@@ -2,6 +2,27 @@
 
 /* 1. Smooth page-to-page transitions (Chrome, Edge, Safari 18+). Others ignore it. */
 @view-transition{navigation:auto}
+
+button.is-submitting {
+  cursor: wait;
+}
+button.is-submitting::after {
+  content: "";
+  display: inline-block;
+  width: .85em;
+  height: .85em;
+  margin-inline-start: .55em;
+  vertical-align: -.05em;
+  border: .13em solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button.is-submitting::after { animation: submit-spin .7s linear infinite; }
+}
+@keyframes submit-spin {
+  to { transform: rotate(1turn); }
+}
 .site-header{view-transition-name:site-header}
 .mobile-bottom-nav{view-transition-name:bottom-nav}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}

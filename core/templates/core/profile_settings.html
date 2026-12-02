@@ -9,11 +9,12 @@
   <section class="card form-card" style="margin-top:25px">
     <form method="post">
       {% csrf_token %}
-      <div class="field"><label for="first_name">First name</label><input id="first_name" name="first_name" value="{{ user.first_name }}" autocomplete="given-name"></div>
-      <div class="field"><label for="last_name">Last name</label><input id="last_name" name="last_name" value="{{ user.last_name }}" autocomplete="family-name"></div>
+      {% if form.errors %}<div class="notice notice-error" role="alert">{{ form.errors }}</div>{% endif %}
+      <div class="field"><label for="first_name">First name</label><input id="first_name" name="first_name" maxlength="150" value="{% if form.is_bound %}{{ form.first_name.value|default_if_none:'' }}{% else %}{{ user.first_name }}{% endif %}" autocomplete="given-name"></div>
+      <div class="field"><label for="last_name">Last name</label><input id="last_name" name="last_name" maxlength="150" value="{% if form.is_bound %}{{ form.last_name.value|default_if_none:'' }}{% else %}{{ user.last_name }}{% endif %}" autocomplete="family-name"></div>
       <div class="field"><label for="id_email">Email</label><input id="id_email" value="{{ user.email }}" disabled><small>Email address changes must be handled by an administrator.</small></div>
-      <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" value="{{ member.phone }}" autocomplete="tel"></div>
-      <label class="checkbox-field"><input type="checkbox" name="directory_visible" {% if member.directory_visible %}checked{% endif %}><span>Show me in the member directory</span></label>
+      <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" maxlength="30" value="{% if form.is_bound %}{{ form.phone.value|default_if_none:'' }}{% else %}{{ member.phone }}{% endif %}" autocomplete="tel"></div>
+      <label class="checkbox-field"><input type="checkbox" name="directory_visible" {% if form.is_bound %}{% if form.directory_visible.value %}checked{% endif %}{% elif member.directory_visible %}checked{% endif %}><span>Show me in the member directory</span></label>
       <button class="button" type="submit">Save changes</button>
     </form>
     <a class="admin-link" style="display:block;margin-top:18px" href="/password/">Change password</a>

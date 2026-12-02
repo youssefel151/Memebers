@@ -29,7 +29,7 @@
               <div class="guest-actions">
                 {% if row.guest.status == "pending" or row.guest.status == "rejected" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-small" type="submit" name="action" value="approve">Approve guest</button></form>{% endif %}
                 {% if row.guest.status == "pending" or row.guest.status == "approved" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-outline button-small" type="submit" name="action" value="reject">{% if row.guest.status == "approved" %}Revoke approval{% else %}Decline{% endif %}</button></form>{% endif %}
-                <form method="post" action="/guests/" onsubmit="return confirm('Remove {{ row.guest.name|escapejs }} from guest requests?');">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-danger button-small" type="submit" name="action" value="delete">Remove guest</button></form>
+                <form method="post" action="/guests/" data-confirm="Remove {{ row.guest.name }} from guest requests?">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-danger button-small" type="submit" name="action" value="delete">Remove guest</button></form>
                 {% if row.link %}<a class="admin-link" href="{{ row.link }}">Open invitation</a><button class="button button-outline button-small" type="button" data-copy-invitation="{{ row.link }}">Copy invitation link</button>{% endif %}
                 {% if row.mailto %}<a class="admin-link" href="{{ row.mailto }}">Prepare email </a>{% endif %}
               </div>
@@ -42,7 +42,7 @@
   </div>
 </main>
 {% endblock %}
-{% block scripts %}<script>
+{% block scripts %}<script nonce="{{ csp_nonce }}">
 document.querySelectorAll('[data-copy-invitation]').forEach((button) => {
   button.addEventListener('click', async () => {
     const link = button.dataset.copyInvitation;

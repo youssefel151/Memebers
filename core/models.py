@@ -1,8 +1,14 @@
 import uuid
-from django.db import models
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
+from django.db import models
+
+
+class RateLimitBucket(models.Model):
+    key = models.CharField(max_length=64, primary_key=True)
+    expires_at = models.DateTimeField(db_index=True)
+    count = models.PositiveIntegerField()
 
 
 class Member(models.Model):
@@ -33,6 +39,7 @@ class Member(models.Model):
     can_access_resources = models.BooleanField(default=True)
     can_access_notifications = models.BooleanField(default=True)
     password_email_sent_at = models.DateTimeField(null=True, blank=True)
+    session_version = models.PositiveIntegerField(default=0, editable=False)
 
     def __str__(self):
         return self.user.get_full_name() or self.user.username

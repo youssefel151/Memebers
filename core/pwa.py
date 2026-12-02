@@ -4,10 +4,14 @@ The service worker has to be served from the site root so that its scope covers
 every page, which is why these are views instead of plain static files.
 """
 import json
+from base64 import b64encode
+from hashlib import sha256
 from pathlib import Path
 
+from django.conf import settings
 from django.http import HttpResponse
 from django.templatetags.static import static
+from django.utils.csp import CSP, build_policy
 from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_GET
 
@@ -106,4 +110,9 @@ button{min-height:46px;padding:11px 22px;border:0;border-radius:999px;background
 @require_GET
 @cache_control(public=True, max_age=300)
 def offline(request):
-    return HttpResponse(OFFLINE_HTML, content_type="text/html; charset=utf-8")
+    response = HttpResponse(OFFLINE_HTML, content_type="text/html; charset=utf-8")
+    script = OFFLINE_HTML.split("<script>", 1)[1].split("</script>", 1)[0]
+    digest = b64encode(sha256(script.encode()).digest()).decode()
+    policy = {**settings.SECURE_CSP, "script-src": [CSP.SELF, f"'sha256-{digest}'"]}
+    response["Content-Security-Policy"] = build_policy(policy)
+    return response

@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.utils.html import format_html
+from .forms import LearningResourceForm
 from .models import Member, Event, Attendance, Announcement, Message, Guest, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry
 from .admin_site import admin_site
 
@@ -48,5 +49,15 @@ class ResponsibilityAdmin(admin.ModelAdmin):
     filter_horizontal = ("members",)
 
 
-for model in (Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry):
+class AdminLearningResourceForm(LearningResourceForm):
+    class Meta(LearningResourceForm.Meta):
+        fields = (*LearningResourceForm.Meta.fields, "contributor")
+
+
+@admin.register(LearningResource, site=admin_site)
+class LearningResourceAdmin(admin.ModelAdmin):
+    form = AdminLearningResourceForm
+
+
+for model in (Project, Task, EventFeedback, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry):
     admin_site.register(model)
