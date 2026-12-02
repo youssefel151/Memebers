@@ -143,6 +143,10 @@
   Object.assign(translations, {
     "Applications":"Candidatures",
     "Settings":"Paramètres",
+    "Preferences":"Préférences",
+    "Motion tilt":"Inclinaison par mouvement",
+    "Enable tilt on my membership card":"Activer l’inclinaison de mon badge membre",
+    "This preference is saved on this device. On iPhone, enabling tilt asks for motion access.":"Cette préférence est enregistrée sur cet appareil. Sur iPhone, l’activation demande l’accès aux mouvements.",
     "More":"Plus",
     "Loading page":"Chargement de la page",
     "Hide sidebar":"Masquer le menu latéral",

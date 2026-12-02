@@ -1,1 +1,35 @@
-{% extends 'core/base.html' %}{% block title %}Settings{% endblock %}{% block body %}<main class="page page-narrow profile-page"><span class="eyebrow">Your account</span><h1>Settings</h1><p class="lede">Update your personal information and account preferences.</p>{% if member %}<section class="card form-card" style="margin-top:25px"><form method="post">{% csrf_token %}<div class="field"><label for="first_name">First name</label><input id="first_name" name="first_name" value="{{ user.first_name }}" autocomplete="given-name"></div><div class="field"><label for="last_name">Last name</label><input id="last_name" name="last_name" value="{{ user.last_name }}" autocomplete="family-name"></div><div class="field"><label for="id_email">Email</label><input id="id_email" value="{{ user.email }}" disabled><small>Email address changes must be handled by an administrator.</small></div><div class="field"><label for="phone">Phone</label><input id="phone" name="phone" value="{{ member.phone }}" autocomplete="tel"></div><label class="checkbox-field"><input type="checkbox" name="directory_visible" {% if member.directory_visible %}checked{% endif %}><span>Show me in the member directory</span></label><button class="button" type="submit">Save changes</button></form><a class="admin-link" style="display:block;margin-top:18px" href="/password/">Change password</a></section>{% else %}<div class="card"><p>This account is not linked to a member profile.</p></div>{% endif %}<p style="margin-top:20px"><a href="/profile/">Back to My profile</a></p></main>{% endblock %}
+{% extends 'core/base.html' %}
+{% block title %}Settings{% endblock %}
+{% block body %}
+<main class="page page-narrow profile-page">
+  <span class="eyebrow">Your account</span>
+  <h1>Settings</h1>
+  <p class="lede">Update your personal information and account preferences.</p>
+  {% if member %}
+  <section class="card form-card" style="margin-top:25px">
+    <form method="post">
+      {% csrf_token %}
+      <div class="field"><label for="first_name">First name</label><input id="first_name" name="first_name" value="{{ user.first_name }}" autocomplete="given-name"></div>
+      <div class="field"><label for="last_name">Last name</label><input id="last_name" name="last_name" value="{{ user.last_name }}" autocomplete="family-name"></div>
+      <div class="field"><label for="id_email">Email</label><input id="id_email" value="{{ user.email }}" disabled><small>Email address changes must be handled by an administrator.</small></div>
+      <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" value="{{ member.phone }}" autocomplete="tel"></div>
+      <label class="checkbox-field"><input type="checkbox" name="directory_visible" {% if member.directory_visible %}checked{% endif %}><span>Show me in the member directory</span></label>
+      <button class="button" type="submit">Save changes</button>
+    </form>
+    <a class="admin-link" style="display:block;margin-top:18px" href="/password/">Change password</a>
+  </section>
+  <section class="card form-card" style="margin-top:18px" aria-labelledby="motion-setting-title">
+    <span class="eyebrow">Preferences</span>
+    <h2 id="motion-setting-title">Motion tilt</h2>
+    <label class="checkbox-field" for="membership-motion-tilt">
+      <input type="checkbox" id="membership-motion-tilt">
+      <span>Enable tilt on my membership card</span>
+    </label>
+    <p class="meta" id="membership-motion-status" aria-live="polite" style="margin:10px 0 0">This preference is saved on this device. On iPhone, enabling tilt asks for motion access.</p>
+  </section>
+  {% else %}
+  <div class="card"><p>This account is not linked to a member profile.</p></div>
+  {% endif %}
+  <p style="margin-top:20px"><a href="/profile/">Back to My profile</a></p>
+</main>
+{% endblock %}

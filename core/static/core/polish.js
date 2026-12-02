@@ -3,6 +3,17 @@
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const lang = () => (document.documentElement.lang === 'fr' ? 'fr' : 'en');
   const t = (en, fr) => (lang() === 'fr' ? fr : en);
+  const motionPreferenceKey = 'orionex-motion-tilt';
+  const orientationPermissionRequired = () => 'DeviceOrientationEvent' in window && typeof window.DeviceOrientationEvent.requestPermission === 'function';
+  const readMotionPreference = () => {
+    try {
+      const saved = localStorage.getItem(motionPreferenceKey);
+      return saved === null ? !orientationPermissionRequired() : saved === 'on';
+    } catch (e) { return !orientationPermissionRequired(); }
+  };
+  const saveMotionPreference = (enabled) => {
+    try { localStorage.setItem(motionPreferenceKey, enabled ? 'on' : 'off'); } catch (e) {}
+  };
 
   /* Service worker (installable app + offline pass). */
   if ('serviceWorker' in navigator) {
@@ -12,6 +23,50 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    const motionSetting = document.getElementById('membership-motion-tilt');
+    const motionSettingStatus = document.getElementById('membership-motion-status');
+    if (motionSetting) {
+      const finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+      const hasOrientation = 'DeviceOrientationEvent' in window && window.isSecureContext;
+      motionSetting.checked = readMotionPreference();
+      if (reduceMotion) {
+        motionSetting.checked = false;
+        motionSetting.disabled = true;
+        if (motionSettingStatus) motionSettingStatus.textContent = t('Motion tilt is off while reduced motion is enabled.', 'L’inclinaison est désactivée car la réduction des animations est activée.');
+      } else if (!finePointer && !hasOrientation) {
+        motionSetting.disabled = true;
+        if (motionSettingStatus) motionSettingStatus.textContent = t('Motion tilt is unavailable in this browser.', 'L’inclinaison n’est pas disponible dans ce navigateur.');
+      } else {
+        if (motionSettingStatus) motionSettingStatus.textContent = t(
+          motionSetting.checked ? 'Motion tilt is on.' : 'Motion tilt is off.',
+          motionSetting.checked ? 'L’inclinaison est activée.' : 'L’inclinaison est désactivée.'
+        );
+        motionSetting.addEventListener('change', async () => {
+          if (motionSetting.checked && orientationPermissionRequired()) {
+            try {
+              const permission = await window.DeviceOrientationEvent.requestPermission();
+              if (permission !== 'granted') {
+                motionSetting.checked = false;
+                saveMotionPreference(false);
+                if (motionSettingStatus) motionSettingStatus.textContent = t('Motion access was denied.', 'L’accès au mouvement a été refusé.');
+                return;
+              }
+            } catch (e) {
+              motionSetting.checked = false;
+              saveMotionPreference(false);
+              if (motionSettingStatus) motionSettingStatus.textContent = t('Motion access was denied.', 'L’accès au mouvement a été refusé.');
+              return;
+            }
+          }
+          saveMotionPreference(motionSetting.checked);
+          if (motionSettingStatus) motionSettingStatus.textContent = t(
+            motionSetting.checked ? 'Motion tilt is on.' : 'Motion tilt is off.',
+            motionSetting.checked ? 'L’inclinaison est activée.' : 'L’inclinaison est désactivée.'
+          );
+        });
+      }
+    }
+
     /* Remember the member pass on this device so it still opens with no signal. */
     const qrImage = document.querySelector('.profile-qr-panel .qr-frame img');
     if (qrImage) {
@@ -129,10 +184,10 @@
       sidebar.insertBefore(row, account || null);
     }
 
-    /* Tilt the membership card with the mouse or phone, without asking for sensor access on load. */
+    /* Apply the member's saved tilt preference to the membership card. */
     const memberCard = document.querySelector('.membership-card');
     const finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    if (memberCard && !reduceMotion) {
+    if (memberCard && !reduceMotion && readMotionPreference()) {
       const resetTilt = () => {
         memberCard.style.setProperty('--card-rotate-x', '0deg');
         memberCard.style.setProperty('--card-rotate-y', '0deg');
@@ -155,9 +210,6 @@
         });
         memberCard.addEventListener('pointerleave', resetTilt);
       } else if ('DeviceOrientationEvent' in window && window.isSecureContext) {
-        const Orientation = window.DeviceOrientationEvent;
-        const permissionRequired = typeof Orientation.requestPermission === 'function';
-        let listening = false;
         let neutralBeta = null;
         let neutralGamma = null;
 
@@ -177,47 +229,7 @@
           memberCard.classList.add('is-tilting');
         };
 
-        const setListening = (enabled) => {
-          listening = enabled;
-          neutralBeta = null;
-          neutralGamma = null;
-          if (enabled) window.addEventListener('deviceorientation', onOrientation, { passive: true });
-          else {
-            window.removeEventListener('deviceorientation', onOrientation);
-            resetTilt();
-          }
-          if (motionButton) {
-            motionButton.setAttribute('aria-pressed', String(enabled));
-            motionButton.textContent = enabled
-              ? t('Motion tilt on', 'Inclinaison activée')
-              : t('Enable motion tilt', 'Activer l’inclinaison');
-          }
-        };
-
-        let motionButton = null;
-        if (permissionRequired) {
-          motionButton = document.createElement('button');
-          motionButton.type = 'button';
-          motionButton.className = 'membership-motion-toggle';
-          motionButton.setAttribute('aria-pressed', 'false');
-          motionButton.textContent = t('Enable motion tilt', 'Activer l’inclinaison');
-          motionButton.addEventListener('click', async () => {
-            if (listening) {
-              setListening(false);
-              return;
-            }
-            try {
-              const permission = await Orientation.requestPermission();
-              if (permission === 'granted') setListening(true);
-              else motionButton.textContent = t('Motion access blocked', 'Accès au mouvement refusé');
-            } catch (error) {
-              motionButton.textContent = t('Motion access unavailable', 'Mouvement indisponible');
-            }
-          });
-          memberCard.querySelector('.membership-card-footer')?.append(motionButton);
-        } else {
-          setListening(true);
-        }
+        window.addEventListener('deviceorientation', onOrientation, { passive: true });
 
         document.addEventListener('visibilitychange', () => {
           if (document.hidden) {
