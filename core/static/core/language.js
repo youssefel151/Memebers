@@ -252,6 +252,10 @@
   let originalDocumentTitle = "";
   const translatableAttributes = ["placeholder", "title", "aria-label", "value"];
   const dynamic = [
+    [/^Rejected applications eligible for scheduled deletion after (\d+) days from the decision\.$/, "Les candidatures refusées peuvent être supprimées automatiquement $1 jours après la décision."],
+    [/^Guest records eligible for scheduled deletion (\d+) days after the event or latest recorded registration or check-in, whichever is later\.$/, "Les dossiers des invités peuvent être supprimés automatiquement $1 jours après l’événement, l’inscription ou l’entrée enregistrée, selon la date la plus récente."],
+    [/^Attendance and RSVP records eligible for scheduled deletion (\d+) days after the event or record date, whichever is later\.$/, "Les présences et inscriptions peuvent être supprimées automatiquement $1 jours après l’événement ou l’enregistrement, selon la date la plus récente."],
+    [/^Messages eligible for scheduled deletion (\d+) days after sending\.$/, "Les messages peuvent être supprimés automatiquement $1 jours après leur envoi."],
     [/^Welcome, (.+)\.$/, "Bienvenue, $1."],
     [/^Welcome back, (.+)\.$/, "Bienvenue, $1."],
     [/^(\d+) unread$/, "$1 non lu(s)"],
@@ -346,6 +350,69 @@
     [/^Remove (.+) from guest requests\?$/, "Supprimer la demande d’invitation de $1 ?"],
     [/^Remove (.+) and their sign-in account\?$/, "Supprimer $1 et son compte de connexion ?"]
   ];
+
+  // Privacy, consent, and recently added interface copy. Keep source strings in
+  // English so switching back restores the original text without a page reload.
+  Object.assign(translations, {
+    "Skip to main content":"Aller au contenu principal",
+    "Orionex uses cookies and device storage for sign-in, preferences, and offline passes.":"Orionex utilise des cookies et le stockage de l’appareil pour la connexion, les préférences et les badges hors ligne.",
+    "Learn how we use them":"Découvrez comment nous les utilisons",
+    "Dismiss":"Fermer", "Privacy Policy":"Politique de confidentialité",
+    "Terms of Use":"Conditions d’utilisation", "Privacy requests and contact":"Demandes relatives à la vie privée et contact",
+    "Before you submit":"Avant d’envoyer", "Read the":"Consultez la", "and":"et",
+    "I agree to the Terms of Use.":"J’accepte les conditions d’utilisation.",
+    "I consent to the use of my information for the purpose described above.":"Je consens à l’utilisation de mes informations aux fins décrites ci-dessus.",
+    "Privacy and contact":"Vie privée et contact", "Your request has been received.":"Votre demande a bien été reçue.",
+    "Read the Privacy Policy":"Consulter la politique de confidentialité",
+    "Ask about your data or report a photo, logo, or upload. For a content report, include the public page address or title.":"Posez une question sur vos données ou signalez une photo, un logo ou un fichier. Pour signaler un contenu, indiquez l’adresse ou le titre de la page publique.",
+    "You can also email":"Vous pouvez également écrire à",
+    "Leave out passwords, identification documents and other sensitive details. We use the information you provide to review and follow up on your request.":"Ne transmettez pas de mots de passe, de pièces d’identité ou d’autres informations sensibles. Nous utilisons les renseignements fournis pour examiner votre demande et y répondre.",
+    "Check the fields below and try again.":"Vérifiez les champs ci-dessous et réessayez.",
+    "I consent to Orionex using this information to respond to my request.":"Je consens à ce qu’Orionex utilise ces informations pour répondre à ma demande.",
+    "Who operates Orionex":"Qui gère Orionex", "operates Orionex in Morocco.":"gère Orionex au Maroc.",
+    "Orionex is operated by its club administrators in Morocco.":"Orionex est géré par les responsables du club au Maroc.",
+    "Use the":"Utilisez le", "privacy and contact form":"formulaire de contact et de confidentialité",
+    "or email":"ou écrivez à", "to reach the operator about privacy.":"pour joindre le responsable au sujet de la confidentialité.",
+    "CNDP reference":"Référence CNDP", "Version":"Version",
+    "What we collect and why":"Données collectées et raisons de leur utilisation",
+    "Applications and accounts.":"Candidatures et comptes.",
+    "We use your name, email and application answers to review your application, set up membership and contact you about your account. Phone numbers are optional.":"Nous utilisons votre nom, votre adresse e-mail et vos réponses pour examiner votre candidature, créer votre adhésion et vous contacter au sujet de votre compte. Le numéro de téléphone est facultatif.",
+    "Events.":"Événements.",
+    "We use registration details, QR passes and attendance records to handle invitations, manage capacity and check attendees in.":"Nous utilisons les informations d’inscription, les badges QR et les présences pour gérer les invitations, la capacité d’accueil et l’entrée des participants.",
+    "Member activity.":"Activité des membres.",
+    "We use messages, project activity, feedback and uploads to provide the tools you choose to use. Messages are available to their participants and may be accessed by authorized administrators when necessary to operate or investigate misuse of the site.":"Nous utilisons les messages, l’activité des projets, les avis et les fichiers pour fournir les outils que vous choisissez d’utiliser. Les messages sont accessibles aux participants à la conversation et, si nécessaire pour gérer le site ou enquêter sur un abus, aux administrateurs autorisés.",
+    "Public listings.":"Présence publique.",
+    "You can choose in Settings to share your name and club roles on the public team page and in project showcases. You can withdraw that choice in Settings. Club administrators can also remove public listings.":"Dans les paramètres, vous pouvez choisir d’afficher votre nom et vos rôles dans le club sur la page publique de l’équipe et dans les projets présentés. Vous pouvez retirer ce choix dans les paramètres. Les responsables du club peuvent également retirer ces informations publiques.",
+    "Site security and requests.":"Sécurité du site et demandes.",
+    "We use technical logs and request limits to operate and protect the service. We use the information you provide in a privacy or copyright request to verify and respond to it.":"Nous utilisons les journaux techniques et les limites de requêtes pour assurer le fonctionnement et la sécurité du service. Nous utilisons les informations fournies dans une demande relative à la vie privée ou aux droits d’auteur pour la vérifier et y répondre.",
+    "Who receives data":"Destinataires des données",
+    "Cookies and storage on your device":"Cookies et stockage sur votre appareil",
+    "Retention":"Durée de conservation", "Your choices and rights":"Vos choix et vos droits",
+    "Membership and event access":"Adhésion et accès aux événements", "Conduct":"Comportement",
+    "Files and other content":"Fichiers et autres contenus", "Suspension and reports":"Suspension et signalements",
+    "Privacy":"Vie privée", "contact form":"formulaire de contact",
+    "the Orionex club administrators":"les responsables du club Orionex",
+    "Show my name on the public team page and project showcase":"Afficher mon nom sur la page publique de l’équipe et dans les projets présentés",
+    "Report an unauthorized photo or video":"Signaler une photo ou une vidéo non autorisée",
+    "Full name":"Nom complet", "Request type":"Type de demande", "Details":"Détails",
+    "Access":"Accès", "Correction":"Rectification", "Deletion":"Suppression", "Content report":"Signalement de contenu",
+    "Unassigned":"Non attribué", "Management":"Gestion", "For your team":"Pour votre équipe",
+    "Access is limited by role. Club administrators use relevant records to operate Orionex. Vercel hosts the site and its file storage, Neon hosts the database, and":"L’accès dépend du rôle. Les responsables du club utilisent les données nécessaires à la gestion d’Orionex. Vercel héberge le site et ses fichiers, Neon héberge la base de données, et",
+    "delivers club emails":"envoie les e-mails du club",
+    "our email delivery provider processes email addresses and messages needed to send club emails":"notre prestataire de messagerie traite les adresses et les messages nécessaires à l’envoi des e-mails du club",
+    ". These services may process data outside Morocco. Your browser may also contact Google Fonts, the QR scanner CDN when you open the scanner, or the hosts of external media shown in the gallery or on the partners page.":". Ces services peuvent traiter des données hors du Maroc. Votre navigateur peut aussi contacter Google Fonts, le réseau de diffusion du lecteur QR lorsque vous ouvrez le scanner, ou les hébergeurs des médias externes affichés dans la galerie ou sur la page des partenaires.",
+    "Sign-in and form-security cookies support your session and protect submissions. The site stores language, theme and other interface preferences on your device. If you open your member pass, the app can store your name and pass on this device so you can use it offline. Sign out or clear site data before sharing your device. The site’s in-app visitor analytics script is disabled.":"Les cookies de connexion et de protection des formulaires maintiennent votre session et sécurisent les envois. Le site conserve sur votre appareil la langue, le thème et d’autres préférences d’interface. Si vous ouvrez votre badge membre, l’application peut enregistrer votre nom et votre badge sur cet appareil pour un usage hors ligne. Déconnectez-vous ou effacez les données du site avant de partager votre appareil. Le script d’analyse des visites intégré à l’application est désactivé.",
+    "Retention depends on the purpose of the record. Membership records support active accounts, application and guest records support their review or event, and messages support the member workspace. Security logs and backup copies follow separate operational schedules. You can ask about the retention of your records through the contact form.":"La durée de conservation dépend de la finalité des données. Les dossiers d’adhésion servent aux comptes actifs, les candidatures et inscriptions invitées servent à leur examen ou à l’événement, et les messages servent à l’espace membre. Les journaux de sécurité et les sauvegardes suivent des calendriers distincts. Vous pouvez demander combien de temps vos données sont conservées au moyen du formulaire de contact.",
+    "Use the":"Utilisez le",
+    "to request access, correction, or deletion where applicable, or to object to a use of your data. We may need to confirm your identity before responding or releasing information. Where further retention is required, we will explain how it applies to your request. In Morocco, you can also contact the":"pour demander l’accès, la rectification ou la suppression de vos données lorsque cela s’applique, ou pour vous opposer à leur utilisation. Nous pourrions devoir vérifier votre identité avant de répondre ou de communiquer des informations. Si une conservation supplémentaire est nécessaire, nous vous expliquerons pourquoi. Au Maroc, vous pouvez aussi contacter la",
+    "These terms apply when you use Orionex, operated by":"Ces conditions s’appliquent à votre utilisation d’Orionex, géré par",
+    ". Membership applications and event registrations are subject to review, eligibility rules shared for the activity, and available places. Provide accurate information, keep your sign-in details private, and use your own event pass.":". Les demandes d’adhésion et les inscriptions aux événements sont examinées selon les critères annoncés pour l’activité et le nombre de places disponibles. Fournissez des informations exactes, gardez vos identifiants confidentiels et utilisez votre propre badge d’événement.",
+    "Treat other members respectfully. Use messages and club tools for their intended purposes. Harassment, impersonation, unauthorized account access, and sharing another person's personal information without permission are prohibited.":"Respectez les autres membres. Utilisez les messages et les outils du club conformément à leur usage prévu. Le harcèlement, l’usurpation d’identité, l’accès non autorisé aux comptes et la divulgation sans permission des données personnelles d’autrui sont interdits.",
+    "Share only material you have permission to share. You keep the rights you hold in your content and allow Orionex to store and display it to the intended audience to provide the service. Report a photo, logo or upload through the":"Ne partagez que des contenus que vous êtes autorisé à partager. Vous conservez vos droits sur vos contenus et autorisez Orionex à les stocker et à les afficher au public visé pour fournir le service. Signalez une photo, un logo ou un fichier au moyen du",
+    "Orionex can restrict access or remove content to address misuse, protect members, or comply with legal obligations. Contact the club through the":"Orionex peut restreindre l’accès ou retirer un contenu pour prévenir les abus, protéger les membres ou respecter ses obligations légales. Contactez le club au moyen du",
+    "if you believe a restriction was applied in error.":"si vous pensez qu’une restriction a été appliquée par erreur.",
+    "The":"La", "explains how Orionex handles information and how to contact the operator.":"explique comment Orionex traite les informations et comment contacter le responsable."
+  });
 
   const translateValue = (value, language) => {
     if (language !== "fr") return value;
