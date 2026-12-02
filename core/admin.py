@@ -1,7 +1,8 @@
 from django.contrib import admin
 from django.utils.html import format_html
 from .forms import LearningResourceForm
-from .models import Member, Event, Attendance, Announcement, Message, Guest, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry
+from django.utils import timezone
+from .models import Member, Event, Attendance, Announcement, Message, Guest, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry, PrivacyRequest
 from .admin_site import admin_site
 
 
@@ -15,7 +16,7 @@ class GuestAdmin(admin.ModelAdmin):
     list_display = ("name", "event", "email", "phone", "status", "checked_in_at", "created_at")
     list_filter = ("status", "event")
     search_fields = ("name", "email", "phone")
-    readonly_fields = ("status", "checked_in_at")
+    readonly_fields = ("status", "checked_in_at", "terms_version", "privacy_version", "accepted_at")
     actions = [reject_guests]
 
 
@@ -59,5 +60,41 @@ class LearningResourceAdmin(admin.ModelAdmin):
     form = AdminLearningResourceForm
 
 
-for model in (Project, Task, EventFeedback, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry):
+@admin.register(JoinApplication, site=admin_site)
+class JoinApplicationAdmin(admin.ModelAdmin):
+    readonly_fields = ("terms_version", "privacy_version", "accepted_at", "reviewed_at")
+
+    def save_model(self, request, obj, form, change):
+        if "status" in form.changed_data:
+            obj.reviewed_at = timezone.now()
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(PrivacyRequest, site=admin_site)
+class PrivacyRequestAdmin(admin.ModelAdmin):
+    list_display = ("kind", "status", "created_at")
+    list_filter = ("status", "kind")
+    readonly_fields = ("kind", "email", "details", "privacy_version", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(Partner, site=admin_site)
+class PartnerAdmin(admin.ModelAdmin):
+    def save_model(self, request, obj, form, change):
+        if change and "logo_url" in form.changed_data and "logo_permission" not in form.changed_data:
+            obj.logo_permission = ""
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(GalleryItem, site=admin_site)
+class GalleryItemAdmin(admin.ModelAdmin):
+    def save_model(self, request, obj, form, change):
+        if change and "media_url" in form.changed_data and "publication_permission" not in form.changed_data:
+            obj.publication_permission = ""
+        super().save_model(request, obj, form, change)
+
+
+for model in (Project, Task, EventFeedback, Notification, BudgetEntry):
     admin_site.register(model)

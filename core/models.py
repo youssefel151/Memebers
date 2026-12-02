@@ -23,6 +23,7 @@ class Member(models.Model):
     location = models.CharField(max_length=120, blank=True)
     directory_visible = models.BooleanField(default=True)
     public_team_visible = models.BooleanField(default=True)
+    public_profile_consent_at = models.DateTimeField(null=True, blank=True, editable=False)
     can_manage_members = models.BooleanField(default=False)
     can_manage_applications = models.BooleanField(default=False)
     can_review_assigned_applications = models.BooleanField(default=False)
@@ -125,7 +126,16 @@ class Message(models.Model):
         return f"{self.sender} -> {self.recipient}"
 
 
-class Guest(models.Model):
+class PublicSubmission(models.Model):
+    terms_version = models.CharField(max_length=20, blank=True, editable=False)
+    privacy_version = models.CharField(max_length=20, blank=True, editable=False)
+    accepted_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        abstract = True
+
+
+class Guest(PublicSubmission):
     STATUS_CHOICES = [
         ("pending", "Pending"),
         ("approved", "Approved"),
@@ -212,7 +222,7 @@ class LearningResource(models.Model):
         return self.title
 
 
-class JoinApplication(models.Model):
+class JoinApplication(PublicSubmission):
     STATUS_CHOICES = [("pending", "Pending"), ("accepted", "Accepted"), ("rejected", "Rejected")]
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100, blank=True)
@@ -222,6 +232,7 @@ class JoinApplication(models.Model):
     motivation = models.TextField(max_length=3000)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True, editable=False)
     member = models.ForeignKey(
         Member, on_delete=models.SET_NULL, null=True, blank=True, related_name="join_applications"
     )
@@ -256,6 +267,7 @@ class Partner(models.Model):
     description = models.TextField(blank=True)
     website = models.URLField(max_length=500, blank=True)
     logo_url = models.URLField(max_length=500, blank=True)
+    logo_permission = models.CharField(max_length=300, blank=True, help_text="Internal record of the permission or license for this logo.")
     active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -272,14 +284,48 @@ class GalleryItem(models.Model):
     description = models.TextField(blank=True)
     media_type = models.CharField(max_length=5, choices=MEDIA_CHOICES, default="image")
     media_url = models.URLField(max_length=500)
+    alt_text = models.CharField(max_length=250, blank=True, help_text="Describe what the image shows.")
+    publication_permission = models.CharField(max_length=300, blank=True, help_text="Internal record of publication rights and any necessary permissions from people pictured.")
     published = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
 
+    def clean(self):
+        if self.published and self.publication_permission and self.media_type == "image" and not self.alt_text.strip():
+            raise ValidationError({"alt_text": "Describe the image before publishing it."})
+
     def __str__(self):
         return self.title
+
+
+class PrivacyRequest(models.Model):
+    class Kind(models.TextChoices):
+        ACCESS = "access", "Access my data"
+        CORRECTION = "correction", "Correct my data"
+        DELETION = "deletion", "Request deletion"
+        OBJECTION = "objection", "Object to processing"
+        COPYRIGHT = "copyright", "Report a photo, logo, or upload"
+        OTHER = "other", "Other privacy or contact question"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        REVIEWING = "reviewing", "In review"
+        CLOSED = "closed", "Closed"
+
+    email = models.EmailField()
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    details = models.TextField(max_length=2000)
+    privacy_version = models.CharField(max_length=20, editable=False)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} #{self.pk}"
 
 
 class BudgetEntry(models.Model):

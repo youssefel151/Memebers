@@ -27,7 +27,8 @@ from django.views.decorators.http import require_POST, require_safe
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from .models import Member, Event, Attendance, Announcement, Message, Guest, EventRegistration, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry
-from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm, ProfileSettingsForm
+from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm, ProfileSettingsForm, SubmissionAgreementForm
+from .privacy import submission_acceptance
 from .permissions import CAPABILITIES, capability_required, has_capability
 from .emailing import email_site_url, request_language
 from .application_access import application_access_level, applications_visible_to, pending_applications_count
@@ -197,6 +198,7 @@ def invite(request, token):
 
 
 def register(request):
+    agreement = SubmissionAgreementForm(request.POST if request.method == "POST" else None)
     events = Event.objects.filter(
         registration_open=True, date__gte=timezone.now()
     ).order_by("date")
@@ -242,7 +244,7 @@ def register(request):
             error = "Please enter a valid email address."
         elif event is None:
             error = "Please choose an event that is open for registration."
-        else:
+        elif agreement.is_valid():
             with transaction.atomic():
                 event = Event.objects.select_for_update().filter(
                     pk=event.pk, registration_open=True, date__gte=timezone.now()
@@ -253,7 +255,8 @@ def register(request):
                     error = "This event has reached capacity."
                 elif not Guest.objects.filter(event=event, email__iexact=email).exists():
                     Guest.objects.create(
-                        event=event, name=name, email=email, phone=phone, status="pending"
+                        event=event, name=name, email=email, phone=phone, status="pending",
+                        **submission_acceptance(),
                     )
             if not error:
                 return redirect("/register/?done=1")
@@ -266,6 +269,7 @@ def register(request):
             "error": error,
             "values": values,
             "done": done,
+            "agreement": agreement,
             "selected_event": events.filter(id=_parse_id(values["event"])).first(),
             "event_picker": not events.filter(id=_parse_id(values["event"])).exists() and events.count() > 1,
         },
@@ -812,13 +816,22 @@ def profile(request):
 @login_required
 def profile_settings(request):
     member = Member.objects.filter(user=request.user).first()
-    form = ProfileSettingsForm(request.POST if request.method == "POST" else None)
+    form = ProfileSettingsForm(
+        request.POST if request.method == "POST" else None,
+        initial={"public_profile": bool(member and member.public_profile_consent_at)},
+    )
     if request.method == "POST" and member:
         if form.is_valid():
             values = form.cleaned_data
             with transaction.atomic():
                 User.objects.filter(pk=request.user.pk).update(first_name=values["first_name"], last_name=values["last_name"])
                 Member.objects.filter(pk=member.pk).update(phone=values["phone"], directory_visible=values["directory_visible"])
+                if values["public_profile"]:
+                    Member.objects.filter(pk=member.pk, public_profile_consent_at__isnull=True).update(
+                        public_profile_consent_at=timezone.now()
+                    )
+                else:
+                    Member.objects.filter(pk=member.pk).update(public_profile_consent_at=None)
             return redirect("/settings/")
     return render(request, "core/profile_settings.html", {"member": member, "form": form})
 
@@ -1098,12 +1111,18 @@ def _notify_members(title, message, url):
 
 
 def about(request):
-    return render(request, "core/about.html", {"team_roles": Responsibility.objects.prefetch_related("members__user")})
+    return render(request, "core/about.html")
+
+
+def _public_team_members():
+    return Member.objects.filter(
+        public_team_visible=True, public_profile_consent_at__isnull=False, user__is_active=True,
+    ).select_related("user")
 
 
 @never_cache
 def team(request):
-    team_members = Member.objects.filter(public_team_visible=True, user__is_active=True).select_related("user").prefetch_related("responsibilities").order_by("user__first_name", "user__last_name", "user__username")
+    team_members = _public_team_members().prefetch_related("responsibilities").order_by("user__first_name", "user__last_name")
     return render(request, "core/team_public.html", {"team_members": team_members})
 
 
@@ -1112,11 +1131,14 @@ def partner_list(request):
 
 
 def gallery(request):
-    return render(request, "core/gallery.html", {"items": GalleryItem.objects.filter(published=True)})
+    return render(request, "core/gallery.html", {
+        "items": GalleryItem.objects.filter(published=True).exclude(publication_permission=""),
+    })
 
 
+@never_cache
 def public_projects(request):
-    visible_members = Member.objects.filter(directory_visible=True, user__is_active=True).select_related("user")
+    visible_members = _public_team_members()
     projects = Project.objects.filter(public=True, status="completed").prefetch_related(Prefetch("members", queryset=visible_members, to_attr="public_members"), "tasks")
     return render(request, "core/public_projects.html", {"projects": projects})
 
@@ -1420,13 +1442,20 @@ def resource_file(request, resource_id):
 
 
 def apply_to_join(request):
-    form = JoinApplicationForm(request.POST or None)
-    submitted = False
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        submitted = True
-        form = JoinApplicationForm()
-    return render(request, "core/apply.html", {"form": form, "submitted": submitted})
+    data = request.POST if request.method == "POST" else None
+    form = JoinApplicationForm(data)
+    agreement = SubmissionAgreementForm(data)
+    if request.method == "POST" and all((form.is_valid(), agreement.is_valid())):
+        application = form.save(commit=False)
+        for field, value in submission_acceptance().items():
+            setattr(application, field, value)
+        application.save()
+        return redirect(f"{request.path}?received=1")
+    return render(request, "core/apply.html", {
+        "form": form,
+        "agreement": agreement,
+        "submitted": request.method == "GET" and request.GET.get("received") == "1",
+    })
 
 
 @capability_required("can_manage_applications", "can_review_assigned_applications")
@@ -1493,8 +1522,13 @@ def applications(request):
             if old_status != new_status and new_status == "accepted":
                 item.member = _create_or_link_application_member(item)
                 member_created_or_linked = True
-            item.status = new_status
-            item.save(update_fields=["status", "member"] if member_created_or_linked else ["status"])
+            if old_status != new_status:
+                item.status = new_status
+                item.reviewed_at = timezone.now()
+                fields = ["status", "reviewed_at"]
+                if member_created_or_linked:
+                    fields.append("member")
+                item.save(update_fields=fields)
 
         if old_status != new_status:
             security_logger.info(

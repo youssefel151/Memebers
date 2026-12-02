@@ -151,7 +151,10 @@ class SecurityRegressionTests(TestCase):
     def test_public_registration_handles_malformed_ids_and_returns_same_duplicate_response(self):
         event = Event.objects.create(title="Open event", date=timezone.now() + timedelta(days=1), registration_open=True)
         self.assertEqual(self.client.get("/register/?event=invalid").status_code, 200)
-        payload = {"name": "Guest", "email": "guest@example.test", "event": event.pk}
+        payload = {
+            "name": "Guest", "email": "guest@example.test", "event": event.pk,
+            "terms_accepted": "on", "processing_consent": "on",
+        }
         first = self.client.post("/register/", payload)
         second = self.client.post("/register/", payload)
         self.assertEqual((first.status_code, first.url), (second.status_code, second.url))

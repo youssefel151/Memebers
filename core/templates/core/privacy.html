@@ -1,0 +1,42 @@
+{% extends 'core/base.html' %}
+{% block title %}Privacy Policy{% endblock %}
+{% block body %}
+<main class="page page-narrow policy-page">
+  <h1>Privacy Policy</h1>
+  <p class="meta">Version {{ version }}</p>
+
+  <h2>Who operates Orionex</h2>
+  <p>{% if operator %}{{ operator }} operates Orionex in Morocco.{% else %}Orionex is operated by its club administrators in Morocco.{% endif %}
+  Use the <a href="{% url 'privacy_request' %}">privacy and contact form</a>{% if privacy_email %} or email <a href="mailto:{{ privacy_email }}">{{ privacy_email }}</a>{% endif %} to reach the operator about privacy.</p>
+  {% if cndp_reference %}<p>CNDP reference {{ cndp_reference }}.</p>{% endif %}
+
+  <h2>What we collect and why</h2>
+  <ul>
+    <li><strong>Applications and accounts.</strong> We use your name, email and application answers to review your application, set up membership and contact you about your account. Phone numbers are optional.</li>
+    <li><strong>Events.</strong> We use registration details, QR passes and attendance records to handle invitations, manage capacity and check attendees in.</li>
+    <li><strong>Member activity.</strong> We use messages, project activity, feedback and uploads to provide the tools you choose to use. Messages are available to their participants and may be accessed by authorized administrators when necessary to operate or investigate misuse of the site.</li>
+    <li><strong>Public listings.</strong> You can choose in Settings to share your name and club roles on the public team page and in project showcases. You can withdraw that choice in Settings. Club administrators can also remove public listings.</li>
+    <li><strong>Site security and requests.</strong> We use technical logs and request limits to operate and protect the service. We use the information you provide in a privacy or copyright request to verify and respond to it.</li>
+  </ul>
+
+  <h2>Who receives data</h2>
+  <p>Access is limited by role. Club administrators use relevant records to operate Orionex. Vercel hosts the site and its file storage, Neon hosts the database, and {% if mail_provider %}{{ mail_provider }} delivers club emails{% else %}our email delivery provider processes email addresses and messages needed to send club emails{% endif %}. These services may process data outside Morocco. Your browser may also contact Google Fonts, the QR scanner CDN when you open the scanner, or the hosts of external media shown in the gallery or on the partners page.</p>
+
+  <h2>Cookies and storage on your device</h2>
+  <p>Sign-in and form-security cookies support your session and protect submissions. The site stores language, theme and other interface preferences on your device. If you open your member pass, the app can store your name and pass on this device so you can use it offline. Sign out or clear site data before sharing your device. The site’s in-app visitor analytics script is disabled.</p>
+
+  <h2>Retention</h2>
+  <p>Retention depends on the purpose of the record. Membership records support active accounts, application and guest records support their review or event, and messages support the member workspace. Security logs and backup copies follow separate operational schedules. You can ask about the retention of your records through the contact form.</p>
+  {% if retention.applications or retention.guests or retention.attendance or retention.messages %}
+  <ul>
+    {% if retention.applications %}<li>Rejected applications eligible for scheduled deletion after {{ retention.applications }} days from the decision.</li>{% endif %}
+    {% if retention.guests %}<li>Guest records eligible for scheduled deletion {{ retention.guests }} days after the event or latest recorded registration or check-in, whichever is later.</li>{% endif %}
+    {% if retention.attendance %}<li>Attendance and RSVP records eligible for scheduled deletion {{ retention.attendance }} days after the event or record date, whichever is later.</li>{% endif %}
+    {% if retention.messages %}<li>Messages eligible for scheduled deletion {{ retention.messages }} days after sending.</li>{% endif %}
+  </ul>
+  {% endif %}
+
+  <h2>Your choices and rights</h2>
+  <p>Use the <a href="{% url 'privacy_request' %}">privacy and contact form</a> to request access, correction, or deletion where applicable, or to object to a use of your data. We may need to confirm your identity before responding or releasing information. Where further retention is required, we will explain how it applies to your request. In Morocco, you can also contact the <a href="https://www.cndp.ma/">CNDP</a>.</p>
+</main>
+{% endblock %}

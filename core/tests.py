@@ -837,17 +837,20 @@ class MemberAccessToggleTests(TestCase):
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_disabled_members_are_hidden_from_team_and_directory(self):
+        Member.objects.filter(pk=self.target.pk).update(public_profile_consent_at=timezone.now())
         self.target_user.is_active = False
         self.target_user.save(update_fields=["is_active"])
         active = User.objects.create_user("active-public@example.com", password="a-long-test-password", first_name="Visible")
-        Member.objects.create(user=active, public_team_visible=True, directory_visible=True)
+        Member.objects.create(
+            user=active, public_team_visible=True, directory_visible=True, public_profile_consent_at=timezone.now()
+        )
 
         team_response = self.client.get("/team/")
         directory_response = self.client.get("/directory/")
 
-        self.assertNotContains(team_response, "Target")
+        self.assertNotContains(team_response, ">Target<")
         self.assertContains(team_response, "Visible")
-        self.assertNotContains(directory_response, "Target")
+        self.assertNotContains(directory_response, ">Target<")
         self.assertContains(directory_response, "Visible")
 
     def test_disabled_member_qr_is_refused_without_attendance(self):

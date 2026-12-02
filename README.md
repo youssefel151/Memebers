@@ -63,3 +63,6 @@ as part of deployment. Schedule `python manage.py clearratelimits` and
 
 To import a workbook, run `python manage.py import_members <path-to-workbook>`.
 Newly imported members can use the password reset form to set their password.
+
+Before publishing the legal pages or enabling data cleanup, complete the
+[privacy and publication checklist](PRIVACY_OPERATIONS.md).

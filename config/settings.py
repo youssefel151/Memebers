@@ -246,6 +246,14 @@ EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'true').lower() == 'true'
 EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Orionex <noreply@orionex.local>')
+ORIONEX_OPERATOR_NAME = os.environ.get('ORIONEX_OPERATOR_NAME', '').strip()
+ORIONEX_PRIVACY_EMAIL = os.environ.get('ORIONEX_PRIVACY_EMAIL', '').strip()
+ORIONEX_MAIL_PROVIDER = os.environ.get('ORIONEX_MAIL_PROVIDER', '').strip()
+ORIONEX_CNDP_REFERENCE = os.environ.get('ORIONEX_CNDP_REFERENCE', '').strip()
+ORIONEX_RETENTION = {
+    kind: os.environ.get(f'ORIONEX_RETENTION_{kind.upper()}_DAYS', '').strip()
+    for kind in ('applications', 'guests', 'attendance', 'messages')
+}
 PASSWORD_RESET_TIMEOUT = 24 * 60 * 60
 
 LOGIN_URL = '/login/'

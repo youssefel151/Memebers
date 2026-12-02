@@ -24,6 +24,7 @@ POST_LIMITS = {
     "password_change": (15, 300),
     "register": (15, 600),
     "apply_to_join": (10, 600),
+    "privacy_request": (10, 600),
     "add_member": (30, 600),
     "resend_member_welcome": (12, 600),
     "resource_add": (20, 300),
@@ -45,7 +46,7 @@ READ_LIMITS = {
 }
 IP_LIMITS = {
     "login", "admin_login", "password_reset", "password_reset_confirm",
-    "register", "apply_to_join", "guest_qr",
+    "register", "apply_to_join", "privacy_request", "guest_qr",
 }
 ADMIN_SCOPES = {
     "login": "admin_login",

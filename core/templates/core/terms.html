@@ -1,0 +1,23 @@
+{% extends 'core/base.html' %}
+{% block title %}Terms of Use{% endblock %}
+{% block body %}
+<main class="page page-narrow policy-page">
+  <h1>Terms of Use</h1>
+  <p class="meta">Version {{ version }}</p>
+
+  <h2>Membership and event access</h2>
+  <p>These terms apply when you use Orionex, operated by {% if operator %}{{ operator }}{% else %}the Orionex club administrators{% endif %}. Membership applications and event registrations are subject to review, eligibility rules shared for the activity, and available places. Provide accurate information, keep your sign-in details private, and use your own event pass.</p>
+
+  <h2>Conduct</h2>
+  <p>Treat other members respectfully. Use messages and club tools for their intended purposes. Harassment, impersonation, unauthorized account access, and sharing another person's personal information without permission are prohibited.</p>
+
+  <h2>Files and other content</h2>
+  <p>Share only material you have permission to share. You keep the rights you hold in your content and allow Orionex to store and display it to the intended audience to provide the service. Report a photo, logo or upload through the <a href="{% url 'privacy_request' %}">contact form</a>.</p>
+
+  <h2>Suspension and reports</h2>
+  <p>Orionex can restrict access or remove content to address misuse, protect members, or comply with legal obligations. Contact the club through the <a href="{% url 'privacy_request' %}">contact form</a> if you believe a restriction was applied in error.</p>
+
+  <h2>Privacy</h2>
+  <p>The <a href="{% url 'privacy_policy' %}">Privacy Policy</a> explains how Orionex handles information and how to contact the operator.</p>
+</main>
+{% endblock %}

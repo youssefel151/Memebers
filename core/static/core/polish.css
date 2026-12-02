@@ -3,6 +3,69 @@
 /* 1. Smooth page-to-page transitions (Chrome, Edge, Safari 18+). Others ignore it. */
 @view-transition{navigation:auto}
 
+:root { --muted: #59637b; --focus-ring: #4c42a1; }
+html[data-theme="dark"] { --focus-ring: #cfc3ff; }
+html { scroll-padding-top: 5.5rem; }
+:is(a, button, input, select, textarea, summary, video):focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.hero :focus-visible { outline-color: #e3dcff; }
+.skip-link {
+  position: fixed;
+  inset-block-start: .5rem;
+  inset-inline-start: .5rem;
+  z-index: 100;
+  padding: .65rem 1rem;
+  border-radius: .55rem;
+  background: #18204a;
+  color: #fff;
+  transform: translateY(calc(-100% - 1rem));
+}
+.skip-link:focus { outline-color: #a998ff; transform: none; }
+#main-content:focus { outline: none; }
+:root .button-glow, html[data-theme="dark"] .button-glow {
+  color: #10162e;
+  background: linear-gradient(110deg, #b5a4ff, #91a8f8 55%, #81d8e4);
+}
+html:not([data-theme="dark"]) .page .eyebrow { color: #4a528c; }
+html:not([data-theme="dark"]) .hero .eyebrow { color: #c7ccff; }
+html[data-theme="dark"] .page .eyebrow { color: #aeb8ff; }
+.brand-accent { color: #4b5fc0; }
+html[data-theme="dark"] .brand-accent { color: #b9c4ff; }
+html:not([data-theme="dark"]) :is(.badge-approved, .notice-success, .status-ok) { color: #17604e; }
+html:not([data-theme="dark"]) :is(.admin-link, .status-already) { color: #625027; }
+html:not([data-theme="dark"]) :is(.form-card, .scanner) :is(input, select, textarea) { border-color: #737e99; }
+.device-notice {
+  width: min(calc(100% - 2rem), 66rem);
+  margin: 1rem auto 0;
+  padding: .75rem 1rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--white);
+  color: var(--ink);
+}
+.device-notice[hidden] { display: none; }
+.device-notice p { flex: 1 1 24rem; margin: 0; }
+.footer-legal { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+:is(.device-notice, .footer-legal, .policy-page, .submission-agreement) a,
+a.policy-inline-link { text-decoration: underline; text-underline-offset: .16em; }
+.policy-page h2 { margin-top: 1.75rem; font-size: 1.25rem; }
+.submission-agreement { border: 1px solid var(--line); border-radius: .75rem; margin: 1.25rem 0; padding: .75rem 1rem 1rem; }
+.submission-agreement legend { padding: 0 .35rem; font-weight: 700; }
+.agreement-choice { display: flex; gap: .65rem; align-items: flex-start; margin-top: .65rem; }
+.agreement-choice input[type="checkbox"], .policy-page input[type="checkbox"] { width: 1.15em; height: 1.15em; accent-color: #5748b3; flex: 0 0 auto; }
+.form-card .errorlist { padding-inline-start: 1.3rem; font-weight: 700; }
+.workspace-sidebar-collapsed .workspace-sidebar { visibility: hidden; }
+@media (max-width: 760px) {
+  .workspace-app .workspace-sidebar { visibility: hidden; }
+  .workspace-app.workspace-sidebar-open .workspace-sidebar { visibility: visible; }
+}
+
 button.is-submitting {
   cursor: wait;
 }
@@ -130,9 +193,11 @@ html[data-theme="dark"] .scanner #result.status-error{background:rgba(220,83,112
 
 /* 10. Profile pass: tap the QR to enlarge it for scanning. */
 .profile-qr-panel .qr-frame{cursor:zoom-in}
-.qr-zoom{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:24px;background:rgba(5,8,22,.86);animation:qr-zoom-in .18s ease-out}
+.qr-zoom{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:24px;background:rgba(5,8,22,.86);animation:qr-zoom-in .18s ease-out;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0}
+.qr-zoom:not([open]){display:none}
 .qr-zoom img{width:min(86vw,420px);height:auto;padding:18px;border-radius:22px;background:#fff}
-.qr-zoom p{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));margin:0;color:#c3cbed;font-size:13px}
+.qr-zoom button{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));margin:0}
+.qr-zoom button:focus-visible{outline-color:#d7ceff}
 @keyframes qr-zoom-in{from{opacity:0}to{opacity:1}}
 @media(max-width:560px){.workspace-app .pref-row{margin-top:auto}.workspace-app .pref-row+.workspace-sidebar-account{margin-top:0}}
 

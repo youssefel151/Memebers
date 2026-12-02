@@ -29,6 +29,18 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    const deviceNotice = document.querySelector('[data-device-notice]');
+    if (deviceNotice) {
+      const noticeKey = 'orionex-device-notice-v1';
+      try { deviceNotice.hidden = localStorage.getItem(noticeKey) === 'seen'; }
+      catch (error) { deviceNotice.hidden = false; }
+      deviceNotice.querySelector('[data-dismiss-device-notice]').addEventListener('click', () => {
+        try { localStorage.setItem(noticeKey, 'seen'); } catch (error) {}
+        deviceNotice.hidden = true;
+        document.getElementById('main-content').focus();
+      });
+    }
+
     const submittingForms = new Map();
     document.addEventListener('submit', (event) => {
       const form = event.target;
@@ -127,22 +139,27 @@
       const frame = qrImage.closest('.qr-frame');
       if (frame) {
         frame.addEventListener('click', () => {
-          const overlay = document.createElement('div');
+          const overlay = document.createElement('dialog');
           overlay.className = 'qr-zoom';
-          overlay.setAttribute('role', 'dialog');
           overlay.setAttribute('aria-label', t('Member QR code', 'QR code du membre'));
           const big = document.createElement('img');
           big.src = qrImage.src;
           big.alt = qrImage.alt;
-          const hint = document.createElement('p');
-          hint.textContent = t('Tap anywhere to close', 'Touchez l’écran pour fermer');
-          overlay.append(big, hint);
-          const close = () => overlay.remove();
-          overlay.addEventListener('click', close);
-          document.addEventListener('keydown', function onKey(e) {
-            if (e.key === 'Escape') { close(); document.removeEventListener('keydown', onKey); }
+          const close = document.createElement('button');
+          close.type = 'button';
+          close.className = 'button button-light';
+          close.textContent = t('Close', 'Fermer');
+          close.addEventListener('click', () => overlay.close());
+          overlay.addEventListener('click', (event) => {
+            if (event.target === overlay) overlay.close();
           });
+          overlay.addEventListener('close', () => {
+            overlay.remove();
+            frame.focus();
+          });
+          overlay.append(big, close);
           document.body.appendChild(overlay);
+          overlay.showModal();
         });
       }
     }

@@ -1,12 +1,15 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 from django.views.generic import RedirectView
-from core import pwa, views
+from core import privacy, pwa, views
 from core.auth_views import OrionexLoginView, OrionexPasswordResetView
 from core.admin_site import admin_site
 from core.forms import OrionexAuthenticationForm
 
 urlpatterns = [
+    path('privacy/', privacy.privacy_policy, name='privacy_policy'),
+    path('terms/', privacy.terms_of_use, name='terms_of_use'),
+    path('privacy/request/', privacy.privacy_request, name='privacy_request'),
     path('favicon.ico', RedirectView.as_view(url='/static/core/orionex-mark.svg')),
     path('admin/', admin_site.urls),
     path('', views.landing),
@@ -59,6 +62,7 @@ urlpatterns = [
     path('team/', views.team, name='team'),
     path('activities/', views.activity_list, name='activity_list'),
     path('partners/', views.partner_list, name='partners'),
+    path('gallery/', views.gallery, name='gallery'),
     path('projects/showcase/', views.public_projects, name='public_projects'),
     path('projects/', views.project_list, name='projects'),
     path('projects/<int:project_id>/', views.project_detail, name='project_detail'),

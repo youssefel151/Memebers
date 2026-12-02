@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.conf import settings
 from zipfile import BadZipFile, ZipFile
 
-from .models import Event, Member, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, BudgetEntry
+from .models import Event, Member, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, BudgetEntry, PrivacyRequest
 from .emailing import request_language
 
 
@@ -14,6 +14,21 @@ class ProfileSettingsForm(forms.Form):
     last_name = forms.CharField(max_length=150, required=False)
     phone = forms.CharField(max_length=30, required=False)
     directory_visible = forms.BooleanField(required=False)
+    public_profile = forms.BooleanField(required=False)
+
+
+class SubmissionAgreementForm(forms.Form):
+    terms_accepted = forms.BooleanField(error_messages={"required": "Accept the Terms of Use before submitting."})
+    processing_consent = forms.BooleanField(error_messages={"required": "Confirm the stated use of your data before submitting."})
+
+
+class PrivacyRequestForm(forms.ModelForm):
+    processing_consent = forms.BooleanField(label="I consent to Orionex using this information to respond to my request.")
+
+    class Meta:
+        model = PrivacyRequest
+        fields = ("kind", "email", "details")
+        widgets = {"details": forms.Textarea(attrs={"rows": 5})}
 
 
 class OrionexAuthenticationForm(AuthenticationForm):

@@ -1,0 +1,8 @@
+<fieldset class="submission-agreement">
+  <legend>Before you submit</legend>
+  <p>{{ privacy_summary }} Read the <a href="{% url 'privacy_policy' %}">Privacy Policy</a> and <a href="{% url 'terms_of_use' %}">Terms of Use</a>.</p>
+  {{ agreement.terms_accepted.errors }}
+  <label class="agreement-choice" for="{{ agreement.terms_accepted.id_for_label }}">{{ agreement.terms_accepted }} <span>I agree to the Terms of Use.</span></label>
+  {{ agreement.processing_consent.errors }}
+  <label class="agreement-choice" for="{{ agreement.processing_consent.id_for_label }}">{{ agreement.processing_consent }} <span>I consent to the use of my information for the purpose described above.</span></label>
+</fieldset>
