@@ -53,6 +53,10 @@ Use it only for local test accounts and keep the console output private.
 
 Production requires a strong `DJANGO_SECRET_KEY`, exact `DJANGO_ALLOWED_HOSTS`,
 a canonical HTTPS `SITE_URL`, PostgreSQL `DATABASE_URL`, and mail delivery settings.
+On Vercel, enable **System Environment Variables** to use the exact hostnames
+provided for the deployment. An explicit `SITE_URL` takes precedence for email
+and password reset links. Add any extra custom domains to `DJANGO_ALLOWED_HOSTS`
+as comma-separated hostnames without schemes or paths.
 Run `python manage.py migrate` and `python manage.py collectstatic --noinput`
 as part of deployment. Schedule `python manage.py clearratelimits` and
 `python manage.py clearsessions` for daily maintenance.

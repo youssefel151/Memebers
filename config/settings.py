@@ -16,6 +16,7 @@ import os
 import sys
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management.utils import get_random_secret_key
+from django.http.request import split_domain_port
 from django.utils.csp import CSP
 import dj_database_url
 
@@ -38,11 +39,36 @@ ALLOWED_HOSTS = [
         'DJANGO_ALLOWED_HOSTS', '' if PRODUCTION else 'localhost,127.0.0.1,[::1]'
     ).split(',') if host.strip()
 ]
+SITE_URL = os.environ.get('SITE_URL', '').strip().rstrip('/')
+if VERCEL_DEPLOYMENT:
+    production_host = (
+        os.environ.get('VERCEL_PROJECT_PRODUCTION_URL', '').strip()
+        if os.environ.get('VERCEL_ENV') == 'production' else ''
+    )
+    vercel_hosts = [
+        host for host in (
+            production_host,
+            os.environ.get('VERCEL_BRANCH_URL', '').strip(),
+            os.environ.get('VERCEL_URL', '').strip(),
+        ) if host
+    ]
+    ALLOWED_HOSTS = list(dict.fromkeys([*ALLOWED_HOSTS, *vercel_hosts]))
+    if not SITE_URL and vercel_hosts:
+        SITE_URL = f'https://{vercel_hosts[0]}'
+
 if PRODUCTION:
     if len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 5 or SECRET_KEY.startswith('django-insecure-'):
         raise ImproperlyConfigured('Set DJANGO_SECRET_KEY to a strong, randomly generated value.')
-    if not ALLOWED_HOSTS or any(host == '*' or host.startswith('.') for host in ALLOWED_HOSTS):
-        raise ImproperlyConfigured('Set DJANGO_ALLOWED_HOSTS to explicit deployment hostnames.')
+    if not ALLOWED_HOSTS:
+        raise ImproperlyConfigured(
+            'Set DJANGO_ALLOWED_HOSTS or enable Vercel system environment variables.'
+        )
+    for host in ALLOWED_HOSTS:
+        domain, port = split_domain_port(host)
+        if not domain or port or domain.startswith('.') or host.endswith('.'):
+            raise ImproperlyConfigured(
+                'Use comma-separated hostnames without schemes, ports, paths, or wildcards in DJANGO_ALLOWED_HOSTS.'
+            )
 elif not SECRET_KEY:
     SECRET_KEY = get_random_secret_key()
 CSRF_TRUSTED_ORIGINS = [
@@ -220,7 +246,6 @@ EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'true').lower() == 'true'
 EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Orionex <noreply@orionex.local>')
-SITE_URL = os.environ.get('SITE_URL', '').rstrip('/')
 PASSWORD_RESET_TIMEOUT = 24 * 60 * 60
 
 LOGIN_URL = '/login/'
@@ -237,8 +262,10 @@ X_FRAME_OPTIONS = 'DENY'
 if PRODUCTION:
     try:
         site = urlsplit(SITE_URL)
+        site_host, _ = split_domain_port(site.netloc)
         valid_site = (
-            site.scheme == 'https' and site.hostname in {host.lower() for host in ALLOWED_HOSTS}
+            site.scheme == 'https' and site_host in {host.lower() for host in ALLOWED_HOSTS}
+            and (site.port is None or site.port > 0)
             and site.username is None and not (site.path or site.query or site.fragment)
         )
     except ValueError:
