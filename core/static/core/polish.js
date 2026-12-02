@@ -129,6 +129,30 @@
       sidebar.insertBefore(row, account || null);
     }
 
+    /* Desktop-only member-card tilt; touch devices keep the card still. */
+    const memberCard = document.querySelector('.membership-card');
+    const finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (memberCard && finePointer && !reduceMotion) {
+      memberCard.addEventListener('pointermove', (event) => {
+        if (event.pointerType !== 'mouse') return;
+        const rect = memberCard.getBoundingClientRect();
+        const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+        const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+        memberCard.style.setProperty('--card-rotate-x', `${((0.5 - y) * 5).toFixed(2)}deg`);
+        memberCard.style.setProperty('--card-rotate-y', `${((x - 0.5) * 6).toFixed(2)}deg`);
+        memberCard.style.setProperty('--card-pointer-x', `${(x * 100).toFixed(1)}%`);
+        memberCard.style.setProperty('--card-pointer-y', `${(y * 100).toFixed(1)}%`);
+        memberCard.classList.add('is-tilting');
+      });
+      memberCard.addEventListener('pointerleave', () => {
+        memberCard.style.setProperty('--card-rotate-x', '0deg');
+        memberCard.style.setProperty('--card-rotate-y', '0deg');
+        memberCard.style.setProperty('--card-pointer-x', '50%');
+        memberCard.style.setProperty('--card-pointer-y', '50%');
+        memberCard.classList.remove('is-tilting');
+      });
+    }
+
     /* A short buzz on success messages (supported browsers only). */
     if (navigator.vibrate && document.querySelector('.toast-success')) navigator.vibrate(18);
   });
