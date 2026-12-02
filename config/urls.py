@@ -1,11 +1,13 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
+from django.views.generic import RedirectView
 from core import pwa, views
 from core.auth_views import OrionexLoginView, OrionexPasswordResetView
 from core.admin_site import admin_site
 from core.forms import OrionexAuthenticationForm
 
 urlpatterns = [
+    path('favicon.ico', RedirectView.as_view(url='/static/core/orionex-mark.svg')),
     path('admin/', admin_site.urls),
     path('', views.landing),
     path('login/', OrionexLoginView.as_view(template_name='core/login.html', authentication_form=OrionexAuthenticationForm), name='login'),
