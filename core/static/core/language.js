@@ -252,6 +252,11 @@
   let originalDocumentTitle = "";
   const translatableAttributes = ["placeholder", "title", "aria-label", "value"];
   const dynamic = [
+    [/^(.+) operates Orionex in Morocco\.\s+Use the$/, "$1 gère Orionex au Maroc. Utilisez le"],
+    [/^Orionex is operated by its club administrators in Morocco\.\s+Use the$/, "Orionex est géré par les responsables du club au Maroc. Utilisez le"],
+    [/^CNDP reference (.+)\.$/, "Référence CNDP $1."],
+    [/^Access is limited by role\. Club administrators use relevant records to operate Orionex\. Vercel hosts the site and its file storage, Neon hosts the database, and (.+) delivers club emails\. These services may process data outside Morocco\. Your browser may also contact Google Fonts, the QR scanner CDN when you open the scanner, or the hosts of external media shown in the gallery or on the partners page\.$/, "L’accès dépend du rôle. Les responsables du club utilisent les données nécessaires à la gestion d’Orionex. Vercel héberge le site et ses fichiers, Neon héberge la base de données, et $1 envoie les e-mails du club. Ces services peuvent traiter des données hors du Maroc. Votre navigateur peut aussi contacter Google Fonts, le réseau de diffusion du lecteur QR lorsque vous ouvrez le scanner, ou les hébergeurs des médias externes affichés dans la galerie ou sur la page des partenaires."],
+    [/^These terms apply when you use Orionex, operated by (.+)\. Membership applications and event registrations are subject to review, eligibility rules shared for the activity, and available places\. Provide accurate information, keep your sign-in details private, and use your own event pass\.$/, "Ces conditions s’appliquent à votre utilisation d’Orionex, géré par $1. Les demandes d’adhésion et les inscriptions aux événements sont examinées selon les critères annoncés pour l’activité et le nombre de places disponibles. Fournissez des informations exactes, gardez vos identifiants confidentiels et utilisez votre propre badge d’événement."],
     [/^Rejected applications eligible for scheduled deletion after (\d+) days from the decision\.$/, "Les candidatures refusées peuvent être supprimées automatiquement $1 jours après la décision."],
     [/^Guest records eligible for scheduled deletion (\d+) days after the event or latest recorded registration or check-in, whichever is later\.$/, "Les dossiers des invités peuvent être supprimés automatiquement $1 jours après l’événement, l’inscription ou l’entrée enregistrée, selon la date la plus récente."],
     [/^Attendance and RSVP records eligible for scheduled deletion (\d+) days after the event or record date, whichever is later\.$/, "Les présences et inscriptions peuvent être supprimées automatiquement $1 jours après l’événement ou l’enregistrement, selon la date la plus récente."],
@@ -412,6 +417,30 @@
     "Orionex can restrict access or remove content to address misuse, protect members, or comply with legal obligations. Contact the club through the":"Orionex peut restreindre l’accès ou retirer un contenu pour prévenir les abus, protéger les membres ou respecter ses obligations légales. Contactez le club au moyen du",
     "if you believe a restriction was applied in error.":"si vous pensez qu’une restriction a été appliquée par erreur.",
     "The":"La", "explains how Orionex handles information and how to contact the operator.":"explique comment Orionex traite les informations et comment contacter le responsable."
+  });
+
+  Object.assign(translations, {
+    "Orionex uses your details to review your application and follow up by email. Your application answers are required unless marked optional.":"Orionex utilise vos informations pour examiner votre candidature et vous répondre par e-mail. Les réponses à la candidature sont obligatoires, sauf indication contraire.",
+    "Orionex uses your name and email to review this registration and send invitations. Your phone number is optional.":"Orionex utilise votre nom et votre adresse e-mail pour examiner cette inscription et envoyer les invitations. Votre numéro de téléphone est facultatif.",
+    "Accept the Terms of Use before submitting.":"Acceptez les conditions d’utilisation avant d’envoyer le formulaire.",
+    "Confirm the stated use of your data before submitting.":"Confirmez l’utilisation indiquée de vos données avant d’envoyer le formulaire.",
+    "Check the agreement below and try again.":"Vérifiez votre accord ci-dessous et réessayez.",
+    "Access my data":"Accéder à mes données", "Correct my data":"Rectifier mes données",
+    "Request deletion":"Demander la suppression", "Object to processing":"M’opposer au traitement",
+    "Report a photo, logo, or upload":"Signaler une photo, un logo ou un fichier",
+    "Other privacy or contact question":"Autre question relative à la vie privée ou au contact",
+    "Kind":"Type de demande", "Join Orionex":"Rejoindre Orionex",
+    "Shared by Orionex":"Partagé par Orionex", "Page":"Page", "of":"sur",
+    "No members match that search.":"Aucun membre ne correspond à cette recherche.",
+    "No members have been added yet.":"Aucun membre n’a encore été ajouté.",
+    "Send password setup email":"Envoyer l’e-mail de création du mot de passe",
+    "Disable access":"Désactiver l’accès", "Enable access":"Activer l’accès",
+    "Active":"Actif", "Disabled":"Désactivé", "total":"au total", "active":"actifs", "disabled":"désactivés",
+    "Catch up with members":"Échanger avec les membres",
+    "Assigned to:":"Attribué à :", "Application status for":"Statut de la candidature de",
+    "Application decision for":"Décision concernant la candidature de",
+    "Access is limited by role. Club administrators use relevant records to operate Orionex. Vercel hosts the site and its file storage, Neon hosts the database, and our email delivery provider processes email addresses and messages needed to send club emails. These services may process data outside Morocco. Your browser may also contact Google Fonts, the QR scanner CDN when you open the scanner, or the hosts of external media shown in the gallery or on the partners page.":"L’accès dépend du rôle. Les responsables du club utilisent les données nécessaires à la gestion d’Orionex. Vercel héberge le site et ses fichiers, Neon héberge la base de données, et notre prestataire de messagerie traite les adresses et les messages nécessaires à l’envoi des e-mails du club. Ces services peuvent traiter des données hors du Maroc. Votre navigateur peut aussi contacter Google Fonts, le réseau de diffusion du lecteur QR lorsque vous ouvrez le scanner, ou les hébergeurs des médias externes affichés dans la galerie ou sur la page des partenaires.",
+    "These terms apply when you use Orionex, operated by the Orionex club administrators. Membership applications and event registrations are subject to review, eligibility rules shared for the activity, and available places. Provide accurate information, keep your sign-in details private, and use your own event pass.":"Ces conditions s’appliquent à votre utilisation d’Orionex, géré par les responsables du club Orionex. Les demandes d’adhésion et les inscriptions aux événements sont examinées selon les critères annoncés pour l’activité et le nombre de places disponibles. Fournissez des informations exactes, gardez vos identifiants confidentiels et utilisez votre propre badge d’événement."
   });
 
   const translateValue = (value, language) => {
