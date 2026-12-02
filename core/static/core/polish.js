@@ -129,28 +129,104 @@
       sidebar.insertBefore(row, account || null);
     }
 
-    /* Desktop-only member-card tilt; touch devices keep the card still. */
+    /* Tilt the membership card with the mouse or phone, without asking for sensor access on load. */
     const memberCard = document.querySelector('.membership-card');
     const finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    if (memberCard && finePointer && !reduceMotion) {
-      memberCard.addEventListener('pointermove', (event) => {
-        if (event.pointerType !== 'mouse') return;
-        const rect = memberCard.getBoundingClientRect();
-        const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-        const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-        memberCard.style.setProperty('--card-rotate-x', `${((0.5 - y) * 5).toFixed(2)}deg`);
-        memberCard.style.setProperty('--card-rotate-y', `${((x - 0.5) * 6).toFixed(2)}deg`);
-        memberCard.style.setProperty('--card-pointer-x', `${(x * 100).toFixed(1)}%`);
-        memberCard.style.setProperty('--card-pointer-y', `${(y * 100).toFixed(1)}%`);
-        memberCard.classList.add('is-tilting');
-      });
-      memberCard.addEventListener('pointerleave', () => {
+    if (memberCard && !reduceMotion) {
+      const resetTilt = () => {
         memberCard.style.setProperty('--card-rotate-x', '0deg');
         memberCard.style.setProperty('--card-rotate-y', '0deg');
         memberCard.style.setProperty('--card-pointer-x', '50%');
         memberCard.style.setProperty('--card-pointer-y', '50%');
         memberCard.classList.remove('is-tilting');
-      });
+      };
+
+      if (finePointer) {
+        memberCard.addEventListener('pointermove', (event) => {
+          if (event.pointerType !== 'mouse') return;
+          const rect = memberCard.getBoundingClientRect();
+          const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+          const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+          memberCard.style.setProperty('--card-rotate-x', `${((0.5 - y) * 5).toFixed(2)}deg`);
+          memberCard.style.setProperty('--card-rotate-y', `${((x - 0.5) * 6).toFixed(2)}deg`);
+          memberCard.style.setProperty('--card-pointer-x', `${(x * 100).toFixed(1)}%`);
+          memberCard.style.setProperty('--card-pointer-y', `${(y * 100).toFixed(1)}%`);
+          memberCard.classList.add('is-tilting');
+        });
+        memberCard.addEventListener('pointerleave', resetTilt);
+      } else if ('DeviceOrientationEvent' in window && window.isSecureContext) {
+        const Orientation = window.DeviceOrientationEvent;
+        const permissionRequired = typeof Orientation.requestPermission === 'function';
+        let listening = false;
+        let neutralBeta = null;
+        let neutralGamma = null;
+
+        const onOrientation = (event) => {
+          if (document.hidden || event.beta === null || event.gamma === null) return;
+          if (neutralBeta === null || neutralGamma === null) {
+            neutralBeta = event.beta;
+            neutralGamma = event.gamma;
+            return;
+          }
+          const deltaBeta = Math.max(-18, Math.min(18, event.beta - neutralBeta));
+          const deltaGamma = Math.max(-18, Math.min(18, event.gamma - neutralGamma));
+          memberCard.style.setProperty('--card-rotate-x', `${(-deltaBeta * .3).toFixed(2)}deg`);
+          memberCard.style.setProperty('--card-rotate-y', `${(deltaGamma * .38).toFixed(2)}deg`);
+          memberCard.style.setProperty('--card-pointer-x', `${(50 + deltaGamma * 2.2).toFixed(1)}%`);
+          memberCard.style.setProperty('--card-pointer-y', `${(50 + deltaBeta * 2.2).toFixed(1)}%`);
+          memberCard.classList.add('is-tilting');
+        };
+
+        const setListening = (enabled) => {
+          listening = enabled;
+          neutralBeta = null;
+          neutralGamma = null;
+          if (enabled) window.addEventListener('deviceorientation', onOrientation, { passive: true });
+          else {
+            window.removeEventListener('deviceorientation', onOrientation);
+            resetTilt();
+          }
+          if (motionButton) {
+            motionButton.setAttribute('aria-pressed', String(enabled));
+            motionButton.textContent = enabled
+              ? t('Motion tilt on', 'Inclinaison activée')
+              : t('Enable motion tilt', 'Activer l’inclinaison');
+          }
+        };
+
+        let motionButton = null;
+        if (permissionRequired) {
+          motionButton = document.createElement('button');
+          motionButton.type = 'button';
+          motionButton.className = 'membership-motion-toggle';
+          motionButton.setAttribute('aria-pressed', 'false');
+          motionButton.textContent = t('Enable motion tilt', 'Activer l’inclinaison');
+          motionButton.addEventListener('click', async () => {
+            if (listening) {
+              setListening(false);
+              return;
+            }
+            try {
+              const permission = await Orientation.requestPermission();
+              if (permission === 'granted') setListening(true);
+              else motionButton.textContent = t('Motion access blocked', 'Accès au mouvement refusé');
+            } catch (error) {
+              motionButton.textContent = t('Motion access unavailable', 'Mouvement indisponible');
+            }
+          });
+          memberCard.querySelector('.membership-card-footer')?.append(motionButton);
+        } else {
+          setListening(true);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            neutralBeta = null;
+            neutralGamma = null;
+            resetTilt();
+          }
+        });
+      }
     }
 
     /* A short buzz on success messages (supported browsers only). */

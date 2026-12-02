@@ -65,6 +65,8 @@
 @keyframes constellation-draw{to{stroke-dashoffset:0}}
 @keyframes constellation-pulse{from{opacity:.62;transform:scale(.82)}to{opacity:1;transform:scale(1.16)}}
 @keyframes constellation-flare-in{to{opacity:.9}}
+@media(min-width:1100px){.landing-page .hero{padding-right:260px}.landing-page .hero-art{width:152px;top:50%;right:6%;translate:0 -50%;opacity:.62;filter:drop-shadow(0 0 14px rgba(95,201,216,.2))}}
+@media(min-width:851px) and (max-width:1099px){.landing-page .hero-art{width:126px;top:18%;right:4%;opacity:.32;filter:drop-shadow(0 0 10px rgba(95,201,216,.16))}}
 @media(max-width:560px){
   .hero-art{display:block;width:150px;top:14px;right:-30px;opacity:.22}
 }
