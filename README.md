@@ -64,5 +64,13 @@ as part of deployment. Schedule `python manage.py clearratelimits` and
 To import a workbook, run `python manage.py import_members <path-to-workbook>`.
 Newly imported members can use the password reset form to set their password.
 
+## Temporary maintenance
+
+Production serves the maintenance page while `ORIONEX_MAINTENANCE_MODE`
+is `true` or unset. The page replaces public, member and admin routes and
+rejects form submissions with HTTP 503. After authorization is received, set
+`ORIONEX_MAINTENANCE_MODE=false` in the production environment and redeploy.
+For local development, maintenance is off by default.
+
 Before publishing the legal pages or enabling data cleanup, complete the
 [privacy and publication checklist](PRIVACY_OPERATIONS.md).
