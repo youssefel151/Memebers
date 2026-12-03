@@ -55,11 +55,19 @@ html:not([data-theme="dark"]) :is(.form-card, .scanner) :is(input, select, texta
 :is(.device-notice, .footer-legal, .policy-page, .submission-agreement) a,
 a.policy-inline-link { text-decoration: underline; text-underline-offset: .16em; }
 .policy-page h2 { margin-top: 1.75rem; font-size: 1.25rem; }
-.submission-agreement { border: 1px solid var(--line); border-radius: .75rem; margin: 1.25rem 0; padding: .75rem 1rem 1rem; }
-.submission-agreement legend { padding: 0 .35rem; font-weight: 700; }
-.agreement-choice { display: flex; gap: .65rem; align-items: flex-start; margin-top: .65rem; }
+.submission-agreement { min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: .75rem; margin: 1.25rem 0; padding: .75rem 1rem 1rem; overflow-wrap: anywhere; }
+.submission-agreement legend { max-width: 100%; padding: 0 .35rem; font-weight: 700; white-space: normal; }
+.submission-agreement p { line-height: 1.6; }
+.agreement-choice { display: flex; gap: .65rem; align-items: flex-start; min-width: 0; margin-top: .65rem; }
+.agreement-choice span { min-width: 0; overflow-wrap: anywhere; }
 .agreement-choice input[type="checkbox"], .policy-page input[type="checkbox"] { width: 1.15em; height: 1.15em; accent-color: #5748b3; flex: 0 0 auto; }
 .form-card .errorlist { padding-inline-start: 1.3rem; font-weight: 700; }
+@media (max-width: 560px) {
+  .submission-agreement { margin: 1rem 0; padding: .65rem .75rem .85rem; }
+  .submission-agreement p { font-size: .94rem; }
+  .agreement-choice { gap: .75rem; min-height: 44px; line-height: 1.5; }
+  .agreement-choice input[type="checkbox"] { width: 24px; height: 24px; margin: 0; }
+}
 .workspace-sidebar-collapsed .workspace-sidebar { visibility: hidden; }
 @media (max-width: 760px) {
   .workspace-app .workspace-sidebar { visibility: hidden; }
