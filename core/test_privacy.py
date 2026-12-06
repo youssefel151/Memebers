@@ -58,16 +58,21 @@ class PrivacyTests(TestCase):
         for path in ("/team/", "/projects/showcase/"):
             self.assertNotContains(visitor.get(path), "Selected Person")
 
-    def test_public_media_requires_a_permission_record(self):
+    def test_public_partner_logo_requires_a_permission_record(self):
         partner = Partner.objects.create(name="Partner name", logo_url="https://example.test/logo.png")
-        image = GalleryItem.objects.create(title="Photo", alt_text="A group at a work table", media_url="https://example.test/photo.jpg")
         self.assertNotContains(self.client.get("/partners/"), partner.logo_url)
-        self.assertNotContains(self.client.get("/gallery/"), image.media_url)
         Partner.objects.filter(pk=partner.pk).update(logo_permission="Permission record")
-        GalleryItem.objects.filter(pk=image.pk).update(publication_permission="Permission record")
         self.assertContains(self.client.get("/partners/"), partner.logo_url)
-        self.assertContains(self.client.get("/gallery/"), 'alt="A group at a work table"')
-        self.assertNotContains(self.client.get("/gallery/"), "Permission record")
+
+    def test_published_gallery_records_are_no_longer_accessible_on_the_public_site(self):
+        GalleryItem.objects.create(
+            title="Photo",
+            media_url="https://example.test/photo.jpg",
+            published=True,
+            publication_permission="Permission record",
+        )
+        self.assertNotContains(self.client.get("/"), 'href="/gallery/"')
+        self.assertEqual(self.client.get("/gallery/").status_code, 404)
 
     def test_privacy_requests_use_the_private_admin_queue(self):
         data = {"kind": "access", "email": "request@example.test", "details": "My application data."}

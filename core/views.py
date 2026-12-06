@@ -26,7 +26,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
-from .models import Member, Event, Attendance, Announcement, Message, Guest, EventRegistration, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry
+from .models import Member, Event, Attendance, Announcement, Message, Guest, EventRegistration, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, BudgetEntry
 from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm, ProfileSettingsForm, SubmissionAgreementForm
 from .privacy import submission_acceptance
 from .permissions import CAPABILITIES, capability_required, has_capability
@@ -1128,12 +1128,6 @@ def team(request):
 
 def partner_list(request):
     return render(request, "core/partners.html", {"partners": Partner.objects.filter(active=True)})
-
-
-def gallery(request):
-    return render(request, "core/gallery.html", {
-        "items": GalleryItem.objects.filter(published=True).exclude(publication_permission=""),
-    })
 
 
 @never_cache

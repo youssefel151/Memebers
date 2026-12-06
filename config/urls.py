@@ -62,7 +62,6 @@ urlpatterns = [
     path('team/', views.team, name='team'),
     path('activities/', views.activity_list, name='activity_list'),
     path('partners/', views.partner_list, name='partners'),
-    path('gallery/', views.gallery, name='gallery'),
     path('projects/showcase/', views.public_projects, name='public_projects'),
     path('projects/', views.project_list, name='projects'),
     path('projects/<int:project_id>/', views.project_detail, name='project_detail'),

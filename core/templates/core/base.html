@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="{% static 'core/site.css' %}?v=glass-cards-1">
   <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=orbit-mobile-contrast-1">
   <script defer src="{% static 'core/polish.js' %}?v=main-ux-1"></script>
-  <script defer src="{% static 'core/language.js' %}?v=explore-groups-1"></script>
+  <script defer src="{% static 'core/language.js' %}?v=explore-groups-2"></script>
   {% block head %}{% endblock %}
 </head>
 <body{% if user.is_authenticated %} class="workspace-app"{% endif %}>
@@ -74,7 +74,6 @@
               <a href="/partners/">Partners</a>
               <span class="nav-dropdown-label">Club activity</span>
               <a href="/projects/showcase/">Project showcase</a>
-              <a href="{% url 'gallery' %}">Community gallery</a>
             </div>
           </details>
           <a href="/apply/" class="nav-item"{% if request.path == "/apply/" %} aria-current="page"{% endif %}>Join Orionex</a>
