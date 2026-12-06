@@ -147,6 +147,7 @@ class ProjectForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         members = Member.objects.filter(user__is_active=True).select_related("user").order_by("user__first_name", "user__last_name")
         self.fields["leader"].queryset = members
+        self.fields["leader"].widget.attrs["data-search-select"] = ""
         self.fields["members"].queryset = members
 
 

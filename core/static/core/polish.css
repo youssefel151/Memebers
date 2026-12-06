@@ -221,6 +221,45 @@ button.is-submitting::after {
 .public-page .page-intro h1 { font-size: clamp(2rem, 5.5vw, 3.75rem); text-wrap: balance; }
 .public-page .page-intro .lede { max-width: 58ch; }
 .action-link { display: inline-flex; min-height: var(--touch-target); align-items: center; gap: .5rem; margin-top: .5rem; }
+.choice-disclosure > summary {
+  min-height: var(--touch-target);
+  padding: .65rem .75rem;
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.choice-disclosure > summary:hover { background: var(--pearl); color: #40349b; }
+html[data-theme="dark"] .choice-disclosure > summary:hover { background: var(--nebula); color: #d3c8ff; }
+.choice-disclosure:not([open]) > :not(summary) { display: none; }
+.choice-disclosure[open] > summary { margin-block-end: .4rem; }
+.workspace-staff-links > summary { border-radius: 10px; color: var(--muted); font-size: .8rem; }
+.workspace-staff-links > div { margin-inline-start: .4rem; padding-inline-start: .25rem; border-inline-start: 1px solid var(--line); }
+.optional-fields { margin-block: 1rem; }
+.optional-fields > summary { padding-inline-start: 0; }
+.optional-fields.card > summary { font-size: 1.05rem; }
+.filter-panel { display: grid; gap: .45rem; margin-block: 1.25rem; }
+.filter-search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .5rem; }
+.filter-search-row input { width: 100%; min-width: 0; }
+.filter-search-row .action-link { margin: 0; }
+.filter-options {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding-inline: .7rem;
+  background: var(--white);
+}
+.filter-options[open] { padding-block-end: .7rem; }
+.filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.filter-panel .field { min-width: 0; }
+.choice-search-input { width: 100%; margin-block: .3rem; }
+.choice-search-feedback:not(:empty) { display: block; margin-block: .3rem; }
+.row-options { min-width: 0; }
+.row-options-content { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.row-options-content .meta:not(:empty) { flex-basis: 100%; }
+@media (max-width: 560px) {
+  .filter-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .row-options-content { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
 .dashboard-welcome-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .dashboard-welcome-actions .button { margin: 0; }
 .project-progress { margin-block: 1.5rem; }
@@ -258,6 +297,53 @@ html[data-theme="dark"] :is(.form-card, .login-wrap) .errorlist { color: #ffafbe
 .toast-info, .toast-debug { border-inline-start-color: #6455c7; }
 .toast-warning { border-inline-start-color: #a06819; }
 .toast-close { min-width: var(--touch-target); min-height: var(--touch-target); }
+.confirmation-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-inline-end: .4rem;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: #d6f4e8;
+  color: #17604e;
+}
+.toast-icon.confirmation-badge { margin-inline-end: 0; }
+.scanner #result:not(.status-ok) .confirmation-badge { display: none; }
+html[data-theme="dark"] .confirmation-badge { background: #174538; color: #a0f1d7; }
+.confirmation-icon { display: inline-block; overflow: visible; vertical-align: middle; }
+.confirmation-ring, .confirmation-check { fill: none; stroke: currentColor; stroke-width: 1.8; }
+.confirmation-check { stroke-linecap: round; stroke-linejoin: round; }
+.confirmation-dot { fill: currentColor; opacity: 0; }
+.confirmation-ring { opacity: 0; transform-origin: 50% 50%; }
+.clipboard-copy-field { position: fixed; inset-block-start: 0; inset-inline-start: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+button .confirmation-icon { width: 1.1em; height: 1.1em; margin-inline-start: .25em; visibility: hidden; }
+button.is-confirmed .confirmation-icon { visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-confirmed { --confirmation-duration: 320ms; }
+  .is-confirmed:is(button, .confirmation-badge) { animation: confirmation-pulse var(--confirmation-duration) var(--ease-out) both; }
+  button.is-confirmed { position: relative; }
+  button.is-confirmed::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid currentColor;
+    border-radius: inherit;
+    pointer-events: none;
+    animation: confirmation-button-ring var(--confirmation-duration) var(--ease-out) both;
+  }
+  .is-confirmed .confirmation-ring { animation: confirmation-ring var(--confirmation-duration) var(--ease-out) both; }
+  .is-confirmed .confirmation-dot { animation: confirmation-dot var(--confirmation-duration) var(--ease-out) both; }
+  .is-confirmed .confirmation-check { animation: confirmation-check var(--confirmation-duration) var(--ease-out) both; }
+}
+@keyframes confirmation-pulse { 0%, 100% { scale: 1; } 42% { scale: 1.05; } }
+@keyframes confirmation-button-ring { from { opacity: .5; transform: scale(1); } to { opacity: 0; transform: scale(1.16); } }
+@keyframes confirmation-ring { 0% { transform: scale(.62); opacity: .62; } 100% { transform: scale(1.45); opacity: 0; } }
+@keyframes confirmation-dot { 0% { opacity: .8; } 45%, 100% { opacity: 0; } }
+@keyframes confirmation-check {
+  0%, 18% { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+  100% { stroke-dasharray: 1; stroke-dashoffset: 0; opacity: 1; }
+}
 :is(.nav-menu > summary, .nav-links .nav-dropdown a, .nav-links > a, .workspace-nav a, .workspace-sidebar-account,
     .dashboard-work-row, .dashboard-more-events > a, .dashboard-admin-links > a, .manage-link-list > a, .footer-legal > a,
     .password-toggle) { min-height: var(--touch-target); }
@@ -328,7 +414,8 @@ html[data-theme="dark"] .pref-theme .icon-moon{display:block}
 .login-wrap .form-card form .password-toggle{width:auto;min-width:56px;margin:0;right:8px;padding:0 10px}
 
 /* 9. Scanner: result is large, colour-coded and flashes, readable at arm's length at an event door. */
-.scanner #result.status-ok,.scanner #result.status-already,.scanner #result.status-error{display:block;margin-top:14px;padding:16px;border-radius:14px;font-size:18px;font-weight:700;text-align:center;animation:scan-flash .5s ease-out}
+.scanner #result.status-ok,.scanner #result.status-already,.scanner #result.status-error{display:block;margin-top:14px;padding:16px;border-radius:14px;font-size:18px;font-weight:700;text-align:center}
+.scanner #result.status-already,.scanner #result.status-error{animation:scan-flash .5s ease-out}
 .scanner #result.status-ok{background:#e9f8f5}.scanner #result.status-already{background:#fff4e5}.scanner #result.status-error{background:#fff0f1}
 html[data-theme="dark"] .scanner #result.status-ok{background:rgba(95,201,216,.14)}
 html[data-theme="dark"] .scanner #result.status-already{background:rgba(231,173,87,.14)}

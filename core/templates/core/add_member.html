@@ -8,7 +8,8 @@
     <h1>Add a member.</h1>
     <p class="muted">Create an account and Orionex member pass.</p>
     {% if created %}
-      <div class="notice notice-success">
+      <div class="notice notice-success" data-confirmation-target="create-member-button">
+        <span class="confirmation-badge is-confirmed">{% include 'core/confirmation_icon.html' %}</span>
         <strong>{{ created.name }}</strong> has been added.<br>
         Login email: {{ created.email }}<br>
         {% if created.sent and created.console_email %}
@@ -23,9 +24,9 @@
             <label for="member-setup-link">Password setup link</label>
             <div class="toolbar">
               <input id="member-setup-link" type="text" value="{{ created.setup_url }}" readonly>
-              <button class="button button-small" id="copy-setup-link" type="button">Copy link</button>
+              <button class="button button-small" type="button" data-copy-link data-copy-input="member-setup-link" aria-describedby="copy-setup-status">Copy link {% include 'core/confirmation_icon.html' %}</button>
             </div>
-            <span id="copy-setup-status" class="meta" aria-live="polite"></span>
+            <span id="copy-setup-status" class="meta" role="status"></span>
           </div>
         {% endif %}
       </div>
@@ -37,23 +38,14 @@
       <div class="field"><label for="last_name">Last name</label><input id="last_name" name="last_name" value="{{ values.last_name }}" maxlength="150"></div>
       <div class="field"><label for="email">Email · used to sign in</label><input id="email" type="email" name="email" value="{{ values.email }}" required></div>
       <div class="field"><label for="phone">Phone <span class="muted">· optional</span></label><input id="phone" type="tel" name="phone" value="{{ values.phone }}" maxlength="30"></div>
-      <p class="muted">Optionally set an initial password. The welcome email will never include it and will always contain a link to choose or reset a password.</p>
+      <details class="choice-disclosure optional-fields"{% if error %} open{% endif %}>
+        <summary>Set an initial password</summary>
+        <p class="muted">Optionally set an initial password. The welcome email will never include it and will always contain a link to choose or reset a password.</p>
       <div class="field"><label for="initial_password">Initial password <span class="muted">· optional</span></label><input id="initial_password" type="password" name="initial_password" autocomplete="new-password"></div>
       <div class="field"><label for="password_confirmation">Confirm initial password</label><input id="password_confirmation" type="password" name="password_confirmation" autocomplete="new-password"></div>
-      <button class="button button-glow" type="submit">Create member</button>
+      </details>
+      <button class="button button-glow" id="create-member-button" type="submit">Create member {% include 'core/confirmation_icon.html' %}</button>
     </form>
   </section>
 </main>
-{% endblock %}
-{% block scripts %}
-{% if created and created.setup_url and not created.sent or created.console_email %}
-<script nonce="{{ csp_nonce }}">
-document.getElementById('copy-setup-link')?.addEventListener('click', async () => {
-  const field = document.getElementById('member-setup-link');
-  const status = document.getElementById('copy-setup-status');
-  try { await navigator.clipboard.writeText(field.value); status.textContent = 'Link copied.'; }
-  catch { field.select(); document.execCommand('copy'); status.textContent = 'Link copied.'; }
-});
-</script>
-{% endif %}
 {% endblock %}

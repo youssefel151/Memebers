@@ -78,18 +78,15 @@
     {% endif %}
   </div>
 
-  {% if dashboard_admin %}
+  {% if can_open_management %}
   <section class="dashboard-admin dashboard-content-panel">
     <div class="dashboard-section-heading"><div><span class="eyebrow">For your team</span><h2>Manage Orionex</h2></div><a class="text-link" href="/manage/">Management <span aria-hidden="true">→</span></a></div>
+    {% if pending_guest_count or pending_application_count %}
     <div class="dashboard-admin-links">
-      {% if capabilities.can_manage_events %}<a href="/events/">Manage events <span>{{ admin_summary.upcoming_events }} upcoming</span></a><a href="/analytics/">View reports</a><a href="/budget/">Track budget</a><a href="/event-feedback/">Review feedback</a>{% endif %}
-      {% if capabilities.can_scan %}<a href="/scan/">Check in attendees</a>{% endif %}
-      {% if capabilities.can_manage_guests %}<a href="/guests/">Guest requests <span>{{ admin_summary.pending_guests }} pending</span></a>{% endif %}
-      {% if capabilities.can_manage_announcements %}<a href="/announcements/">Announcements</a>{% endif %}
-      {% if capabilities.can_manage_members %}<a href="/members/">Manage members</a>{% endif %}
-      {% if capabilities.can_manage_applications or capabilities.can_review_assigned_applications %}<a href="/applications/">Join applications <span>{{ admin_summary.pending_applications }} pending</span></a>{% endif %}
-      {% if capabilities.can_manage_permissions %}<a href="/responsibilities/">Team responsibilities</a>{% endif %}
+      {% if pending_guest_count %}<a href="/guests/?status=pending">Guest requests <span>{{ pending_guest_count }} pending</span></a>{% endif %}
+      {% if pending_application_count %}<a href="/applications/?filter=pending">Join applications <span>{{ pending_application_count }} pending</span></a>{% endif %}
     </div>
+    {% endif %}
   </section>
   {% endif %}
 </main>

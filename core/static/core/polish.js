@@ -3,6 +3,88 @@
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const lang = () => (document.documentElement.lang === 'fr' ? 'fr' : 'en');
   const t = (en, fr) => (lang() === 'fr' ? fr : en);
+  const normalizeChoice = (value) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  const addChoiceSearch = (select) => {
+    if (select.multiple || select.querySelector('optgroup')) return;
+    const options = [...select.options];
+    const choices = options.filter((option) => option.value);
+    if (choices.length < 8) return;
+
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'choice-search-input';
+    search.placeholder = 'Search choices';
+    search.setAttribute('aria-label', 'Search choices');
+    search.setAttribute('aria-controls', select.id);
+    const feedback = document.createElement('span');
+    feedback.className = 'choice-search-feedback meta';
+    feedback.setAttribute('role', 'status');
+    select.before(search);
+    select.after(feedback);
+
+    const applySearch = () => {
+      const selected = select.selectedOptions[0];
+      const terms = normalizeChoice(search.value).trim().split(/\s+/).filter(Boolean);
+      const matching = choices.filter((option) => {
+        const label = normalizeChoice(option.label);
+        return terms.every((term) => label.includes(term));
+      });
+      const visible = new Set(matching);
+      // Keep the current value available even when it does not match the search.
+      select.replaceChildren(...options.filter((option) => !option.value || option === selected || visible.has(option)));
+      select.selectedIndex = selected ? [...select.options].indexOf(selected) : -1;
+      feedback.textContent = terms.length
+        ? t(`${matching.length} matching choices`, `${matching.length} choix correspondants`)
+        : '';
+    };
+
+    search.addEventListener('input', applySearch);
+    search.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        select.focus();
+      } else if (event.key === 'Escape' && search.value) {
+        search.value = '';
+        applySearch();
+      }
+    });
+    select.form?.addEventListener('reset', () => {
+      // Restore the full list before the browser resets the selected value.
+      search.value = '';
+      applySearch();
+    });
+  };
+  const pulseConfirmation = (button) => {
+    button.classList.remove('is-confirmed');
+    void button.offsetWidth;
+    button.classList.add('is-confirmed');
+  };
+  const copyLink = async (value) => {
+    if (!value) return false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(value);
+        return true;
+      } catch (error) {
+        // Try the legacy copy command when clipboard permission is unavailable.
+      }
+    }
+    const previousFocus = document.activeElement;
+    const field = document.createElement('textarea');
+    field.value = value;
+    field.readOnly = true;
+    field.className = 'clipboard-copy-field';
+    document.body.appendChild(field);
+    try {
+      field.select();
+      return document.execCommand('copy');
+    } catch (error) {
+      return false;
+    } finally {
+      field.remove();
+      previousFocus?.focus({ preventScroll: true });
+    }
+  };
   const motionPreferenceKey = 'orionex-motion-tilt';
   const orientationPermissionRequired = () => 'DeviceOrientationEvent' in window && typeof window.DeviceOrientationEvent.requestPermission === 'function';
   const readMotionPreference = () => {
@@ -29,6 +111,11 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('select[data-search-select][id]').forEach(addChoiceSearch);
+    if (window.location.hash === '#add-task') {
+      const taskForm = document.getElementById('add-task');
+      if (taskForm) taskForm.open = true;
+    }
     const deviceNotice = document.querySelector('[data-device-notice]');
     if (deviceNotice) {
       const noticeKey = 'orionex-device-notice-v1';
@@ -44,6 +131,34 @@
     const formFeedback = document.getElementById('form-feedback');
     const errorSummary = document.querySelector('.form-error-summary');
     errorSummary?.focus();
+    document.querySelectorAll('[data-confirmation-target]').forEach((confirmation) => {
+      const button = document.getElementById(confirmation.dataset.confirmationTarget);
+      if (button instanceof HTMLButtonElement) {
+        const formDisclosure = button.closest('.optional-fields');
+        if (formDisclosure) formDisclosure.open = true;
+        pulseConfirmation(button);
+      }
+    });
+    document.querySelectorAll('button[data-copy-link]').forEach((button) => {
+      const status = document.getElementById(button.getAttribute('aria-describedby'));
+      button.addEventListener('click', async () => {
+        if (button.hasAttribute('aria-busy')) return;
+        const input = document.getElementById(button.dataset.copyInput);
+        button.classList.remove('is-confirmed');
+        button.classList.add('is-submitting');
+        button.setAttribute('aria-busy', 'true');
+        button.setAttribute('aria-disabled', 'true');
+        status.textContent = '';
+        const copied = await copyLink(input?.value || button.dataset.copyLink);
+        button.classList.remove('is-submitting');
+        button.removeAttribute('aria-busy');
+        button.removeAttribute('aria-disabled');
+        status.textContent = copied
+          ? t('Link copied.', 'Lien copié.')
+          : t('Could not copy the link. Please copy it manually.', 'Impossible de copier le lien. Copiez-le manuellement.');
+        if (copied) pulseConfirmation(button);
+      });
+    });
     const submittingForms = new Map();
     document.addEventListener('submit', (event) => {
       const form = event.target;
@@ -63,6 +178,7 @@
       form.setAttribute('aria-busy', 'true');
       // Keep the button enabled for native form serialization, including its name and value.
       button.setAttribute('aria-disabled', 'true');
+      button.classList.remove('is-confirmed');
       button.classList.add('is-submitting');
       formFeedback.textContent = t('Submitting…', 'Envoi en cours…');
     });

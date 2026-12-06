@@ -48,9 +48,15 @@ def privacy_request(request):
         entry = form.save(commit=False)
         entry.privacy_version = PRIVACY_VERSION
         entry.save()
+        request.session["privacy_request_received"] = True
         return redirect(f"{reverse('privacy_request')}?received=1")
+    received = (
+        request.method == "GET"
+        and request.GET.get("received") == "1"
+        and request.session.pop("privacy_request_received", False)
+    )
     return render(request, "core/privacy_request.html", {
         "form": form,
-        "received": request.method == "GET" and request.GET.get("received") == "1",
+        "received": received,
         "privacy_email": settings.ORIONEX_PRIVACY_EMAIL,
     })

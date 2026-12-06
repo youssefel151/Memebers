@@ -5,17 +5,25 @@
   <span class="eyebrow">Membership</span>
   <header class="applications-header">
     <div><h1>Join applications</h1><p class="muted">Review applicants and their membership status.</p></div>
-    {% if access_level == 'manager' %}<a class="button button-outline" href="{% url 'applications_export' %}">Download applicants (.xlsx)</a>{% endif %}
+    {% if access_level == 'manager' %}
+    <details class="choice-disclosure row-options"><summary>Export</summary>
+      <a class="action-link" href="{% url 'applications_export' %}">Download applicants (.xlsx)</a>
+    </details>
+    {% endif %}
   </header>
   <form method="get" class="toolbar site-search" role="search" style="margin:18px 0">
     <label class="hp" for="application-filter">Filter applications</label>
     <select id="application-filter" name="filter">
       <option value="all" {% if application_filter == 'all' %}selected{% endif %}>All</option>
-      <option value="unassigned" {% if application_filter == 'unassigned' %}selected{% endif %}>Unassigned</option>
-      <option value="assigned_to_me" {% if application_filter == 'assigned_to_me' %}selected{% endif %}>Assigned to me</option>
-      <option value="pending" {% if application_filter == 'pending' %}selected{% endif %}>Pending</option>
-      <option value="accepted" {% if application_filter == 'accepted' %}selected{% endif %}>Accepted</option>
-      <option value="rejected" {% if application_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+      <optgroup label="Review status">
+        <option value="pending" {% if application_filter == 'pending' %}selected{% endif %}>Pending</option>
+        <option value="accepted" {% if application_filter == 'accepted' %}selected{% endif %}>Accepted</option>
+        <option value="rejected" {% if application_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+      </optgroup>
+      <optgroup label="Assignment">
+        <option value="unassigned" {% if application_filter == 'unassigned' %}selected{% endif %}>Unassigned</option>
+        <option value="assigned_to_me" {% if application_filter == 'assigned_to_me' %}selected{% endif %}>Assigned to me</option>
+      </optgroup>
     </select>
     <button class="button button-outline button-small" type="submit">Filter</button>
   </form>

@@ -4,7 +4,7 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 
 
-CAPABILITIES = (
+MANAGEMENT_CAPABILITIES = (
     "can_manage_members",
     "can_manage_applications",
     "can_review_assigned_applications",
@@ -13,6 +13,9 @@ CAPABILITIES = (
     "can_scan",
     "can_manage_announcements",
     "can_manage_permissions",
+)
+
+CAPABILITIES = MANAGEMENT_CAPABILITIES + (
     "can_access_events",
     "can_access_projects",
     "can_access_calendar",

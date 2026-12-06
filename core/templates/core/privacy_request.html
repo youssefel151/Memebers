@@ -5,7 +5,7 @@
   <section class="card form-card policy-page">
     <h1>Privacy and contact</h1>
     {% if received %}
-    <p class="notice notice-success" role="status">Your request has been received.</p>
+    <p class="notice notice-success" role="status"><span class="confirmation-badge is-confirmed">{% include 'core/confirmation_icon.html' %}</span> <span>Your request has been received.</span></p>
     <p><a href="{% url 'privacy_policy' %}">Read the Privacy Policy</a></p>
     {% else %}
     <p>Ask about your data or report a photo, logo, or upload. For a content report, include the public page address or title.</p>

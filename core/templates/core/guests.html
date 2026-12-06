@@ -5,12 +5,25 @@
   <span class="eyebrow">Registration desk</span>
   <h1>Guest requests</h1>
   <p class="lede">Review guest requests and check attendance by event.</p>
-  <form method="get" class="toolbar guest-search" role="search" style="margin-top:24px">
-    <label class="hp" for="guest-query">Search guest requests</label>
-    <input id="guest-query" type="search" name="q" value="{{ query }}" placeholder="Search name, email, phone">
-    <select name="event" aria-label="Filter by event"><option value="">All events</option>{% for e in events %}<option value="{{ e.id }}" {% if event_filter == e.id|stringformat:"s" %}selected{% endif %}>{{ e.title }}</option>{% endfor %}</select>
-    <select name="status" aria-label="Filter by status"><option value="">All statuses</option><option value="pending" {% if status_filter == "pending" %}selected{% endif %}>Pending</option><option value="approved" {% if status_filter == "approved" %}selected{% endif %}>Approved</option><option value="rejected" {% if status_filter == "rejected" %}selected{% endif %}>Declined</option></select>
-    <button class="button button-outline" type="submit">Filter</button><a class="button button-outline search-clear" href="/guests/">Clear</a>
+  <form method="get" class="filter-panel" role="search">
+    <div class="filter-search-row">
+      <label class="sr-only" for="guest-query">Search guest requests</label>
+      <input id="guest-query" type="search" name="q" value="{{ query }}" placeholder="Search name, email, phone">
+      <button class="button" type="submit">Search</button>
+      {% if query or event_filter or status_filter %}<a class="action-link" href="/guests/">Clear</a>{% endif %}
+    </div>
+    <details class="choice-disclosure filter-options"{% if event_filter or status_filter %} open{% endif %}>
+      <summary>More filters</summary>
+      <div class="filter-grid">
+        <div class="field"><label for="guest-event-filter">Filter by event</label>
+          <select id="guest-event-filter" name="event" data-search-select><option value="">All events</option>{% for e in events %}<option value="{{ e.id }}"{% if event_filter == e.id|stringformat:"s" %} selected{% endif %}>{{ e.title }}</option>{% endfor %}</select>
+        </div>
+        <div class="field"><label for="guest-status-filter">Filter by status</label>
+          <select id="guest-status-filter" name="status"><option value="">All statuses</option><option value="pending"{% if status_filter == "pending" %} selected{% endif %}>Pending</option><option value="approved"{% if status_filter == "approved" %} selected{% endif %}>Approved</option><option value="rejected"{% if status_filter == "rejected" %} selected{% endif %}>Declined</option></select>
+        </div>
+      </div>
+      <button class="button button-outline button-small" type="submit">Apply filters</button>
+    </details>
   </form>
   <div class="stack" style="margin-top:24px">
     {% for group in event_groups %}
@@ -28,10 +41,16 @@
               </div>
               <div class="guest-actions">
                 {% if row.guest.status == "pending" or row.guest.status == "rejected" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-small" type="submit" name="action" value="approve">Approve guest</button></form>{% endif %}
+                {% if row.link %}<a class="button button-outline button-small" href="{{ row.link }}">Open invitation</a>{% endif %}
+                <details class="choice-disclosure row-options">
+                  <summary>More actions</summary>
+                  <div class="row-options-content">
                 {% if row.guest.status == "pending" or row.guest.status == "approved" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-outline button-small" type="submit" name="action" value="reject">{% if row.guest.status == "approved" %}Revoke approval{% else %}Decline{% endif %}</button></form>{% endif %}
                 <form method="post" action="/guests/" data-confirm="Remove {{ row.guest.name }} from guest requests?">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-danger button-small" type="submit" name="action" value="delete">Remove guest</button></form>
-                {% if row.link %}<a class="admin-link" href="{{ row.link }}">Open invitation</a><button class="button button-outline button-small" type="button" data-copy-invitation="{{ row.link }}">Copy invitation link</button>{% endif %}
-                {% if row.mailto %}<a class="admin-link" href="{{ row.mailto }}">Prepare email </a>{% endif %}
+                {% if row.link %}<button class="button button-outline button-small" type="button" data-copy-link="{{ row.link }}" aria-describedby="copy-invitation-status-{{ row.guest.id }}">Copy invitation link {% include 'core/confirmation_icon.html' %}</button><span class="meta" id="copy-invitation-status-{{ row.guest.id }}" role="status"></span>{% endif %}
+                {% if row.mailto %}<a class="admin-link" href="{{ row.mailto }}">Prepare email</a>{% endif %}
+                  </div>
+                </details>
               </div>
             </article>
           {% endfor %}
@@ -42,13 +61,3 @@
   </div>
 </main>
 {% endblock %}
-{% block scripts %}<script nonce="{{ csp_nonce }}">
-document.querySelectorAll('[data-copy-invitation]').forEach((button) => {
-  button.addEventListener('click', async () => {
-    const link = button.dataset.copyInvitation;
-    try { await navigator.clipboard.writeText(link); }
-    catch { const field = document.createElement('textarea'); field.value = link; document.body.appendChild(field); field.select(); document.execCommand('copy'); field.remove(); }
-    button.textContent = 'Link copied';
-  });
-});
-</script>{% endblock %}
