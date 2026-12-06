@@ -28,6 +28,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 VERCEL_DEPLOYMENT = os.environ.get('VERCEL') == '1'
+VERCEL_PREVIEW = VERCEL_DEPLOYMENT and os.environ.get('VERCEL_ENV') == 'preview'
 DJANGO_ENV = os.environ.get('DJANGO_ENV', 'production').strip().lower()
 if DJANGO_ENV not in {'development', 'production'}:
     raise ImproperlyConfigured('Set DJANGO_ENV to development or production.')
@@ -239,8 +240,10 @@ STORAGES = {
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+SMTP_EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+PREVIEW_EMAIL_BACKEND = 'core.preview_email.PreviewEmailBackend'
 EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', (
-    'django.core.mail.backends.smtp.EmailBackend' if PRODUCTION
+    SMTP_EMAIL_BACKEND if PRODUCTION
     else 'django.core.mail.backends.console.EmailBackend'
 ))
 EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
@@ -248,6 +251,9 @@ EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'true').lower() == 'true'
+SMTP_CONFIGURED = all((EMAIL_HOST, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD, EMAIL_USE_TLS))
+if VERCEL_PREVIEW and EMAIL_BACKEND == SMTP_EMAIL_BACKEND and not SMTP_CONFIGURED:
+    EMAIL_BACKEND = PREVIEW_EMAIL_BACKEND
 EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Orionex <noreply@orionex.local>')
 ORIONEX_OPERATOR_NAME = os.environ.get('ORIONEX_OPERATOR_NAME', '').strip()
@@ -284,13 +290,13 @@ if PRODUCTION:
         valid_site = False
     if not valid_site:
         raise ImproperlyConfigured('Set SITE_URL to the canonical HTTPS origin in DJANGO_ALLOWED_HOSTS.')
-    if EMAIL_BACKEND.startswith('django.core.mail.backends.') and EMAIL_BACKEND != 'django.core.mail.backends.smtp.EmailBackend':
+    if EMAIL_BACKEND == PREVIEW_EMAIL_BACKEND and not VERCEL_PREVIEW:
+        raise ImproperlyConfigured('The preview email backend requires a Vercel Preview deployment.')
+    if EMAIL_BACKEND.startswith('django.core.mail.backends.') and EMAIL_BACKEND != SMTP_EMAIL_BACKEND:
         raise ImproperlyConfigured('Configure a production email delivery backend.')
     if not DEFAULT_FROM_EMAIL or DEFAULT_FROM_EMAIL.endswith('.local>'):
         raise ImproperlyConfigured('Configure DEFAULT_FROM_EMAIL for production delivery.')
-    if EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend' and not (
-        EMAIL_HOST and EMAIL_HOST_USER and EMAIL_HOST_PASSWORD and EMAIL_USE_TLS
-    ):
+    if EMAIL_BACKEND == SMTP_EMAIL_BACKEND and not SMTP_CONFIGURED:
         raise ImproperlyConfigured('Configure authenticated SMTP with TLS for production.')
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True

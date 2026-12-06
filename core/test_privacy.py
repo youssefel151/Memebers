@@ -11,6 +11,10 @@ from .privacy import PRIVACY_VERSION, TERMS_VERSION
 
 
 class PrivacyTests(TestCase):
+    def test_receipt_urls_do_not_confirm_an_unsubmitted_form(self):
+        self.assertNotContains(self.client.get("/apply/?received=1"), "Your application has been received.")
+        self.assertNotContains(self.client.get("/privacy/request/?received=1"), "Your request has been received.")
+
     def test_application_requires_both_choices_and_records_current_versions(self):
         data = {"first_name": "Applicant", "email": "apply@example.test", "motivation": "Learn"}
         page = self.client.get("/apply/")
@@ -20,8 +24,9 @@ class PrivacyTests(TestCase):
         self.assertFalse(JoinApplication.objects.exists())
         response = self.client.post("/apply/", data | {
             "terms_accepted": "on", "processing_consent": "on", "terms_version": "example",
-        })
+        }, follow=True)
         self.assertRedirects(response, "/apply/?received=1")
+        self.assertContains(response, "confirmation-badge is-confirmed")
         application = JoinApplication.objects.get()
         self.assertEqual(application.terms_version, TERMS_VERSION)
         self.assertEqual(application.privacy_version, PRIVACY_VERSION)
@@ -75,8 +80,9 @@ class PrivacyTests(TestCase):
         self.assertFalse(PrivacyRequest.objects.exists())
         response = self.client.post("/privacy/request/", data | {
             "processing_consent": "on", "status": "closed",
-        })
+        }, follow=True)
         self.assertRedirects(response, "/privacy/request/?received=1")
+        self.assertContains(response, "confirmation-badge is-confirmed")
         entry = PrivacyRequest.objects.get()
         self.assertEqual(entry.status, PrivacyRequest.Status.OPEN)
         self.assertEqual(entry.privacy_version, PRIVACY_VERSION)

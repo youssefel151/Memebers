@@ -3,6 +3,20 @@
     "Task progress":"Progression des tâches",
     "tasks completed":"tâches terminées",
     "Task status updated.":"Le statut de la tâche a été mis à jour.",
+    "Profile settings saved.":"Les paramètres du profil ont été enregistrés.",
+    "Checking in…":"Enregistrement de la présence…",
+    "The club":"Le club",
+    "Club activity":"Activités du club",
+    "Staff tools":"Outils de gestion",
+    "Reports and budget":"Rapports et budget",
+    "More actions":"Autres actions",
+    "More filters":"Plus de filtres",
+    "Apply filters":"Appliquer les filtres",
+    "Set an initial password":"Définir un mot de passe initial",
+    "Search choices":"Rechercher dans les options",
+    "Review status":"Statut de la candidature",
+    "Assignment":"Attribution",
+    "Export":"Exporter",
     "Browse projects":"Parcourir les projets",
     "Management shortcuts":"Raccourcis de gestion",
     "Submitting…":"Envoi en cours…",
@@ -256,7 +270,7 @@
   const originalAttributes = new WeakMap();
   const languageWrittenText = new WeakSet();
   let originalDocumentTitle = "";
-  const translatableAttributes = ["placeholder", "title", "aria-label"];
+  const translatableAttributes = ["placeholder", "title", "aria-label", "label"];
   const dynamic = [
     [/^(.+) operates Orionex in Morocco\.\s+Use the$/, "$1 gère Orionex au Maroc. Utilisez le"],
     [/^Orionex is operated by its club administrators in Morocco\.\s+Use the$/, "Orionex est géré par les responsables du club au Maroc. Utilisez le"],

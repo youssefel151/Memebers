@@ -30,8 +30,18 @@
   <section>
     <div class="section-head">
       <h2>Team task list</h2>
-      {% if can_edit %}<a class="button button-outline" href="#add-task">Add a task</a>{% endif %}
     </div>
+    {% if can_edit %}
+    <details class="card form-card choice-disclosure optional-fields" id="add-task"{% if task_form.errors %} open{% endif %}>
+      <summary>Add a task</summary>
+      <form method="post">
+        {% csrf_token %}
+        {% if task_form.errors %}<p class="notice notice-error form-error-summary" role="alert" tabindex="-1">Check the fields below and try again.</p>{% endif %}
+        {{ task_form.as_p }}
+        <button class="button button-glow" id="project-task-add">Assign task {% include 'core/confirmation_icon.html' %}</button>
+      </form>
+    </details>
+    {% endif %}
     <div class="stack">
       {% for task in tasks %}
       <article class="card task-card" id="task-{{ task.id }}">
@@ -52,7 +62,7 @@
             <select name="status" id="task-status-{{ task.id }}" aria-labelledby="task-status-label-{{ task.id }} task-title-{{ task.id }}">
               {% for value,label in task.STATUS_CHOICES %}<option value="{{ value }}"{% if task.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
             </select>
-            <button class="button button-small">Update</button>
+            <button class="button button-small" id="task-save-{{ task.id }}">Update {% include 'core/confirmation_icon.html' %}</button>
           </form>
           {% endif %}
         </div>
@@ -61,16 +71,5 @@
     </div>
   </section>
 
-  {% if can_edit %}
-  <section class="card form-card add-task-panel" id="add-task">
-    <h2>Add a task</h2>
-    <form method="post">
-      {% csrf_token %}
-      {% if task_form.errors %}<p class="notice notice-error form-error-summary" role="alert" tabindex="-1">Check the fields below and try again.</p>{% endif %}
-      {{ task_form.as_p }}
-      <button class="button button-glow">Assign task</button>
-    </form>
-  </section>
-  {% endif %}
 </main>
 {% endblock %}

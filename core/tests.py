@@ -207,6 +207,22 @@ class WorkspaceRoutingTests(TestCase):
         response = self.client.get("/password/reset/complete/")
         self.assertContains(response, 'href="/login/"')
 
+    def test_staff_disclosure_and_filters_keep_capability_boundaries(self):
+        self.client.force_login(self.user)
+        self.assertNotContains(self.client.get("/home/"), "Staff tools")
+        self.assertEqual(self.client.get("/guests/").status_code, 403)
+
+        Member.objects.filter(user=self.user).update(can_manage_guests=True)
+        dashboard = self.client.get("/home/")
+        self.assertContains(dashboard, 'class="workspace-staff-links choice-disclosure">')
+        self.assertContains(dashboard, 'href="/manage/"')
+        self.assertNotContains(dashboard, 'href="/analytics/"')
+        guests = self.client.get("/guests/?status=pending")
+        self.assertContains(guests, 'class="workspace-staff-links choice-disclosure" open>')
+        self.assertContains(guests, 'class="choice-disclosure filter-options" open>')
+        self.assertContains(guests, '<option value="pending" selected>')
+        self.assertEqual(self.client.get("/analytics/").status_code, 403)
+
     def test_failed_sign_in_keeps_identifier_without_echoing_password(self):
         response = self.client.post(
             "/login/", {"username": self.user.username, "password": "incorrect-preview-password"}
@@ -236,6 +252,19 @@ class WorkspaceRoutingTests(TestCase):
         )
         self.assertContains(response, '<progress value="2" max="2"', html=False)
         self.assertContains(response, "Task status updated.")
+        self.assertContains(response, f'data-confirmation-target="task-save-{assigned.pk}"')
+
+    def test_settings_confirmation_requires_successful_save(self):
+        self.client.force_login(self.user)
+        invalid = self.client.post("/settings/", {"first_name": "a" * 151})
+        self.assertNotContains(invalid, 'data-confirmation-target="profile-settings-save"')
+
+        saved = self.client.post("/settings/", {"first_name": "Alex"}, follow=True)
+        self.assertContains(saved, 'data-confirmation-target="profile-settings-save"')
+        self.assertContains(saved, "Profile settings saved.")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "Alex")
+        self.assertNotContains(self.client.get("/settings/"), 'data-confirmation-target="profile-settings-save"')
 
 
 class InboxComposeTests(TestCase):

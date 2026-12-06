@@ -16,7 +16,7 @@
       <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" maxlength="30" value="{% if form.is_bound %}{{ form.phone.value|default_if_none:'' }}{% else %}{{ member.phone }}{% endif %}" autocomplete="tel"></div>
       <label class="checkbox-field"><input type="checkbox" name="directory_visible" {% if form.is_bound %}{% if form.directory_visible.value %}checked{% endif %}{% elif member.directory_visible %}checked{% endif %}><span>Show me in the member directory</span></label>
       <label class="checkbox-field" for="{{ form.public_profile.id_for_label }}">{{ form.public_profile }}<span>Show my name on the public team page and project showcase</span></label>
-      <button class="button" type="submit">Save changes</button>
+      <button class="button" id="profile-settings-save" type="submit">Save changes {% include 'core/confirmation_icon.html' %}</button>
     </form>
     <a class="admin-link" style="display:block;margin-top:18px" href="/password/">Change password</a>
   </section>

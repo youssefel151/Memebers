@@ -13,9 +13,16 @@
   {% endif %}
   <div class="manage-groups">
     {% if capabilities.can_manage_events or capabilities.can_manage_guests %}<section class="card manage-group"><span class="eyebrow">Events</span><h2>Run club activities</h2><div class="manage-link-list">
-      {% if capabilities.can_manage_events %}<a href="/events/">Manage events <span>{{ upcoming_event_count }} upcoming</span></a><a href="/analytics/">View reports</a><a href="/event-feedback/">Review event feedback</a><a href="/budget/">Track the budget</a>{% endif %}
+      {% if capabilities.can_manage_events %}<a href="/events/">Manage events <span>{{ upcoming_event_count }} upcoming</span></a>{% endif %}
       {% if capabilities.can_manage_guests %}<a href="/guests/">Review guest requests <span>{{ pending_guest_count }} pending</span></a>{% endif %}
-    </div></section>{% endif %}
+    </div>
+    {% if capabilities.can_manage_events %}
+    <details class="choice-disclosure">
+      <summary>Reports and budget</summary>
+      <div class="manage-link-list"><a href="/analytics/">View reports</a><a href="/event-feedback/">Review event feedback</a><a href="/budget/">Track the budget</a></div>
+    </details>
+    {% endif %}
+    </section>{% endif %}
     {% if capabilities.can_manage_members or capabilities.can_manage_applications or capabilities.can_review_assigned_applications or capabilities.can_manage_permissions %}<section class="card manage-group"><span class="eyebrow">Membership</span><h2>Support your members</h2><div class="manage-link-list">
       {% if capabilities.can_manage_members %}<a href="/members/">Member roster <span>{{ member_count }} members</span></a>{% endif %}
       {% if capabilities.can_manage_applications or capabilities.can_review_assigned_applications %}<a href="/applications/">Join applications <span>{{ pending_application_count }} pending</span></a>{% endif %}

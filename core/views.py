@@ -29,7 +29,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from .models import Member, Event, Attendance, Announcement, Message, Guest, EventRegistration, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, GalleryItem, BudgetEntry
 from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm, ProfileSettingsForm, SubmissionAgreementForm
 from .privacy import submission_acceptance
-from .permissions import CAPABILITIES, capability_required, has_capability
+from .permissions import CAPABILITIES, MANAGEMENT_CAPABILITIES, capability_required, has_capability
 from .emailing import email_site_url, request_language
 from .application_access import application_access_level, applications_visible_to, pending_applications_count
 from .storage import VercelBlobStorageError
@@ -204,6 +204,7 @@ def register(request):
     ).order_by("date")
     error = ""
     done = request.GET.get("done") == "1"
+    registration_confirmed = request.method == "GET" and done and request.session.pop("guest_registration_confirmed", False)
     selected_event = request.GET.get("event", "")
     if not events.filter(id=_parse_id(selected_event)).exists():
         selected_event = ""
@@ -245,6 +246,7 @@ def register(request):
         elif event is None:
             error = "Please choose an event that is open for registration."
         elif agreement.is_valid():
+            created = False
             with transaction.atomic():
                 event = Event.objects.select_for_update().filter(
                     pk=event.pk, registration_open=True, date__gte=timezone.now()
@@ -258,7 +260,10 @@ def register(request):
                         event=event, name=name, email=email, phone=phone, status="pending",
                         **submission_acceptance(),
                     )
+                    created = True
             if not error:
+                if created:
+                    request.session["guest_registration_confirmed"] = True
                 return redirect("/register/?done=1")
 
     return render(
@@ -269,6 +274,7 @@ def register(request):
             "error": error,
             "values": values,
             "done": done,
+            "registration_confirmed": registration_confirmed,
             "agreement": agreement,
             "selected_event": events.filter(id=_parse_id(values["event"])).first(),
             "event_picker": not events.filter(id=_parse_id(values["event"])).exists() and events.count() > 1,
@@ -832,6 +838,7 @@ def profile_settings(request):
                     )
                 else:
                     Member.objects.filter(pk=member.pk).update(public_profile_consent_at=None)
+            messages.success(request, "Profile settings saved.", extra_tags="profile-settings-save")
             return redirect("/settings/")
     return render(request, "core/profile_settings.html", {"member": member, "form": form})
 
@@ -849,29 +856,20 @@ def home(request):
     open_task_count = Task.objects.filter(assignees=member, status__in=["todo", "active"]).count() if member and has_capability(request.user, "can_access_projects") else 0
     active_project_count = Project.objects.filter(Q(members=member) | Q(leader=member), status="active").distinct().count() if member and has_capability(request.user, "can_access_projects") else 0
     upcoming_event_count = Event.objects.filter(date__gte=timezone.now()).count() if has_capability(request.user, "can_access_events") else 0
-    is_manager = _can_manage_projects(request.user)
-    admin_summary = {}
-    if is_manager:
-        admin_summary["upcoming_events"] = Event.objects.filter(date__gte=timezone.now()).count()
-    if has_capability(request.user, "can_manage_guests"):
-        admin_summary["pending_guests"] = Guest.objects.filter(status="pending").count()
-    if has_capability(request.user, "can_manage_applications") or has_capability(request.user, "can_review_assigned_applications"):
-        admin_summary["pending_applications"] = pending_applications_count(request.user)
-    if has_capability(request.user, "can_manage_announcements"):
-        admin_summary["announcement_link"] = "/announcements/"
+    pending_guest_count = (
+        Guest.objects.filter(status="pending").count()
+        if has_capability(request.user, "can_manage_guests") else 0
+    )
     return render(
         request,
         "core/home.html",
-        {"upcoming": upcoming, "next_event": next_event, "other_events": other_events, "announcements": announcements, "unread": unread, "member": member, "my_tasks": my_tasks, "my_projects": my_projects, "open_task_count": open_task_count, "active_project_count": active_project_count, "upcoming_event_count": upcoming_event_count, "dashboard_admin": bool(admin_summary), "admin_summary": admin_summary},
+        {"upcoming": upcoming, "next_event": next_event, "other_events": other_events, "announcements": announcements, "unread": unread, "member": member, "my_tasks": my_tasks, "my_projects": my_projects, "open_task_count": open_task_count, "active_project_count": active_project_count, "upcoming_event_count": upcoming_event_count, "pending_guest_count": pending_guest_count},
     )
 
 
 @login_required
 def manage_home(request):
-    allowed = any(has_capability(request.user, capability) for capability in (
-        "can_manage_members", "can_manage_applications", "can_review_assigned_applications", "can_manage_events", "can_manage_guests", "can_scan", "can_manage_permissions",
-        "can_manage_announcements",
-    ))
+    allowed = any(has_capability(request.user, capability) for capability in MANAGEMENT_CAPABILITIES)
     if not allowed:
         raise PermissionDenied
     return render(request, "core/manage.html", {
@@ -1194,7 +1192,7 @@ def project_detail(request, project_id):
                 raise Http404
             task.status = request.POST["status"]
             task.save(update_fields=["status"])
-            messages.success(request, "Task status updated.")
+            messages.success(request, "Task status updated.", extra_tags=f"task-save-{task.pk}")
             return redirect("project_detail", project_id=project.pk)
         if not can_edit:
             raise PermissionDenied
@@ -1207,7 +1205,7 @@ def project_detail(request, project_id):
             project.members.add(*task.assignees.all())
             for assignee in task.assignees.select_related("user"):
                 Notification.objects.create(recipient=assignee.user, title=f"New task: {task.title}", message=f"Assigned in {project.title}", url=f"/projects/{project.pk}/")
-            messages.success(request, f"Task '{task.title}' added.")
+            messages.success(request, f"Task '{task.title}' added.", extra_tags="project-task-add")
             return redirect("project_detail", project_id=project.pk)
     tasks = list(project.tasks.all())
     return render(request, "core/project_detail.html", {
@@ -1462,11 +1460,17 @@ def apply_to_join(request):
         for field, value in submission_acceptance().items():
             setattr(application, field, value)
         application.save()
+        request.session["join_application_received"] = True
         return redirect(f"{request.path}?received=1")
+    submitted = (
+        request.method == "GET"
+        and request.GET.get("received") == "1"
+        and request.session.pop("join_application_received", False)
+    )
     return render(request, "core/apply.html", {
         "form": form,
         "agreement": agreement,
-        "submitted": request.method == "GET" and request.GET.get("received") == "1",
+        "submitted": submitted,
     })
 
 
