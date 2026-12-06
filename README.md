@@ -57,6 +57,10 @@ On Vercel, enable **System Environment Variables** to use the exact hostnames
 provided for the deployment. An explicit `SITE_URL` takes precedence for email
 and password reset links. Add any extra custom domains to `DJANGO_ALLOWED_HOSTS`
 as comma-separated hostnames without schemes or paths.
+
+A Vercel Preview with incomplete SMTP settings starts with email delivery
+disabled. To test email delivery, configure authenticated TLS SMTP credentials
+for the Preview environment.
 Run `python manage.py migrate` and `python manage.py collectstatic --noinput`
 as part of deployment. Schedule `python manage.py clearratelimits` and
 `python manage.py clearsessions` for daily maintenance.
