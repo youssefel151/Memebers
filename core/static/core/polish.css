@@ -205,10 +205,13 @@ button.is-submitting::after {
   text-wrap: balance;
 }
 .constellation-satellite { transform-origin: 50px 50px; opacity: 0; }
+.orbit-art-mobile { display: none; }
 @media (max-width: 800px) {
   .landing-page .hero { grid-template-columns: minmax(0, 1fr); gap: clamp(1rem, 4vw, 1.75rem); }
   .hero-visual { grid-row: 1; padding: 0 0 1.1rem; border-inline-start: 0; border-block-end: 1px solid rgb(189 195 239 / .23); }
   .orbit-emblem { width: min(45vw, 9rem); }
+  .orbit-art-desktop { display: none; }
+  .orbit-art-mobile { display: inline; }
 }
 .stat strong, .dashboard-stat strong { font-variant-numeric: tabular-nums; }
 .event-card-end { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
