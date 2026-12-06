@@ -1176,7 +1176,10 @@ def project_list(request):
 
 @capability_required("can_access_projects")
 def project_detail(request, project_id):
-    project = get_object_or_404(Project.objects.prefetch_related("members__user", "tasks__assignees__user"), pk=project_id)
+    project = get_object_or_404(
+        Project.objects.select_related("leader__user").prefetch_related("members__user", "tasks__assignees__user"),
+        pk=project_id,
+    )
     member = Member.objects.filter(user=request.user).first()
     can_edit = _can_manage_projects(request.user) or bool(member and project.leader_id == member.pk)
     if not can_edit and not project.members.filter(pk=getattr(member, "pk", None)).exists():
@@ -1191,6 +1194,7 @@ def project_detail(request, project_id):
                 raise Http404
             task.status = request.POST["status"]
             task.save(update_fields=["status"])
+            messages.success(request, "Task status updated.")
             return redirect("project_detail", project_id=project.pk)
         if not can_edit:
             raise PermissionDenied
@@ -1205,7 +1209,15 @@ def project_detail(request, project_id):
                 Notification.objects.create(recipient=assignee.user, title=f"New task: {task.title}", message=f"Assigned in {project.title}", url=f"/projects/{project.pk}/")
             messages.success(request, f"Task '{task.title}' added.")
             return redirect("project_detail", project_id=project.pk)
-    return render(request, "core/project_detail.html", {"project": project, "task_form": task_form, "can_edit": can_edit, "today": timezone.localdate()})
+    tasks = list(project.tasks.all())
+    return render(request, "core/project_detail.html", {
+        "project": project,
+        "tasks": tasks,
+        "completed_tasks": sum(task.status == "done" for task in tasks),
+        "member": member,
+        "task_form": task_form,
+        "can_edit": can_edit,
+    })
 
 
 @capability_required("can_access_projects")

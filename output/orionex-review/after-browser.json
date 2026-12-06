@@ -1,0 +1,65 @@
+{
+  "publicDesktop": {
+    "width": 1425,
+    "scrollWidth": 1425,
+    "lcp": 556,
+    "cls": 0,
+    "ttfb": 21,
+    "heading": "Ideas into\norbit."
+  },
+  "publicMobile": {
+    "width": 390,
+    "scrollWidth": 390,
+    "lcp": 112,
+    "cls": 0,
+    "ttfb": 15,
+    "heading": "Ideas into\norbit."
+  },
+  "workspaceDesktop": {
+    "width": 1425,
+    "scrollWidth": 1425,
+    "lcp": 160,
+    "cls": 0,
+    "ttfb": 40,
+    "heading": "Welcome back, Alex."
+  },
+  "workspaceMobile": {
+    "width": 390,
+    "scrollWidth": 390,
+    "lcp": 128,
+    "cls": 0,
+    "ttfb": 41,
+    "heading": "Welcome back, Alex."
+  },
+  "checks": [
+    "Collapsed mobile sidebar is hidden",
+    "Mobile drawer opens and receives focus",
+    "Escape closes drawer and restores focus",
+    "Native progress uses the completed task count",
+    "QR opens a native modal with focus inside it",
+    "QR modal restores focus",
+    "Mobile layout /tasks/",
+    "Mobile layout /calendar/",
+    "Mobile layout /notifications/",
+    "Mobile layout /resources/",
+    "Mobile layout /manage/",
+    "Mobile layout /admin/",
+    "Public menu disclosure opens",
+    "Escape closes just the public disclosure first",
+    "Mobile layout /about/",
+    "Mobile layout /activities/",
+    "Mobile layout /team/",
+    "Mobile layout /gallery/",
+    "Mobile layout /partners/",
+    "Mobile layout /projects/showcase/",
+    "Mobile layout /apply/",
+    "Mobile layout /privacy/request/",
+    "Mobile layout /login/",
+    "Public homepage fits a 320px viewport",
+    "Public homepage fits a 768px tablet",
+    "French homepage copy loads in light mode",
+    "Skip link receives keyboard focus with a visible outline",
+    "Reduced motion disables hero entrance"
+  ],
+  "exceptions": []
+}

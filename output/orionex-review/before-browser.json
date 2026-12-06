@@ -1,0 +1,38 @@
+{
+  "publicDesktop": {
+    "width": 1425,
+    "scrollWidth": 1425,
+    "lcp": 376,
+    "cls": 0,
+    "ttfb": 13,
+    "heading": "Meet. Learn.\nBuild together."
+  },
+  "publicMobile": {
+    "width": 390,
+    "scrollWidth": 390,
+    "lcp": 120,
+    "cls": 0,
+    "ttfb": 19,
+    "heading": "Meet. Learn.\nBuild together."
+  },
+  "workspaceDesktop": {
+    "width": 1425,
+    "scrollWidth": 1425,
+    "lcp": 356,
+    "cls": 0,
+    "ttfb": 38,
+    "heading": "Welcome back, Alex."
+  },
+  "workspaceMobile": {
+    "width": 390,
+    "scrollWidth": 390,
+    "lcp": 120,
+    "cls": 0,
+    "ttfb": 48,
+    "heading": "Welcome back, Alex."
+  },
+  "checks": [],
+  "exceptions": [
+    "Uncaught"
+  ]
+}

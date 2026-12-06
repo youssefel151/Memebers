@@ -1,9 +1,19 @@
-/* Orionex mobile polish layer. Loaded after site.css; safe to delete to roll back. */
+/* Shared Orionex interaction styles, loaded after site.css. */
 
-/* 1. Smooth page-to-page transitions (Chrome, Edge, Safari 18+). Others ignore it. */
-@view-transition{navigation:auto}
-
-:root { --muted: #59637b; --focus-ring: #4c42a1; }
+:root {
+  --focus-ring: #4c42a1;
+  --motion-quick: 150ms;
+  --motion-component: 280ms;
+  --motion-section: 480ms;
+  --motion-hero: 620ms;
+  --ease-out: cubic-bezier(.22,.72,.28,1);
+  --ease-in-out: cubic-bezier(.42,0,.22,1);
+  --ease-settle: cubic-bezier(.2,.82,.3,1.08);
+  --touch-target: 44px;
+  --surface-radius: 18px;
+  --surface-shadow: 0 18px 42px rgb(12 18 48 / .14);
+  --section-space: clamp(1.5rem, 4vw, 3rem);
+}
 html[data-theme="dark"] { --focus-ring: #cfc3ff; }
 html { scroll-padding-top: 5.5rem; }
 :is(a, button, input, select, textarea, summary, video):focus-visible {
@@ -31,8 +41,29 @@ html { scroll-padding-top: 5.5rem; }
 html:not([data-theme="dark"]) .page .eyebrow { color: #4a528c; }
 html:not([data-theme="dark"]) .hero .eyebrow { color: #c7ccff; }
 html[data-theme="dark"] .page .eyebrow { color: #aeb8ff; }
-.brand-accent { color: #4b5fc0; }
-html[data-theme="dark"] .brand-accent { color: #b9c4ff; }
+.brand-wordmark, .membership-brand strong {
+  font-family: Michroma, Manrope, system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: .025em;
+  white-space: nowrap;
+}
+.brand-wordmark .brand-accent { color: #4b5fc0; }
+html[data-theme="dark"] .brand > .brand-wordmark > .brand-accent { color: #a89af7 !important; }
+.workspace-sidebar-heading .workspace-mark {
+  color-scheme: dark;
+  background: linear-gradient(145deg, var(--night), var(--nebula));
+}
+.membership-card-header { color-scheme: dark; }
+@supports (background-clip: text) {
+  .brand-wordmark .brand-accent {
+    background: linear-gradient(105deg, #633fbd, #227990);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  html[data-theme="dark"] .brand-wordmark .brand-accent {
+    background-image: linear-gradient(105deg, #a897ff, #69d7e4);
+  }
+}
 html:not([data-theme="dark"]) :is(.badge-approved, .notice-success, .status-ok) { color: #17604e; }
 html:not([data-theme="dark"]) :is(.admin-link, .status-already) { color: #625027; }
 html:not([data-theme="dark"]) :is(.form-card, .scanner) :is(input, select, textarea) { border-color: #737e99; }
@@ -94,9 +125,6 @@ button.is-submitting::after {
 @keyframes submit-spin {
   to { transform: rotate(1turn); }
 }
-.site-header{view-transition-name:site-header}
-.mobile-bottom-nav{view-transition-name:bottom-nav}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
 
 /* 2. Readability: muted text was just under AA contrast, and many labels were 9-10px. */
 :root{--muted:#5f657c}
@@ -111,66 +139,171 @@ button.is-submitting::after {
 /* Buttons: wrap at spaces instead of splitting words (long French labels). */
 .page .button,.page button:not([type=checkbox]):not([type=radio]),.page input[type=submit]{overflow-wrap:normal;word-break:normal;text-wrap:balance}
 
-/* 3. Touch feedback so taps feel native. */
-@media(hover:none){
-  .button:active,.card:active,.quicklink-card:active,.dashboard-stat:active,.dashboard-featured-event:active,.dashboard-work-row:active,.roster-card:active{transform:scale(.97);transition-duration:.08s}
-  .mobile-bottom-nav>a:active svg,.mobile-bottom-more:active svg{transform:scale(.88)}
+/* Shared interaction states and bounded public motion. */
+:is(.button, .nav-cta, .mobile-menu-toggle, .workspace-sidebar-toggle, .mobile-bottom-more,
+    .dashboard-stat, .event-card, .toast-close) {
+  transition: transform var(--motion-quick) var(--ease-out),
+              background-color var(--motion-quick) var(--ease-out),
+              border-color var(--motion-quick) var(--ease-out);
 }
-.mobile-bottom-nav svg{transition:transform .15s ease}
-@media(max-width:760px){
-  .mobile-bottom-nav>a.active:before{content:'';position:absolute;top:-6px;left:32%;right:32%;height:3px;border-radius:0 0 4px 4px;background:var(--amethyst);animation:nav-pip .28s cubic-bezier(.3,1.4,.5,1)}
+.nav-menu:not([open]) > .nav-dropdown { display: none; }
+.nav-menu[open] > .nav-dropdown { display: block; transform-origin: top center; }
+.nav-menu [aria-current="page"], .nav-item[aria-current="page"] { font-weight: 800; text-decoration: underline; text-underline-offset: .25em; }
+.nav-wrap.mobile-nav-open > .nav-links { animation: none; }
+.workspace-app .workspace-sidebar { transition: transform var(--motion-component) var(--ease-in-out); }
+.workspace-main { transition: none; }
+.hero {
+  background-image: radial-gradient(ellipse at 82% 25%, rgb(95 201 216 / .23), transparent 25%),
+                    radial-gradient(ellipse at 80% 90%, rgb(140 120 242 / .35), transparent 35%),
+                    linear-gradient(125deg, rgb(9 13 32 / .86), rgb(20 27 66 / .82) 65%, rgb(32 41 83 / .78)),
+                    url('orionex-starfield.webp');
+  background-size: auto, auto, auto, cover;
+  background-position: center;
 }
-@keyframes nav-pip{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
-
-/* 4. Scroll reveal without JavaScript (progressive: browsers without support just show everything). */
-@supports (animation-timeline:view()){
-  @media(prefers-reduced-motion:no-preference){
-    .page .card:not(.membership-card),.page .event-card,.dashboard-stat,.dashboard-featured-event,.dashboard-work-row,.stat,.empty{
-      animation:reveal-up linear both;animation-timeline:view();animation-range:entry 0% entry 35%}
+.landing-page .hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.25rem, 5vw, 3.75rem);
+  background-image: linear-gradient(110deg, rgb(11 16 38 / .98), rgb(24 32 74 / .82)),
+                    url('orionex-starfield.webp');
+  background-size: cover;
+}
+.landing-page .hero-inner { position: relative; z-index: 1; }
+.landing-page .hero h1 { font-size: clamp(2.125rem, 4.7vw, 4.25rem); overflow-wrap: anywhere; }
+.hero-visual {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .55rem;
+  min-width: 0;
+  padding-inline-start: clamp(1rem, 3vw, 2.5rem);
+  border-inline-start: 1px solid rgb(189 195 239 / .23);
+  color: var(--pearl);
+  color-scheme: dark;
+  text-align: center;
+}
+.orbit-emblem {
+  display: block;
+  width: min(100%, 15rem);
+  height: auto;
+  aspect-ratio: 1;
+  transform: translate(var(--hero-shift-x, 0), var(--hero-shift-y, 0));
+  filter: drop-shadow(0 0 1.1rem rgb(95 201 216 / .22));
+}
+.hero-visual .brand-wordmark { font-size: clamp(1.5rem, 3.15vw, 2.85rem); line-height: 1.14; }
+.hero-visual .brand-accent { color: #a89af7; }
+@supports (background-clip: text) {
+  .hero-visual .brand-wordmark .brand-accent { background-image: linear-gradient(105deg, #a897ff, #69d7e4); }
+}
+.orbit-tagline {
+  font: 700 .65rem/1.55 Manrope, system-ui, sans-serif;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: #d0d6ef;
+  text-wrap: balance;
+}
+.constellation-satellite { transform-origin: 50px 50px; opacity: 0; }
+@media (max-width: 800px) {
+  .landing-page .hero { grid-template-columns: minmax(0, 1fr); gap: clamp(1rem, 4vw, 1.75rem); }
+  .hero-visual { grid-row: 1; padding: 0 0 1.1rem; border-inline-start: 0; border-block-end: 1px solid rgb(189 195 239 / .23); }
+  .orbit-emblem { width: min(45vw, 9rem); }
+}
+.stat strong, .dashboard-stat strong { font-variant-numeric: tabular-nums; }
+.event-card-end { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.event-card-arrow { color: var(--ink); font-size: 1.1rem; transition: transform var(--motion-quick) var(--ease-out); }
+.page-intro { margin-block-end: var(--section-space); }
+.public-page .page-intro { padding-block: clamp(1.25rem, 5vw, 3rem) min(3vw, 1.5rem); border-bottom: 1px solid var(--line); }
+.public-page .page-intro h1 { font-size: clamp(2rem, 5.5vw, 3.75rem); text-wrap: balance; }
+.public-page .page-intro .lede { max-width: 58ch; }
+.action-link { display: inline-flex; min-height: var(--touch-target); align-items: center; gap: .5rem; margin-top: .5rem; }
+.dashboard-welcome-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.dashboard-welcome-actions .button { margin: 0; }
+.project-progress { margin-block: 1.5rem; }
+.project-progress h2 { margin: 0; }
+.project-progress-reading { margin: .5rem 0; }
+.project-progress progress { display: block; width: 100%; height: .8rem; border: 0; border-radius: 999px; overflow: hidden; appearance: none; color: #6455c7; background: var(--line); }
+.project-progress progress::-webkit-progress-bar { background: var(--line); border-radius: 999px; }
+.project-progress progress::-webkit-progress-value { background: #6455c7; border-radius: 999px; transform-origin: left; }
+.project-progress progress::-moz-progress-bar { background: #6455c7; border-radius: 999px; }
+html[data-theme="dark"] .project-progress progress::-webkit-progress-value { background: #b5a4ff; }
+html[data-theme="dark"] .project-progress progress::-moz-progress-bar { background: #b5a4ff; }
+.workspace-list-heading { margin-block-end: 1.25rem; }
+.notification-card.is-unread { border-inline-start: 4px solid var(--amethyst); }
+.notification-card h2 { font-size: clamp(1.1rem, 2.3vw, 1.45rem); margin-block: 0 .45rem; }
+.notification-card p { overflow-wrap: anywhere; }
+.task-card :is(h2, h3) { margin-block: .65rem .5rem; }
+.task-card-row { justify-content: space-between; }
+.task-card-heading { min-width: 0; overflow-wrap: anywhere; }
+.task-card-row form { flex-shrink: 0; max-width: 100%; }
+.task-card .badge + .badge { margin-inline-start: .25rem; }
+.task-status-form select { min-width: 8.5rem; }
+.add-task-panel { margin-block-start: var(--section-space); }
+.navigation-skeleton { pointer-events: none; }
+.navigation-skeleton i { animation-iteration-count: 3; }
+html[data-theme="dark"] .navigation-skeleton { background: #0b1026; }
+html[data-theme="dark"] .navigation-skeleton i { border-color: #303a63; background: #18204a; }
+:is(.form-card, .login-wrap) :is(input, select, textarea)[aria-invalid="true"] { border-color: #b33c52; }
+.form-error-summary:focus { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+:is(.form-card, .login-wrap) .errorlist { color: #a42c45; }
+html[data-theme="dark"] :is(.form-card, .login-wrap) .errorlist { color: #ffafbe; }
+.toast { align-items: center; gap: .75rem; border-radius: var(--surface-radius); box-shadow: var(--surface-shadow); }
+.toast .toast-icon { flex: 0 0 2rem; display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: #e9e5ff; color: #34286d; font-weight: 800; }
+.toast-success .toast-icon { background: #d6f4e8; color: #17604e; }
+.toast-error .toast-icon, .toast-warning .toast-icon { background: #ffe4e9; color: #90243d; }
+.toast-info, .toast-debug { border-inline-start-color: #6455c7; }
+.toast-warning { border-inline-start-color: #a06819; }
+.toast-close { min-width: var(--touch-target); min-height: var(--touch-target); }
+:is(.nav-menu > summary, .nav-links .nav-dropdown a, .nav-links > a, .workspace-nav a, .workspace-sidebar-account,
+    .dashboard-work-row, .dashboard-more-events > a, .dashboard-admin-links > a, .manage-link-list > a, .footer-legal > a,
+    .password-toggle) { min-height: var(--touch-target); }
+.footer-legal a { display: inline-flex; align-items: center; }
+@media (max-width: 760px), (pointer: coarse) {
+  .site-header .nav-wrap > :is(.theme-toggle, .notification-nav-button, .language-quick-toggle, .mobile-menu-toggle) {
+    min-width: var(--touch-target); min-height: var(--touch-target); flex-basis: var(--touch-target);
   }
+  .page :is(.button, .button-small), .device-notice .button { min-height: var(--touch-target); }
 }
-@keyframes reveal-up{from{opacity:0;transform:translateY(22px)}}
-
-/* 5. Landing hero: starfield image, a gentle twinkle, and a logo mark that now also shows on phones. */
-.hero{background-image:radial-gradient(ellipse at 82% 25%,rgba(95,201,216,.23),transparent 25%),radial-gradient(ellipse at 80% 90%,rgba(140,120,242,.35),transparent 35%),linear-gradient(125deg,rgba(9,13,32,.86),rgba(20,27,66,.82) 65%,rgba(32,41,83,.78)),url('orionex-starfield.webp');background-size:auto,auto,auto,cover;background-position:center}
-@media(prefers-reduced-motion:no-preference){
-  .hero:before{animation:twinkle 5s ease-in-out infinite alternate}
-  .hero-art{animation:hero-float 7s ease-in-out infinite}
-  .hero-constellation .constellation-orbit,.hero-constellation .constellation-lines path{stroke-dasharray:1;stroke-dashoffset:1;animation:constellation-draw .65s cubic-bezier(.45,0,.25,1) forwards}
-  .hero-constellation .constellation-lines path:nth-child(1){animation-delay:.2s}
-  .hero-constellation .constellation-lines path:nth-child(2){animation-delay:.42s}
-  .hero-constellation .constellation-lines path:nth-child(3){animation-delay:.64s}
-  .hero-constellation .constellation-lines path:nth-child(4){animation-delay:.86s}
-  .hero-constellation .constellation-orbit{filter:drop-shadow(0 0 5px rgba(140,120,242,.55)) drop-shadow(0 0 11px rgba(95,201,216,.3))}
-  .constellation-stars circle{transform-box:fill-box;transform-origin:center;animation:constellation-pulse 2.8s ease-in-out infinite alternate}
-  .constellation-stars circle:nth-child(2){animation-duration:3.4s;animation-delay:.25s}
-  .constellation-stars circle:nth-child(3){animation-duration:2.5s;animation-delay:.6s}
-  .constellation-stars circle:nth-child(4){animation-duration:3.1s;animation-delay:.15s}
-  .constellation-stars circle:nth-child(5){animation-duration:2.6s;animation-delay:.8s}
-  .constellation-stars circle:nth-child(6){animation-duration:3.6s;animation-delay:.4s}
-  .constellation-stars circle:nth-child(7){animation-duration:2.9s;animation-delay:1s}
-  .constellation-flare{opacity:0;animation:constellation-flare-in .45s ease-out 1.5s forwards}
-  .constellation-flare-cyan{animation-delay:1.75s}
+@media (max-width: 560px) {
+  .dashboard-welcome-actions { width: 100%; }
+  .dashboard-welcome-actions .button { flex: 1 1 auto; }
+  .task-status-form select { flex: initial; }
 }
-@keyframes twinkle{from{opacity:.45}to{opacity:.9}}
-@keyframes hero-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-@keyframes constellation-draw{to{stroke-dashoffset:0}}
-@keyframes constellation-pulse{from{opacity:.62;transform:scale(.82)}to{opacity:1;transform:scale(1.16)}}
-@keyframes constellation-flare-in{to{opacity:.9}}
-@media(min-width:1100px){.landing-page .hero{padding-right:260px}.landing-page .hero-art{width:152px;top:50%;right:6%;translate:0 -50%;opacity:.62;filter:drop-shadow(0 0 14px rgba(95,201,216,.2))}}
-@media(min-width:851px) and (max-width:1099px){.landing-page .hero-art{width:126px;top:18%;right:4%;opacity:.32;filter:drop-shadow(0 0 10px rgba(95,201,216,.16))}}
-@media(max-width:560px){
-  .hero-art{display:block;width:150px;top:14px;right:-30px;opacity:.22}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.button, .nav-cta, .mobile-menu-toggle, .workspace-sidebar-toggle, .mobile-bottom-more, .dashboard-stat, .event-card):active {
+    transform: scale(.975, .955);
+  }
+  .hero-inner h1 > span { display: inline-block; animation: hero-type-in var(--motion-hero) var(--ease-out) both; }
+  .hero-visual { animation: hero-art-in 1050ms var(--ease-out) both; }
+  .constellation-satellite { animation: satellite-arc 1050ms var(--ease-in-out); }
+  .nav-wrap.mobile-nav-open > .nav-links,
+  .nav-menu[open] > .nav-dropdown { animation: disclosure-in var(--motion-component) var(--ease-settle) both; }
+  .toast, .notice-success { animation: feedback-in var(--motion-component) var(--ease-settle) both; }
+  .project-progress progress::-webkit-progress-value { animation: progress-in var(--motion-section) var(--ease-out) both; }
+  .project-progress progress::-moz-progress-bar { animation: progress-in var(--motion-section) var(--ease-out) both; }
 }
-.landing-page .join-callout{margin:22px 0 4px}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .event-card:hover .event-card-arrow { transform: translate(3px, -3px); }
+  .orbit-emblem { transition: transform var(--motion-component) var(--ease-out); }
+}
+@keyframes hero-type-in { from { transform: translateY(9px); } to { transform: none; } }
+@keyframes hero-art-in { from { opacity: .35; transform: rotateY(-8deg) translateX(8px); } to { opacity: 1; transform: none; } }
+@keyframes satellite-arc { from { transform: rotate(-68deg); opacity: 0; } 45% { opacity: .85; } to { transform: none; opacity: 0; } }
+@keyframes disclosure-in {
+  0% { opacity: .5; transform: translateY(-6px) scale(.995,.98); }
+  68% { opacity: 1; transform: translateY(1px) scale(1,1.005); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes feedback-in { from { opacity: .6; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes progress-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.landing-page .join-callout{margin:var(--section-space) 0 4px}
 
 /* 6. Toasts sit in the thumb zone on phones, above the bottom navigation. */
 @media(max-width:760px){
   .toast-region{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
   .workspace-app .toast-region{bottom:calc(76px + env(safe-area-inset-bottom))}
-  .toast{animation-name:toast-enter-up}
 }
-@keyframes toast-enter-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 
 /* 7. Header declutter on phones for signed-in members: theme and language move into the menu drawer. */
 .pref-row{display:none}
@@ -188,7 +321,7 @@ html[data-theme="dark"] .pref-theme .icon-moon{display:block}
 /* 8. Password field: show/hide button. */
 .field.has-toggle{position:relative}
 .field.has-toggle input{padding-right:64px}
-.password-toggle{position:absolute;right:6px;bottom:3px;min-height:40px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer}
+.password-toggle{position:absolute;right:6px;bottom:3px;min-height:var(--touch-target);padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer}
 .login-wrap .form-card form .password-toggle{width:auto;min-width:56px;margin:0;right:8px;padding:0 10px}
 
 /* 9. Scanner: result is large, colour-coded and flashes, readable at arm's length at an event door. */
@@ -212,4 +345,3 @@ html[data-theme="dark"] .scanner #result.status-error{background:rgba(220,83,112
 /* Fonts: these two rules named Manrope with no fallback, so numbers showed in a serif font while it loaded. */
 .stat strong,.dashboard-event-date b{font-family:Manrope,'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
 @media(max-width:760px){.stat span{line-height:1.35}}
-@media(max-width:560px){.hero-art{width:140px;top:76px;right:-38px;opacity:.2}}

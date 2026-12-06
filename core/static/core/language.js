@@ -1,5 +1,11 @@
 (() => {
   const translations = {
+    "Task progress":"Progression des tâches",
+    "tasks completed":"tâches terminées",
+    "Task status updated.":"Le statut de la tâche a été mis à jour.",
+    "Browse projects":"Parcourir les projets",
+    "Management shortcuts":"Raccourcis de gestion",
+    "Submitting…":"Envoi en cours…",
     "Add member":"Ajouter un membre","Member management":"Gestion des membres","Grow the community":"Développer la communauté","Add a member.":"Ajouter un membre.","Create an account and Orionex member pass.":"Créez un compte et un badge de membre Orionex.","has been added.":"a été ajouté.","Email:":"E-mail :","Password setup link":"Lien de création du mot de passe","Copy link":"Copier le lien","First name":"Prénom","Last name":"Nom","Email — used to sign in":"E-mail — utilisé pour se connecter","Email – used to sign in":"E-mail — utilisé pour se connecter","Phone":"Téléphone","— optional":"— facultatif","Set an initial password for the member, or leave both password fields blank to email them a setup link.":"Définissez un mot de passe initial pour le membre, ou laissez les deux champs vides pour lui envoyer un lien de création.","Initial password":"Mot de passe initial","Confirm initial password":"Confirmer le mot de passe initial","An initial password was set. Share it directly and securely with the member.":"Un mot de passe initial a été défini. Transmettez-le directement et de manière sécurisée au membre.","Please enter and confirm the initial password, or leave both password fields blank.":"Saisissez et confirmez le mot de passe initial, ou laissez les deux champs vides.","The passwords do not match.":"Les mots de passe ne correspondent pas.","Create member":"Créer le membre",
     "Want to join Orionex as a member?":"Vous souhaitez devenir membre d’Orionex ?","Tell us a little about yourself. Our team will review your application.":"Présentez-vous en quelques mots. Notre équipe étudiera votre candidature.","Apply to join":"Candidater pour nous rejoindre",
     "Member workspace":"Espace membre","Overview":"Vue d’ensemble","MY WORK":"MON ESPACE DE TRAVAIL","COMMUNITY":"COMMUNAUTÉ","ACCOUNT":"COMPTE","ADMINISTRATION":"ADMINISTRATION","Projects":"Projets","My tasks":"Mes tâches","Member directory":"Annuaire des membres","Learning library":"Bibliothèque de ressources","Notifications":"Notifications","My profile":"Mon profil","Management home":"Espace de gestion","Member roster":"Liste des membres","Manage events":"Gérer les événements","Feedback":"Avis","Reports":"Rapports","Budget":"Budget","Check-in scanner":"Scanner des entrées","Guest requests":"Demandes d’invités","Announcements":"Annonces","Join applications":"Candidatures","Review and manage join applications":"Examiner et gérer les candidatures","Responsibilities":"Responsabilités","View account":"Voir le compte","Full app administrator":"Administrateur complet de l’application","Grant access to every member and admin function listed below.":"Accorder l’accès à toutes les fonctions membre et administration ci-dessous.","Download applicants (.xlsx)":"Télécharger les candidatures (.xlsx)","Review applicants and their membership status.":"Consultez les candidatures et leur statut.","Remove application":"Supprimer la candidature","This permanently deletes the application and its submitted information.":"Cette action supprime définitivement la candidature et les informations envoyées.","Confirm removal":"Confirmer la suppression","Join application removed.":"La candidature a été supprimée.","Save permissions":"Enregistrer les autorisations",
@@ -250,7 +256,7 @@
   const originalAttributes = new WeakMap();
   const languageWrittenText = new WeakSet();
   let originalDocumentTitle = "";
-  const translatableAttributes = ["placeholder", "title", "aria-label", "value"];
+  const translatableAttributes = ["placeholder", "title", "aria-label"];
   const dynamic = [
     [/^(.+) operates Orionex in Morocco\.\s+Use the$/, "$1 gère Orionex au Maroc. Utilisez le"],
     [/^Orionex is operated by its club administrators in Morocco\.\s+Use the$/, "Orionex est géré par les responsables du club au Maroc. Utilisez le"],
@@ -494,15 +500,17 @@
       }
     }
     document.querySelectorAll("body *").forEach((element) => {
+      const attributes = element.matches('input[type="submit"], input[type="reset"], input[type="button"]')
+        ? [...translatableAttributes, "value"] : translatableAttributes;
       let saved = originalAttributes.get(element);
       if (!saved) {
         saved = {};
-        translatableAttributes.forEach((name) => {
+        attributes.forEach((name) => {
           if (element.hasAttribute(name)) saved[name] = element.getAttribute(name);
         });
         originalAttributes.set(element, saved);
       }
-      translatableAttributes.forEach((name) => {
+      attributes.forEach((name) => {
         if (Object.prototype.hasOwnProperty.call(saved, name)) {
           element.setAttribute(name, translateValue(saved[name], lang));
         }

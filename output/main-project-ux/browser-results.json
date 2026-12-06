@@ -1,0 +1,106 @@
+{
+  "pages": {
+    "before-public-desktop": {
+      "heading": "Meet. Learn.\nBuild together.",
+      "lcp": 984,
+      "cls": 0,
+      "viewport": 1425,
+      "scrollWidth": 1425,
+      "overflow": []
+    },
+    "before-public-mobile": {
+      "heading": "Meet. Learn.\nBuild together.",
+      "lcp": 192,
+      "cls": 0,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "overflow": []
+    },
+    "before-workspace-mobile": {
+      "heading": "Welcome back, Alex.",
+      "lcp": 240,
+      "cls": 0,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "overflow": []
+    },
+    "before-workspace-desktop": {
+      "heading": "Welcome back, Alex.",
+      "lcp": 256,
+      "cls": 0,
+      "viewport": 1425,
+      "scrollWidth": 1425,
+      "overflow": []
+    },
+    "after-public-desktop": {
+      "heading": "Meet. Learn.\nBuild together.",
+      "lcp": 312,
+      "cls": 0,
+      "viewport": 1425,
+      "scrollWidth": 1425,
+      "overflow": []
+    },
+    "after-public-mobile": {
+      "heading": "Meet. Learn.\nBuild together.",
+      "lcp": 172,
+      "cls": 0,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "overflow": []
+    },
+    "after-workspace-mobile": {
+      "heading": "Welcome back, Alex.",
+      "lcp": 156,
+      "cls": 0,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "overflow": []
+    },
+    "after-workspace-desktop": {
+      "heading": "Welcome back, Alex.",
+      "lcp": 156,
+      "cls": 0,
+      "viewport": 1425,
+      "scrollWidth": 1425,
+      "overflow": []
+    }
+  },
+  "checks": [
+    "Four redesigned screenshots show no document-level horizontal overflow",
+    "Assigned tasks are the dashboard primary action",
+    "Mobile workspace drawer moves focus to navigation",
+    "Mobile workspace Escape returns focus",
+    "Mobile workspace width at 320px",
+    "Tablet management fits and staff check-in has a shortcut",
+    "Native project progress reports one out of three",
+    "Saved task reports updated progress and server-confirmed feedback",
+    "Toast closes and gives focus to main content",
+    "Unread notifications expose the bulk action",
+    "Read notifications remove the redundant bulk action",
+    "QR opens a native modal",
+    "QR Escape restores keyboard focus",
+    "Sign-in keeps the email, clears the password and focuses the error",
+    "Mobile public navigation opens and receives focus",
+    "Public Explore opens with Enter",
+    "Escape closes the disclosure before its parent menu",
+    "Second Escape returns focus to the public menu toggle",
+    "French homepage renders its translated main action",
+    "French homepage fits at 320px",
+    "Reduced-motion dark-mode public page fits at 320px /",
+    "Reduced-motion dark-mode public page fits at 320px /about/",
+    "Reduced-motion dark-mode public page fits at 320px /activities/",
+    "Reduced-motion dark-mode public page fits at 320px /team/",
+    "Reduced-motion dark-mode public page fits at 320px /projects/showcase/",
+    "Reduced-motion dark-mode public page fits at 320px /partners/",
+    "Reduced-motion dark-mode public page fits at 320px /gallery/",
+    "Reduced-motion dark-mode public page fits at 320px /apply/",
+    "Reduced motion suppresses hero entrance",
+    "No uncaught JavaScript exceptions"
+  ],
+  "scriptErrors": [
+    {
+      "url": "http://127.0.0.1:8793/home/",
+      "description": "InvalidStateError: Transition was aborted because of invalid state. ViewTransition opt-in disabled"
+    }
+  ]
+}

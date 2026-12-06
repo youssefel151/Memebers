@@ -1,1 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><defs><linearGradient id="g" x1="12" y1="20" x2="86" y2="82" gradientUnits="userSpaceOnUse"><stop stop-color="#8c78f2"/><stop offset="1" stop-color="#5fc9d8"/></linearGradient></defs><path d="M18 73a39 39 0 1 1 64 0" stroke="url(#g)" stroke-width="5" stroke-linecap="round"/><path d="M28 67a28 28 0 0 1 0-34m44 34a28 28 0 0 0 0-34" stroke="url(#g)" stroke-width="1.6" opacity=".55"/><path d="m35 38 16-12 17 13-13 14-16-2-4-13Zm4 13-7 17m36-29 8 20M51 26l4 27" stroke="#bfc8ef" stroke-width="1.2"/><g fill="#fff"><circle cx="35" cy="38" r="2.2"/><circle cx="51" cy="26" r="2.5"/><circle cx="68" cy="39" r="2.1"/><circle cx="55" cy="53" r="2.3"/><circle cx="39" cy="51" r="2"/><circle cx="32" cy="68" r="1.8"/><circle cx="79" cy="61" r="1.8"/></g><path d="m35 38 2-6 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="#8c78f2"/><path d="m79 61 1.5-4 1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5Z" fill="#5fc9d8"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <style>
+    .amethyst { stop-color: #694ecc; }
+    .glacier { stop-color: #237c94; }
+    .constellation { stroke: #465273; }
+    .stars { fill: #263350; }
+    .accent-amethyst { fill: #694ecc; }
+    .accent-glacier { fill: #237c94; }
+    @media (prefers-color-scheme: dark) {
+      .amethyst { stop-color: #8c78f2; }
+      .glacier { stop-color: #5fc9d8; }
+      .constellation { stroke: #bfc8ef; }
+      .stars { fill: #f6f7fb; }
+      .accent-amethyst { fill: #b5a4ff; }
+      .accent-glacier { fill: #81d8e4; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="orbit-gradient" x1="8" y1="52" x2="93" y2="44" gradientUnits="userSpaceOnUse">
+      <stop class="amethyst" stop-color="#694ecc"/>
+      <stop class="glacier" offset="1" stop-color="#237c94"/>
+    </linearGradient>
+    <path id="star" d="M0-4.2 1-1 4.2 0 1 1 0 4.2-1 1-4.2 0-1-1Z"/>
+  </defs>
+  <path d="M25 84a43 43 0 1 1 50 0" stroke="url(#orbit-gradient)" stroke-width="3" stroke-linecap="round"/>
+  <path d="M21 54a31 31 0 0 0 11 23m36 0a31 31 0 0 0 11-23" stroke="url(#orbit-gradient)" stroke-width="1.25" stroke-linecap="round" opacity=".55"/>
+  <path class="constellation" d="m37 33 13-10 12 13-6 11-6 2-5 2-8-18m8 18-5 19m16-23 7 21" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g class="stars">
+    <use href="#star" transform="translate(50 23) scale(.72)"/>
+    <use href="#star" transform="translate(62 36) scale(.94)"/>
+    <use href="#star" transform="translate(56 47) scale(.66)"/>
+    <use href="#star" transform="translate(50 49) scale(.66)"/>
+    <use href="#star" transform="translate(45 51) scale(.66)"/>
+    <use href="#star" transform="translate(40 70) scale(.77)"/>
+    <use class="accent-amethyst" href="#star" transform="translate(37 33)"/>
+    <use class="accent-glacier" href="#star" transform="translate(63 68)"/>
+    <use class="accent-glacier" href="#star" transform="translate(50 89) scale(.38)"/>
+  </g>
+</svg>

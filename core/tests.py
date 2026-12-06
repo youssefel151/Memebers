@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from .admin import GuestAdmin
 from .forms import EventForm, MemberPermissionsForm, ProjectForm, ResponsibilityForm, TaskForm
-from .models import Attendance, Event, EventRegistration, Guest, JoinApplication, Member, Message, Notification
+from .models import Attendance, Event, EventRegistration, Guest, JoinApplication, Member, Message, Notification, Project, Task
 from .views import _safe_csv_cell
 
 
@@ -206,6 +206,36 @@ class WorkspaceRoutingTests(TestCase):
     def test_password_reset_completion_links_to_login(self):
         response = self.client.get("/password/reset/complete/")
         self.assertContains(response, 'href="/login/"')
+
+    def test_failed_sign_in_keeps_identifier_without_echoing_password(self):
+        response = self.client.post(
+            "/login/", {"username": self.user.username, "password": "incorrect-preview-password"}
+        )
+
+        self.assertContains(response, f'value="{self.user.username}"')
+        self.assertContains(response, 'id="sign-in-error" role="alert"')
+        self.assertNotContains(response, "incorrect-preview-password")
+
+    def test_project_progress_and_status_controls_follow_saved_tasks(self):
+        member = self.user.member
+        project = Project.objects.create(title="Workshop planning")
+        project.members.add(member)
+        assigned = Task.objects.create(project=project, title="Draft the agenda")
+        assigned.assignees.add(member)
+        other = Task.objects.create(project=project, title="Reserve the room", status="done")
+        url = f"/projects/{project.pk}/"
+        self.client.force_login(self.user)
+
+        response = self.client.get(url)
+        self.assertContains(response, '<progress value="1" max="2"', html=False)
+        self.assertContains(response, f'id="task-status-{assigned.pk}"')
+        self.assertNotContains(response, f'id="task-status-{other.pk}"')
+
+        response = self.client.post(
+            url, {"action": "status", "task_id": assigned.pk, "status": "done"}, follow=True
+        )
+        self.assertContains(response, '<progress value="2" max="2"', html=False)
+        self.assertContains(response, "Task status updated.")
 
 
 class InboxComposeTests(TestCase):

@@ -1,1 +1,76 @@
-{% extends 'core/base.html' %}{% block title %}{{ project.title }}{% endblock %}{% block body %}<main class="page"><a class="meta" href="/projects/">← All projects</a><div class="section-head"><div><span class="eyebrow">{{ project.get_status_display }}</span><h1>{{ project.title }}</h1><p class="lede">{{ project.description|linebreaksbr }}</p></div>{% if can_edit %}<a class="button button-outline" href="{% url 'project_edit' project.id %}">Edit project</a>{% endif %}</div>{% if project.objectives %}<article class="card"><h2>Goals and objectives</h2><p>{{ project.objectives|linebreaksbr }}</p></article>{% endif %}<section><div class="section-head"><div><span class="eyebrow">{{ project.members.count }} members</span><h2>Project team</h2></div></div><p class="meta">Lead: {{ project.leader.user.get_full_name|default:project.leader.user.username|default:'Not assigned' }}</p><p class="meta">{% for member in project.members.all %}{{ member.user.get_full_name|default:member.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}No members assigned{% endfor %}</p></section><section><div class="section-head"><div><span class="eyebrow">{{ project.tasks.count }} tasks</span><h2>Team task list</h2></div></div><div class="stack">{% for task in project.tasks.all %}<article class="card"><div class="toolbar" style="justify-content:space-between"><div><span class="badge">{{ task.get_status_display }}</span> <span class="badge">{{ task.get_priority_display }} priority</span><h3 style="margin-top:12px">{{ task.title }}</h3><p>{{ task.description|linebreaksbr }}</p><div class="meta">Assigned: {% for member in task.assignees.all %}{{ member.user.get_full_name|default:member.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}Unassigned{% endfor %}{% if task.due_date %} · Due {{ task.due_date|date:'d M Y' }}{% endif %}</div></div><form method="post" class="toolbar">{% csrf_token %}<input type="hidden" name="action" value="status"><input type="hidden" name="task_id" value="{{ task.id }}"><select name="status" aria-label="Update {{ task.title }} status">{% for value,label in task.STATUS_CHOICES %}<option value="{{ value }}" {% if task.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="button button-small">Update</button></form></div></article>{% empty %}<div class="empty">No tasks yet.</div>{% endfor %}</div></section>{% if can_edit %}<section class="card form-card" style="margin-top:32px"><h2>Add a task</h2><form method="post">{% csrf_token %}{{ task_form.as_p }}<button class="button button-glow">Assign task</button></form></section>{% endif %}</main>{% endblock %}
+{% extends 'core/base.html' %}
+{% block title %}{{ project.title }}{% endblock %}
+{% block body %}
+<main class="page">
+  <a class="meta action-link" href="{% url 'projects' %}">← All projects</a>
+  <header class="section-head">
+    <div>
+      <span class="eyebrow">{{ project.get_status_display }}</span>
+      <h1>{{ project.title }}</h1>
+      {% if project.description %}<p class="lede">{{ project.description|linebreaksbr }}</p>{% endif %}
+    </div>
+    {% if can_edit %}<a class="button button-outline" href="{% url 'project_edit' project.id %}">Edit project</a>{% endif %}
+  </header>
+
+  {% if tasks %}
+  <section class="card project-progress" aria-labelledby="project-progress-title">
+    <h2 id="project-progress-title">Task progress</h2>
+    <p class="project-progress-reading"><strong>{{ completed_tasks }} / {{ tasks|length }}</strong> <span>tasks completed</span></p>
+    <progress value="{{ completed_tasks }}" max="{{ tasks|length }}" aria-labelledby="project-progress-title"></progress>
+  </section>
+  {% endif %}
+
+  {% if project.objectives %}<section class="card"><h2>Goals and objectives</h2><p>{{ project.objectives|linebreaksbr }}</p></section>{% endif %}
+  <section>
+    <div class="section-head"><h2>Project team</h2></div>
+    <p class="meta"><span>Lead:</span> {% if project.leader %}{{ project.leader.user.get_full_name|default:project.leader.user.username }}{% else %}<span>Not assigned</span>{% endif %}</p>
+    <p class="meta">{% for member in project.members.all %}{{ member.user.get_full_name|default:member.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}No members assigned{% endfor %}</p>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Team task list</h2>
+      {% if can_edit %}<a class="button button-outline" href="#add-task">Add a task</a>{% endif %}
+    </div>
+    <div class="stack">
+      {% for task in tasks %}
+      <article class="card task-card" id="task-{{ task.id }}">
+        <div class="toolbar task-card-row">
+          <div class="task-card-heading">
+            <span class="badge{% if task.status == 'done' %} badge-approved{% endif %}">{{ task.get_status_display }}</span>
+            <span class="badge">{{ task.get_priority_display }} priority</span>
+            <h3 id="task-title-{{ task.id }}">{{ task.title }}</h3>
+            {% if task.description %}<p>{{ task.description|linebreaksbr }}</p>{% endif %}
+            <p class="meta">Assigned: {% for member in task.assignees.all %}{{ member.user.get_full_name|default:member.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}Unassigned{% endfor %}{% if task.due_date %} · Due {{ task.due_date|date:'d M Y' }}{% endif %}</p>
+          </div>
+          {% if can_edit or member in task.assignees.all %}
+          <form method="post" class="toolbar task-status-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="status">
+            <input type="hidden" name="task_id" value="{{ task.id }}">
+            <label class="sr-only" id="task-status-label-{{ task.id }}" for="task-status-{{ task.id }}">Status</label>
+            <select name="status" id="task-status-{{ task.id }}" aria-labelledby="task-status-label-{{ task.id }} task-title-{{ task.id }}">
+              {% for value,label in task.STATUS_CHOICES %}<option value="{{ value }}"{% if task.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <button class="button button-small">Update</button>
+          </form>
+          {% endif %}
+        </div>
+      </article>
+      {% empty %}<div class="empty">No tasks yet.</div>{% endfor %}
+    </div>
+  </section>
+
+  {% if can_edit %}
+  <section class="card form-card add-task-panel" id="add-task">
+    <h2>Add a task</h2>
+    <form method="post">
+      {% csrf_token %}
+      {% if task_form.errors %}<p class="notice notice-error form-error-summary" role="alert" tabindex="-1">Check the fields below and try again.</p>{% endif %}
+      {{ task_form.as_p }}
+      <button class="button button-glow">Assign task</button>
+    </form>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

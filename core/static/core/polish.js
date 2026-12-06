@@ -1,4 +1,4 @@
-/* Orionex mobile polish: PWA registration, offline pass, count-up numbers, small mobile conveniences. */
+/* Orionex mobile polish: PWA registration, offline pass, and progressive interactions. */
 (() => {
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const lang = () => (document.documentElement.lang === 'fr' ? 'fr' : 'en');
@@ -41,6 +41,9 @@
       });
     }
 
+    const formFeedback = document.getElementById('form-feedback');
+    const errorSummary = document.querySelector('.form-error-summary');
+    errorSummary?.focus();
     const submittingForms = new Map();
     document.addEventListener('submit', (event) => {
       const form = event.target;
@@ -61,6 +64,7 @@
       // Keep the button enabled for native form serialization, including its name and value.
       button.setAttribute('aria-disabled', 'true');
       button.classList.add('is-submitting');
+      formFeedback.textContent = t('Submitting…', 'Envoi en cours…');
     });
 
     window.addEventListener('pageshow', (event) => {
@@ -71,6 +75,7 @@
         button.classList.remove('is-submitting');
       }
       submittingForms.clear();
+      formFeedback.textContent = '';
     });
 
     document.querySelectorAll('form[data-background-post]').forEach((form) => {
@@ -174,28 +179,59 @@
       }
     });
 
-    /* Numbers count up when they scroll into view. */
-    if (!reduceMotion && 'IntersectionObserver' in window) {
-      const targets = [...document.querySelectorAll('.stat strong, .dashboard-stat strong')].filter((el) => /^\d{1,6}$/.test(el.textContent.trim()));
-      const io = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          io.unobserve(entry.target);
-          const el = entry.target;
-          const end = parseInt(el.textContent.trim(), 10);
-          if (end < 2) return;
-          const start = performance.now();
-          const duration = 900;
-          const tick = (now) => {
-            const p = Math.min(1, (now - start) / duration);
-            el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3)));
-            if (p < 1) requestAnimationFrame(tick);
-          };
-          el.textContent = '0';
-          requestAnimationFrame(tick);
+    /* Animate public content once, with its final values already in the DOM. */
+    if (!reduceMotion && 'IntersectionObserver' in window && 'animate' in Element.prototype) {
+      const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const styles = getComputedStyle(document.documentElement);
+      const easing = styles.getPropertyValue('--ease-out').trim();
+      const duration = parseFloat(styles.getPropertyValue('--motion-section'));
+      const active = new Set();
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(({ target, isIntersecting }) => {
+          if (!isIntersecting) return;
+          observer.unobserve(target);
+          if (motion.matches) return;
+          const items = [...target.children].filter((child) => child.matches('.card, .stat')).slice(0, 6);
+          items.forEach((item, index) => {
+            if (item.matches(':focus-within')) return;
+            const stats = item.classList.contains('stat');
+            const animation = item.animate([
+              { opacity: stats ? 1 : .84, transform: stats ? 'scale(.98)' : 'translateY(8px)' },
+              { opacity: 1, transform: 'none' },
+            ], { duration, delay: Math.min(index, 4) * 38, easing });
+            active.add(animation);
+            animation.finished.then(() => active.delete(animation), () => active.delete(animation));
+          });
         });
-      }, { threshold: 0.6 });
-      targets.forEach((el) => io.observe(el));
+      }, { threshold: .22 });
+      document.querySelectorAll('body:not(.workspace-app) [data-stagger], .landing-page .stat-strip')
+        .forEach((group) => observer.observe(group));
+      motion.addEventListener('change', () => {
+        if (motion.matches) active.forEach((animation) => animation.cancel());
+      });
+    }
+
+    const heroArt = document.querySelector('.hero-visual');
+    if (heroArt) {
+      const allowParallax = window.matchMedia('(prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)');
+      const hero = heroArt.closest('.hero');
+      let frame;
+      const resetParallax = () => {
+        cancelAnimationFrame(frame);
+        heroArt.style.removeProperty('--hero-shift-x');
+        heroArt.style.removeProperty('--hero-shift-y');
+      };
+      hero.addEventListener('pointermove', (event) => {
+        if (!allowParallax.matches || event.pointerType !== 'mouse') return;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          const rect = hero.getBoundingClientRect();
+          heroArt.style.setProperty('--hero-shift-x', `${(event.clientX - rect.left) / rect.width * 14 - 7}px`);
+          heroArt.style.setProperty('--hero-shift-y', `${(event.clientY - rect.top) / rect.height * 10 - 5}px`);
+        });
+      }, { passive: true });
+      hero.addEventListener('pointerleave', resetParallax);
+      allowParallax.addEventListener('change', resetParallax);
     }
 
     /* Show/hide password. */
@@ -306,7 +342,5 @@
       }
     }
 
-    /* A short buzz on success messages (supported browsers only). */
-    if (navigator.vibrate && document.querySelector('.toast-success')) navigator.vibrate(18);
   });
 })();
