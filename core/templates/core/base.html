@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="{% static 'core/site.css' %}?v=glass-cards-1">
   <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=orbit-mobile-contrast-1">
   <script defer src="{% static 'core/polish.js' %}?v=main-ux-1"></script>
-  <script defer src="{% static 'core/language.js' %}?v=main-ux-1"></script>
+  <script defer src="{% static 'core/language.js' %}?v=explore-groups-1"></script>
   {% block head %}{% endblock %}
 </head>
 <body{% if user.is_authenticated %} class="workspace-app"{% endif %}>
@@ -65,7 +65,18 @@
           <a href="/settings/" class="nav-item {% if request.path == '/settings/' %}active{% endif %}">Settings</a>
         {% else %}
           <a href="/activities/" class="nav-item{% if request.path == '/activities/' %} active{% endif %}"{% if request.path == '/activities/' %} aria-current="page"{% endif %}>Events</a>
-          <details class="nav-menu"><summary>Explore</summary><div class="nav-dropdown nav-dropdown-right"><a href="/about/">About Orionex</a><a href="/team/">Our team</a><a href="/projects/showcase/">Project showcase</a><a href="/partners/">Partners</a><a href="{% url 'gallery' %}">Community gallery</a></div></details>
+          <details class="nav-menu">
+            <summary>Explore</summary>
+            <div class="nav-dropdown nav-dropdown-right">
+              <span class="nav-dropdown-label">The club</span>
+              <a href="/about/">About Orionex</a>
+              <a href="/team/">Our team</a>
+              <a href="/partners/">Partners</a>
+              <span class="nav-dropdown-label">Club activity</span>
+              <a href="/projects/showcase/">Project showcase</a>
+              <a href="{% url 'gallery' %}">Community gallery</a>
+            </div>
+          </details>
           <a href="/apply/" class="nav-item"{% if request.path == "/apply/" %} aria-current="page"{% endif %}>Join Orionex</a>
           <a href="/login/" class="nav-cta"{% if request.path == "/login/" %} aria-current="page"{% endif %}>Member sign in</a>
         {% endif %}

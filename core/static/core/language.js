@@ -1,5 +1,7 @@
 (() => {
   const translations = {
+    "The club":"Le club",
+    "Club activity":"Activités du club",
     "Task progress":"Progression des tâches",
     "tasks completed":"tâches terminées",
     "Task status updated.":"Le statut de la tâche a été mis à jour.",
