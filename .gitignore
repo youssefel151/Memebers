@@ -27,4 +27,10 @@ media/
 .vscode/
 .idea/
 Thumbs.db
+
+# Local browser testing
+/node_modules/
+/.e2e/
+/playwright-report/
+/test-results/
 Desktop.ini

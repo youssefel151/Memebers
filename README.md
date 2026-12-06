@@ -64,6 +64,41 @@ as part of deployment. Schedule `python manage.py clearratelimits` and
 To import a workbook, run `python manage.py import_members <path-to-workbook>`.
 Newly imported members can use the password reset form to set their password.
 
+## Browser tests
+
+With the project's Python dependencies installed and Node.js available, run
+these commands from the repository root:
+
+```powershell
+npm.cmd ci
+npm.cmd run test:e2e:install
+npm.cmd run test:e2e
+```
+
+On macOS or Linux, use `npm` in place of `npm.cmd`. The install command downloads
+Chromium, Firefox and WebKit for the locked Playwright version. To run one
+engine, use `npm run test:e2e -- --project=firefox`.
+
+Playwright starts a Django server at `http://127.0.0.1:8765` and shuts it down
+after the run. Each invocation migrates a fresh in-memory SQLite database and
+loads the synthetic member, administrator and open event defined in
+[`e2e/fixtures.json`](e2e/fixtures.json). The test server ignores inherited
+database URLs and uses in-memory mail and upload storage. It refuses to reuse
+an existing server. If the port is occupied, set `ORIONEX_E2E_PORT` to an unused
+local port. The launcher looks for Python in `.venv`, then `venv`, then on
+`PATH`. Set `ORIONEX_E2E_PYTHON` to override that selection.
+
+The HTML report is written to `playwright-report/`. Open it with
+`npm run test:e2e:report`. Failed tests retain a screenshot and trace in
+`test-results/`, also linked from the report.
+
+Run `npm run test:e2e:public` for the inventory-based public-site suite,
+including the separate empty-event, single-event and maintenance fixture runs. It writes HTML
+and JSON reports, screenshots and traces under `.e2e/`. The tests use synthetic
+links, media and email, and simulate the external font stylesheet response.
+Run `node e2e/write-public-report.cjs` after the suite to refresh the combined
+Markdown report.
+
 ## Temporary maintenance
 
 Maintenance is off by default. Set `ORIONEX_MAINTENANCE_MODE=true` and

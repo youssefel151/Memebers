@@ -1,0 +1,19 @@
+{
+  "eventTitle": "Playwright Community Meetup",
+  "accounts": [
+    {
+      "email": "member@orionex.example.test",
+      "password": "OnlyForLocalPlaywright-Member47!",
+      "firstName": "Playwright",
+      "lastName": "Member",
+      "admin": false
+    },
+    {
+      "email": "admin@orionex.example.test",
+      "password": "OnlyForLocalPlaywright-Admin63!",
+      "firstName": "Playwright",
+      "lastName": "Admin",
+      "admin": true
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "orionex-browser-tests",
+  "private": true,
+  "scripts": {
+    "test:e2e:install": "node e2e/playwright.cjs install chromium firefox webkit",
+    "test:e2e": "node e2e/playwright.cjs test",
+    "test:e2e:public": "node e2e/run-public.cjs",
+    "test:e2e:report": "node e2e/playwright.cjs show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
