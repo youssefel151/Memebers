@@ -33,7 +33,7 @@ if DJANGO_ENV not in {'development', 'production'}:
     raise ImproperlyConfigured('Set DJANGO_ENV to development or production.')
 PRODUCTION = DJANGO_ENV == 'production' or VERCEL_DEPLOYMENT
 ORIONEX_MAINTENANCE_MODE = os.environ.get(
-    'ORIONEX_MAINTENANCE_MODE', 'true' if PRODUCTION else 'false',
+    'ORIONEX_MAINTENANCE_MODE', 'false',
 ).strip().lower() == 'true'
 DEBUG = not PRODUCTION and os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '').strip()
