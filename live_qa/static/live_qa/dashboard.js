@@ -5,7 +5,8 @@
   let snapshot = JSON.parse(snapshotElement.textContent);
   snapshotElement.remove();
   const copies = JSON.parse(document.getElementById("ql-copy").textContent);
-  const text = key => (copies[document.documentElement.lang] || copies.en)[key];
+  const language = root.dataset.language;
+  const text = key => (copies[language] || copies.en)[key];
   const filters = find("[data-filters]");
   const list = find("[data-question-list]");
   const spotlight = find("[data-selected-question]");
@@ -59,6 +60,19 @@
     return button;
   }
 
+  function actionMenu(actions) {
+    const menu = document.createElement("details");
+    menu.className = "ql-menu";
+    const summary = document.createElement("summary");
+    summary.className = "ql-action";
+    summary.textContent = text("more_actions");
+    const items = document.createElement("div");
+    items.className = "ql-menu-items";
+    items.append(...actions);
+    menu.append(summary, items);
+    return menu;
+  }
+
   function confirmAction(key) {
     const message = text(`confirm_${key}`);
     if (!message) return Promise.resolve(true);
@@ -92,7 +106,7 @@
     writing = true;
     stopPolling();
     const controls = new Set([button, ...root.querySelectorAll(
-      "[data-question-actions] button, [data-session-actions] button, [data-assignments] button, [data-grant] button",
+      "[data-question-actions] button, [data-session-start] button, [data-session-actions] button, [data-assignments] button, [data-grant] button",
     )]);
     const disabled = [...controls].filter(control => !control.disabled);
     disabled.forEach(control => { control.disabled = true; });
@@ -112,6 +126,13 @@
         const problem = await response.json();
         showNotice(problem.code === "selection_conflict" ? "selection_conflict" : "conflict", true);
       } else {
+        if (response.ok) {
+          const menu = button.closest(".ql-menu");
+          if (menu?.open) {
+            menu.open = false;
+            menu.querySelector("summary").focus();
+          }
+        }
         showNotice(response.ok ? "saved" : "failure", !response.ok);
       }
     } catch {
@@ -144,14 +165,23 @@
     if (sessionActionsKey === session.status) return;
     sessionActionsKey = session.status;
     const transitions = dashboardRole === "lead" ? sessionTransitions[session.status] : [];
-    find("[data-session-actions]").replaceChildren(...transitions.map(state => {
-      const key = `set_${state}`;
-      return actionButton(key, async event => {
-        const button = event.currentTarget;
+    const start = find("[data-session-start]");
+    const controls = find("[data-session-actions]");
+    const canStart = transitions.includes("open");
+    start.replaceChildren();
+    controls?.replaceChildren();
+    start.hidden = !canStart;
+    find("[data-projection]").classList.toggle("ql-primary", !canStart);
+    if (controls) controls.hidden = !transitions.some(state => state !== "open");
+    for (const state of transitions) {
+      const key = session.status === "paused" && state === "open" ? "resume" : `set_${state}`;
+      const button = actionButton(key, async event => {
+        const trigger = event.currentTarget;
         if (writing || lostAccess || !await confirmAction(key)) return;
-        write("status/", { expected_status: session.status, status: state }, button);
+        write("status/", { expected_status: session.status, status: state }, trigger);
       }, state === "open" ? "ql-primary" : "");
-    }));
+      (state === "open" ? start : controls).append(button);
+    }
   }
 
   function updateQuestion(card, question, focus = false) {
@@ -165,14 +195,21 @@
     setText(card.querySelector("[data-question-text]"), question.content);
     const time = card.querySelector("time");
     time.dateTime = question.submitted_at;
-    setText(time, new Intl.DateTimeFormat(document.documentElement.lang, {
+    setText(time, new Intl.DateTimeFormat(language, {
       dateStyle: "medium", timeStyle: "short", timeZone: root.dataset.zone,
     }).format(new Date(question.submitted_at)));
     const actions = focus ? question.actions.filter(action => action === "answer" || action === "unselect") : question.actions;
-    card.querySelector("[data-question-actions]").replaceChildren(...actions.map(action =>
-      actionButton(action, event => moderate(question, action, event.currentTarget),
-        ["publish", "answer", "restore"].includes(action) ? "ql-primary" : "")
-    ));
+    const main = [];
+    const more = [];
+    for (const action of actions) {
+      const secondary = action === "archive" || action === "reject";
+      const button = actionButton(action, event => moderate(question, action, event.currentTarget),
+        !secondary && action !== "unselect" ? "ql-primary" : "");
+      (secondary ? more : main).push(button);
+    }
+    if (more.length && main.length) main.push(actionMenu(more));
+    else main.push(...more);
+    card.querySelector("[data-question-actions]").replaceChildren(...main);
   }
 
   function createCard(question, focus = false) {
@@ -205,16 +242,16 @@
       if (card !== position) list.insertBefore(card, position);
       position = card.nextElementSibling;
     }
-    find("[data-empty]").hidden = cards.size !== 0;
+    const empty = find("[data-empty]");
+    empty.hidden = cards.size !== 0;
+    setText(empty, text(data.counts.total ? "empty" : "no_questions"));
     if (newTotal > 0) {
-      arrivals.hidden = false;
       setText(arrivals, newTotal === 1 ? text("new_one") : text("new_many").replace("{count}", newTotal));
       clearTimeout(arrivalTimer);
-      arrivalTimer = setTimeout(() => { arrivals.hidden = true; }, 7000);
+      arrivalTimer = setTimeout(() => { setText(arrivals, ""); }, 7000);
     }
     const active = data.selected_question;
-    find("[data-focus-empty]").hidden = Boolean(active);
-    find("[data-spotlight]").classList.toggle("ql-focus-active", Boolean(active));
+    find("[data-spotlight]").hidden = !active;
     if (!active) {
       spotlight.replaceChildren();
       selectedCard = null;
@@ -255,7 +292,7 @@
   function render(data, previous) {
     renderSession(data.session);
     for (const counter of root.querySelectorAll("[data-counter]")) {
-      const value = new Intl.NumberFormat(document.documentElement.lang).format(data.counts[counter.dataset.counter]);
+      const value = new Intl.NumberFormat(language).format(data.counts[counter.dataset.counter]);
       if (counter.textContent !== value) {
         counter.textContent = value;
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -359,6 +396,19 @@
     });
   }
   find("[data-refresh]").addEventListener("click", refresh);
+  document.addEventListener("click", event => {
+    for (const menu of root.querySelectorAll(".ql-menu[open]")) {
+      if (!menu.contains(event.target)) menu.open = false;
+    }
+  });
+  root.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || modal.open) return;
+    const menu = event.target.closest(".ql-menu[open]");
+    if (menu) {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    }
+  });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stopPolling(); else refresh(); });
   window.addEventListener("online", refresh);
   window.addEventListener("offline", () => { stopPolling(); if (!lostAccess) setConnection("offline"); });

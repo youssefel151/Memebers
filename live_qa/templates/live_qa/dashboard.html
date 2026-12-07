@@ -1,9 +1,9 @@
 {% extends "live_qa/dashboard_base.html" %}
 {% block body %}
 <main class="page ql-page">
-  <header class="ql-banner">
-    <div>
-      <span class="ql-brand">ORIONEX LIVE</span>
+  <header class="ql-page-head">
+    <div class="ql-heading">
+      <span class="ql-event">ORIONEX LIVE</span>
       <h1>{{ labels.sessions }}</h1>
     </div>
     {% if can_create %}<a class="ql-action ql-primary" href="{% url 'live_qa:dashboard_create' %}">{{ labels.create }} <span aria-hidden="true">+</span></a>{% endif %}
@@ -19,9 +19,14 @@
         </div>
         <h2 translate="no" dir="auto">{{ session.title }}</h2>
         <div class="ql-actions">
-          <a class="ql-action ql-primary" href="{% url 'live_qa:workspace' session.pk %}">{{ labels.manage }} <span aria-hidden="true">→</span></a>
-          <a class="ql-action" href="{% url 'live_qa:present' session.pk %}">{{ labels.projection }}</a>
-          <a class="ql-action" href="{% url 'live_qa:qr_download' session.pk %}">{{ labels.download }}</a>
+          <a class="ql-action" href="{% url 'live_qa:workspace' session.pk %}">{{ labels.manage }} <span aria-hidden="true">→</span></a>
+          <details class="ql-menu">
+            <summary class="ql-action">{{ labels.qr_code }}</summary>
+            <div class="ql-menu-items">
+              <a class="ql-action" href="{% url 'live_qa:present' session.pk %}">{{ labels.projection }}</a>
+              <a class="ql-action" href="{% url 'live_qa:qr_download' session.pk %}" download>{{ labels.download }}</a>
+            </div>
+          </details>
         </div>
       </li>
     {% empty %}

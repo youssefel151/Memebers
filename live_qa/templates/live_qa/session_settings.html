@@ -2,11 +2,10 @@
 {% block body %}
 <main class="page ql-page ql-settings">
   <a class="ql-back" href="{% if session %}{% url 'live_qa:workspace' session.pk %}{% else %}{% url 'live_qa:dashboard' %}{% endif %}"><span aria-hidden="true">←</span> {% if session %}{{ labels.inbox }}{% else %}{{ labels.back }}{% endif %}</a>
-  <header class="ql-banner">
-    <div>
-      <span class="ql-brand">ORIONEX LIVE</span>
+  <header class="ql-page-head">
+    <div class="ql-heading">
       <h1>{% if session %}{{ labels.edit }}{% else %}{{ labels.create }}{% endif %}</h1>
-      {% if session %}<p translate="no" dir="auto">{{ session.title }}</p>{% endif %}
+      {% if session %}<p class="ql-event" translate="no" dir="auto">{{ session.title }}</p>{% endif %}
     </div>
   </header>
   <form method="post" class="ql-panel ql-settings-form">
@@ -14,14 +13,26 @@
     {% for field in form.hidden_fields %}{{ field }}{% if field.errors %}<div role="alert">{{ field.errors }}</div>{% endif %}{% endfor %}
     {% if form.non_field_errors %}<div class="ql-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
     <div class="ql-fields">
-      {% for field in form.visible_fields %}
-        <div class="ql-field{% if field.name == 'description' %} ql-field-wide{% endif %}">
+      {% for field in basic_fields %}
+        <div class="ql-field">
           {{ field.label_tag }}{{ field }}
           {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
           {% if field.errors %}<div role="alert">{{ field.errors }}</div>{% endif %}
         </div>
       {% endfor %}
     </div>
+    <details class="ql-form-options"{% if open_options %} open{% endif %}>
+      <summary class="ql-detail-toggle">{{ labels.session_options }}</summary>
+      <div class="ql-fields">
+        {% for field in optional_fields %}
+          <div class="ql-field{% if field.name == 'description' %} ql-field-wide{% endif %}">
+            {{ field.label_tag }}{{ field }}
+            {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+            {% if field.errors %}<div role="alert">{{ field.errors }}</div>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </details>
     <button type="submit" class="ql-action ql-primary">{% if session %}{{ labels.save }}{% else %}{{ labels.create }}{% endif %}</button>
   </form>
 </main>

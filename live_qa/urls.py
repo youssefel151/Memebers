@@ -15,6 +15,7 @@ urlpatterns = [
     path("manage/live/dashboard/new/", dashboard_views.session_form, name="dashboard_create"),
     path("manage/live/dashboard/<int:session_id>/", dashboard_views.workspace, name="workspace"),
     path("manage/live/dashboard/<int:session_id>/settings/", dashboard_views.session_form, name="dashboard_edit"),
+    path("manage/live/dashboard/<int:session_id>/delete/", dashboard_views.session_delete, name="dashboard_delete"),
     path("manage/live/new/", views.session_create, name="session_create"),
     path("manage/live/<int:session_id>/", views.session_detail, name="session_detail"),
     path("manage/live/<int:session_id>/present/", projection_views.present, name="present"),

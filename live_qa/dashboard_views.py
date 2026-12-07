@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -17,7 +18,7 @@ from .access import can_create_session, can_open_dashboard, require_session_lead
 from .dashboard_copy import DASHBOARD_COPY
 from .forms import DashboardSessionForm
 from .inbox import PAGE_SIZE, read_inbox
-from .models import SessionRole
+from .models import QASession, SessionRole
 from .views import _staff_session_data, staff_endpoint
 
 
@@ -85,7 +86,35 @@ def session_form(request, session_id=None):
             status = 400
     else:
         form = DashboardSessionForm(instance=session)
-    return _render(request, "session_settings", status=status, form=form, session=session)
+    basic_fields = (form["title"], form["event_name"])
+    optional_fields = [field for field in form.visible_fields() if field not in basic_fields]
+    return _render(
+        request, "session_settings", status=status, form=form, session=session,
+        basic_fields=basic_fields, optional_fields=optional_fields,
+        open_options=any(field.errors for field in optional_fields),
+    )
+
+
+@staff_endpoint
+@require_http_methods(["GET", "HEAD", "POST"])
+@csrf_protect
+def session_delete(request, session_id):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    status = 200
+    if request.method == "POST":
+        try:
+            services.delete_session(session_id, request.user)
+        except services.Conflict:
+            status = 409
+        else:
+            messages.success(request, DASHBOARD_COPY[request_language(request)]["session_deleted"])
+            return HttpResponseRedirect(reverse("live_qa:dashboard"), status=303)
+    session = get_object_or_404(QASession, pk=session_id)
+    return _render(
+        request, "session_delete", status=status, session=session,
+        can_delete=services.session_can_be_deleted(session),
+    )
 
 
 @staff_endpoint
