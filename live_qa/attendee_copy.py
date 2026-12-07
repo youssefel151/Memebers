@@ -3,7 +3,7 @@ from core.emailing import request_language
 
 COPY = {
     "en": {
-        "ask": "Ask a question", "feed": "Live questions", "language": "Language",
+        "ask": "Ask a question", "feed": "Live questions", "language": "Language", "home": "ORIONEX home",
         "skip": "Skip to content", "intro": "Join the discussion by sending the speakers a question.",
         "anonymous": "You can participate anonymously. Approved questions may appear publicly. Leave out details that identify you.",
         "privacy": "Privacy policy", "submit": "Send question", "sending": "Sending…",
@@ -30,7 +30,7 @@ COPY = {
         "scheduled_hint": "You’ll be able to ask a question when this session opens.",
         "unavailable_hint": "This session is currently unavailable.",
         "connecting": "Connecting", "connected": "Live connection", "reconnecting": "Reconnecting",
-        "offline": "You’re offline", "published": "Public questions",
+        "offline": "You’re offline",
         "unanswered": "Waiting for an answer", "selected": "Selected", "answered_status": "Answered",
         "empty": "No public questions yet",
         "empty_hint": "Questions appear here once they’re published.",
@@ -40,7 +40,7 @@ COPY = {
         "new_many": "{count} new questions available.",
     },
     "fr": {
-        "ask": "Poser une question", "feed": "Questions en direct", "language": "Langue",
+        "ask": "Poser une question", "feed": "Questions en direct", "language": "Langue", "home": "Accueil ORIONEX",
         "skip": "Aller au contenu", "intro": "Participez à la discussion en envoyant une question aux intervenants.",
         "anonymous": "Votre participation est anonyme. Les questions approuvées peuvent être publiées. Évitez les informations permettant de vous identifier.",
         "privacy": "Politique de confidentialité", "submit": "Envoyer la question", "sending": "Envoi en cours…",
@@ -67,7 +67,7 @@ COPY = {
         "scheduled_hint": "Vous pourrez poser votre question dès l’ouverture de la session.",
         "unavailable_hint": "Cette session est actuellement indisponible.",
         "connecting": "Connexion en cours", "connected": "Connecté en direct", "reconnecting": "Reconnexion en cours",
-        "offline": "Vous êtes hors ligne", "published": "Questions publiques",
+        "offline": "Vous êtes hors ligne",
         "unanswered": "En attente de réponse", "selected": "Sélectionnée", "answered_status": "Répondue",
         "empty": "Aucune question publique pour le moment",
         "empty_hint": "Les questions s’affichent ici dès leur publication.",

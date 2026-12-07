@@ -118,6 +118,7 @@ class AttendeeTests(TestCase):
         page = self.client.get(self.ask + "?lang=fr")
         self.assertContains(page, '<html lang="fr"', html=False)
         self.assertContains(page, "Poser une question")
+        self.assertContains(page, 'class="live-brand" href="https://orionex-club.vercel.app/" aria-label="Accueil ORIONEX"')
         self.assertEqual(page.cookies["orionex-language"].value, "fr")
         self.assertContains(self.client.get(self.feed), "Aucune question publique")
         self.assertContains(self.client.get(self.feed + "?lang=en"), "No public questions yet")
@@ -151,6 +152,7 @@ class AttendeeTests(TestCase):
         for key in ("submission_key", "moderation_status", "created_by", "Private", "Foreign question"):
             self.assertNotContains(response, key)
         page = self.client.get(self.feed)
+        self.assertNotContains(page, 'data-count="published"')
         self.assertNotContains(page, 'class="live-feed-hero"')
         self.assertContains(page, '<h1 id="live-feed-title" data-copy="feed" tabindex="-1">Live questions</h1>', html=True)
         self.assertContains(page, "&lt;b&gt;Literal question&lt;/b&gt;")

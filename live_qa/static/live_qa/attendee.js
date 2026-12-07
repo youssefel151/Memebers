@@ -289,7 +289,6 @@
   let dateFormat;
   let numberFormat;
   const cards = new Map(Array.from(list.children, node => [node.dataset.questionId, node]));
-  const counters = new Map(Array.from(feed.querySelectorAll("[data-count]"), node => [node.dataset.count, node]));
   let latestSnapshot;
   let waiting = 0;
   let feedUnavailable = false;
@@ -376,16 +375,6 @@
     publicFeedVisible = snapshot.session.public_questions_visible;
     setText(emptyTitle, publicFeedVisible ? copy.empty : copy.hidden);
     emptyHint.hidden = !publicFeedVisible;
-    for (const [key, counter] of counters) {
-      const value = numberFormat.format(snapshot.counts[key]);
-      if (counter.textContent !== value) {
-        counter.getAnimations?.().forEach(animation => animation.cancel());
-        counter.textContent = value;
-        if (!reducedMotion.matches) {
-          counter.animate?.([{ opacity: 0.5 }, { opacity: 1 }], { duration: 230 });
-        }
-      }
-    }
     setText(ask.querySelector("[data-event]"), snapshot.session.event_name);
     setText(ask.querySelector("[data-title]"), snapshot.session.title);
     const description = ask.querySelector("[data-description]");
@@ -412,7 +401,6 @@
       empty.hidden = false;
       setText(emptyTitle, copy.unavailable);
       emptyHint.hidden = true;
-      for (const counter of counters.values()) counter.textContent = "–";
       updateAvailability("unavailable");
     },
     connection: setConnection,
@@ -470,10 +458,6 @@
     showWaiting(waiting);
     setText(emptyTitle, feedUnavailable ? copy.unavailable : (publicFeedVisible ? copy.empty : copy.hidden));
     for (const card of cards.values()) localizeCard(card);
-    for (const counter of counters.values()) {
-      const value = latestSnapshot?.counts[counter.dataset.count];
-      if (value !== undefined) setText(counter, numberFormat.format(value));
-    }
     if (persist) window.scrollTo(0, scrollTop);
   }
 
