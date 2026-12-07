@@ -8,12 +8,20 @@
   const urls = Object.fromEntries(tabs.map(link => [link.dataset.viewLink, link.pathname]));
   const scrollPositions = { ask: 0, feed: 0 };
   const receiptKey = `orionex-live:${app.dataset.receiptUrl}`;
-  const receipt = app.querySelector("[data-receipt]");
-  const receiptState = receipt.querySelector("[data-receipt-state]");
+  const notification = document.querySelector("[data-notification]");
+  const notificationTitle = notification.querySelector("[data-notification-title]");
+  const notificationDetail = notification.querySelector("[data-notification-detail]");
+  const notificationCheck = notification.querySelector("[data-notification-check]");
+  const notificationAnnouncer = document.querySelector("[data-notification-announcer]");
   const confirmation = ask.querySelector("[data-success]");
-  let authorState;
-  let trackReceipt = confirmation.hasAttribute("data-confirmation");
-  try { trackReceipt ||= sessionStorage.getItem(receiptKey) === "1"; } catch {}
+  const legacyConfirmation = confirmation.hasAttribute("data-confirmation");
+  let lastReceiptState;
+  let trackReceipt = legacyConfirmation;
+  try {
+    const saved = sessionStorage.getItem(receiptKey);
+    trackReceipt ||= saved === "1" || Boolean(copies.en[`author_${saved}`]);
+    if (!legacyConfirmation && copies.en[`author_${saved}`]) lastReceiptState = saved;
+  } catch {}
   let view = app.dataset.view;
   let browserReady = view === "ask";
   let language = document.documentElement.lang;
@@ -23,6 +31,8 @@
   let publicFeedVisible = app.dataset.visibility === "true";
   let successTimer;
   let viewAnimation;
+  let notificationTimer;
+  let currentNotice;
 
   function setAvailability(root, state) {
     const indicator = root.querySelector("[data-availability]");
@@ -165,10 +175,42 @@
     form.hidden = state !== "open";
   }
 
-  function showReceipt(state) {
-    authorState = state;
-    receipt.hidden = !state;
-    setText(receiptState, state ? copy[`author_${state}`] : "");
+  function renderNotification() {
+    if (!currentNotice) return;
+    const title = copy[currentNotice.title];
+    const detail = copy[`author_${currentNotice.state}`] || "";
+    setText(notificationTitle, title);
+    setText(notificationDetail, detail);
+    setText(notificationAnnouncer, detail ? `${title} ${detail}` : title);
+  }
+
+  function notify(title, state) {
+    clearTimeout(notificationTimer);
+    currentNotice = { title, state };
+    notificationCheck.hidden = title !== "received";
+    renderNotification();
+    notification.setAttribute("data-visible", "");
+    notificationTimer = setTimeout(() => {
+      currentNotice = null;
+      notification.removeAttribute("data-visible");
+      setText(notificationAnnouncer, "");
+    }, 5000);
+  }
+
+  function rememberReceipt(state) {
+    lastReceiptState = state;
+    try { sessionStorage.setItem(receiptKey, state); } catch {}
+  }
+
+  function updateReceipt(state) {
+    if (!copies.en[`author_${state}`] || lastReceiptState === state) return;
+    const previous = lastReceiptState;
+    rememberReceipt(state);
+    if (previous) notify("your_status", state);
+    else if (currentNotice?.title === "received") {
+      currentNotice.state = state;
+      renderNotification();
+    }
   }
 
   function dismissConfirmation() {
@@ -179,21 +221,11 @@
 
   function confirmSubmission(state) {
     trackReceipt = true;
-    try { sessionStorage.setItem(receiptKey, "1"); } catch {}
-    showReceipt(state);
-    receipt.querySelector("[data-receipt-confirmation]").hidden = false;
-    if (view === "feed") {
-      feedPoller.refresh();
-      receiptPoller.refresh();
-      return;
-    }
-    const detail = confirmation.querySelector("[data-success-detail]");
-    detail.dataset.copy = state === "pending" ? "moderated" : "unmoderated";
-    setText(detail, copy[detail.dataset.copy]);
-    formPanel.hidden = true;
-    confirmation.hidden = false;
-    confirmation.querySelector("h2").focus({ preventScroll: true });
-    successTimer = setTimeout(() => switchView("feed", "push"), reducedMotion.matches ? 300 : 1100);
+    rememberReceipt(state);
+    if (view === "feed") feedPoller.refresh();
+    else switchView("feed", "push");
+    notify("received", state);
+    receiptPoller.refresh();
   }
 
   form.addEventListener("submit", async event => {
@@ -269,11 +301,12 @@
 
   function setConnection(state) {
     connectionState = state;
+    const failed = state === "offline" || state === "reconnecting";
     for (const pill of app.querySelectorAll("[data-connection]")) {
       pill.dataset.connection = state;
+      if (pill.hasAttribute("data-connection-errors-only")) pill.hidden = !failed || !feedReady;
       setText(pill.querySelector("[data-connection-text]"), copy[state]);
     }
-    const failed = state === "offline" || state === "reconnecting";
     feedError.hidden = feedReady || !failed;
     skeleton.hidden = feedReady || failed;
     setText(feedError, copy[state === "offline" ? "feed_offline" : "feed_retry"]);
@@ -391,13 +424,13 @@
     connection: setConnection,
   });
   const receiptPoller = createPoller(app.dataset.receiptUrl, {
-    enabled: () => view === "feed" && trackReceipt,
+    enabled: () => trackReceipt,
     interval: 12000,
     credentials: "same-origin",
-    update: result => showReceipt(result.state),
+    update: result => updateReceipt(result.state),
     unavailable: () => {
       trackReceipt = false;
-      showReceipt(null);
+      lastReceiptState = null;
       try { sessionStorage.removeItem(receiptKey); } catch {}
     },
   });
@@ -433,7 +466,7 @@
     setSubmitting(submitting);
     setConnection(connectionState);
     updateAvailability(availability);
-    showReceipt(authorState);
+    renderNotification();
     showWaiting(waiting);
     setText(emptyTitle, feedUnavailable ? copy.unavailable : (publicFeedVisible ? copy.empty : copy.hidden));
     for (const card of cards.values()) localizeCard(card);
@@ -473,26 +506,24 @@
       if (!confirmation.hidden) dismissConfirmation();
       askPoller.suspend();
       feedPoller.refresh();
-      receiptPoller.refresh();
     } else {
       feedPoller.suspend();
-      receiptPoller.suspend();
       askPoller.refresh();
     }
   }
 
   document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    const action = event.target.closest("[data-view-link], [data-language-link], [data-refresh]");
+    const action = event.target.closest("[data-view-link], [data-language-link]");
     if (!action) return;
     event.preventDefault();
     if (action.dataset.viewLink) switchView(action.dataset.viewLink, "push");
-    else if (action.dataset.languageLink) {
+    else {
       setLanguage(action.dataset.languageLink, true);
       const url = new URL(location.href);
       url.searchParams.delete("lang");
       history.replaceState(history.state, "", url);
-    } else feedPoller.refresh();
+    }
   });
   history.scrollRestoration = "manual";
   window.addEventListener("popstate", () => switchView(location.pathname === urls.ask ? "ask" : "feed"));
@@ -508,13 +539,13 @@
 
   if (!navigator.onLine) connectionState = "offline";
   setLanguage(language, document.documentElement.hasAttribute("data-save-language"));
-  if (trackReceipt && confirmation.hasAttribute("data-confirmation")) {
-    receipt.querySelector("[data-receipt-confirmation]").hidden = false;
-    successTimer = setTimeout(() => switchView("feed", "replace"), reducedMotion.matches ? 300 : 1100);
+  if (legacyConfirmation) {
+    successTimer = setTimeout(() => {
+      switchView("feed", "replace");
+      notify("received", lastReceiptState);
+    }, reducedMotion.matches ? 300 : 1100);
   }
   if (view === "ask") askPoller.refresh();
-  else {
-    feedPoller.refresh();
-    receiptPoller.refresh();
-  }
+  else feedPoller.refresh();
+  if (trackReceipt) receiptPoller.refresh();
 })();

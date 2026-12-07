@@ -37,6 +37,14 @@
     {% include "live_qa/ask.html" %}
     {% include "live_qa/feed.html" %}
   </main>
+  <div class="live-notification" data-notification aria-hidden="true">
+    <svg class="live-notification-check" data-notification-check viewBox="0 0 24 24" hidden><path d="m5 12 4 4L19 6"/></svg>
+    <div>
+      <strong data-notification-title></strong>
+      <p data-notification-detail></p>
+    </div>
+  </div>
+  <p class="live-visually-hidden" role="status" aria-atomic="true" data-notification-announcer></p>
   {{ attendee_copy|json_script:"attendee-copy" }}
 </body>
 </html>

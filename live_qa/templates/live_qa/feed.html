@@ -6,24 +6,18 @@
         <h1 id="live-feed-title" data-copy="feed" tabindex="-1">{{ copy.feed }}</h1>
         <div class="live-feed-status">
           {% include "live_qa/attendee_availability.html" %}
-          <span class="live-connection" data-connection="connecting" role="status">
+          <span class="live-connection" data-connection="connecting" data-connection-errors-only role="status" hidden>
             <span class="live-dot" aria-hidden="true"></span><span data-connection-text>{{ copy.connecting }}</span>
           </span>
         </div>
       </div>
       <dl class="live-metrics">
         <div><dt data-copy="published">{{ copy.published }}</dt><dd data-count="published">{% if snapshot %}{{ snapshot.counts.published }}{% else %}–{% endif %}</dd></div>
-        <div><dt data-copy="answered">{{ copy.answered }}</dt><dd data-count="answered">{% if snapshot %}{{ snapshot.counts.answered }}{% else %}–{% endif %}</dd></div>
       </dl>
     </header>
     <p class="live-state-note" data-state-note{% if session.accepting_questions %} hidden{% endif %}>
       {% if session.availability == "paused" %}{{ copy.paused_hint }}{% elif session.availability == "scheduled" %}{{ copy.scheduled_hint }}{% else %}{{ copy.closed_hint }}{% endif %}
     </p>
-    <section class="live-panel live-receipt" data-receipt aria-labelledby="live-receipt-title" hidden>
-      <h2 id="live-receipt-title" data-copy="your_status">{{ copy.your_status }}</h2>
-      <p data-receipt-confirmation data-copy="received" hidden>{{ copy.received }}</p>
-      <p data-receipt-state role="status"></p>
-    </section>
     <div class="live-new-tray">
       <button type="button" class="live-new" data-show-new hidden>
         <span aria-hidden="true">↑</span> <span data-copy="show_new">{{ copy.show_new }}</span> <span class="live-new-count" data-new-count></span>
@@ -46,5 +40,4 @@
       {% endfor %}
     </ul>
     <template data-card-template>{% include "live_qa/question_card.html" %}</template>
-    <a class="live-refresh" href="{% url 'live_qa:feed' session.id %}" data-refresh><span data-copy="refresh">{{ copy.refresh }}</span> <span aria-hidden="true">↻</span></a>
 </section>
