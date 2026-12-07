@@ -1,0 +1,235 @@
+:root {
+  color-scheme: dark;
+  font-family: "Manrope", "Segoe UI", system-ui, sans-serif;
+  background: #090b1b;
+  color: #f9f7ff;
+  font-synthesis: none;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+h1, p { margin: 0; }
+
+.projection-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, #161b35 0%, #0b0e22 52%, #080917 100%);
+}
+
+.projection-ambient::before,
+.projection-ambient::after {
+  position: absolute;
+  content: "";
+  inset: -15%;
+}
+
+.projection-ambient::before {
+  background:
+    radial-gradient(ellipse at 24% 35%, rgb(98 73 191 / .28), transparent 41%),
+    radial-gradient(ellipse at 79% 72%, rgb(42 113 170 / .22), transparent 40%),
+    radial-gradient(ellipse at 61% 10%, rgb(136 58 153 / .15), transparent 38%);
+  animation: ambient-drift 34s ease-in-out infinite alternate;
+}
+
+.projection-ambient::after {
+  inset: 0;
+  background: url("../core/orionex-starfield.webp") center / cover no-repeat;
+  opacity: .17;
+}
+
+@keyframes ambient-drift {
+  from { transform: translate(-4%, -3%); }
+  to { transform: translate(5%, 4%); }
+}
+
+.projection {
+  --edge-x: clamp(18px, 4vw, 74px);
+  --edge-y: clamp(16px, 3.3svh, 38px);
+  --qr-size: min(47svh, 76vw, 680px);
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: clamp(12px, 2svh, 24px);
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: max(var(--edge-y), env(safe-area-inset-top)) max(var(--edge-x), env(safe-area-inset-right))
+    max(var(--edge-y), env(safe-area-inset-bottom)) max(var(--edge-x), env(safe-area-inset-left));
+}
+
+.projection-header,
+.projection-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 20px;
+  min-width: 0;
+}
+
+.projection-brands, .projection-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.projection-brand {
+  flex-shrink: 0;
+  font-size: clamp(.9rem, 1.35vw, 1.35rem);
+  font-weight: 750;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+
+.projection-brand img { width: clamp(30px, 3.25vw, 54px); height: auto; }
+.projection-brand-accent { color: #b6a3ff; }
+.projection-brand-live { color: #cfcae3; margin-inline-start: .35em; font-size: .59em; }
+
+.projection-partner {
+  display: flex;
+  align-items: center;
+  border-inline-start: 1px solid rgb(213 205 255 / .24);
+  padding-inline-start: 12px;
+}
+
+.projection-partner img {
+  display: block;
+  width: min(12vw, 120px);
+  height: clamp(24px, 4.2svh, 46px);
+  object-fit: contain;
+  object-position: left center;
+}
+
+.projection-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: .65em;
+  padding: .55em .9em;
+  border: 1px solid rgb(219 213 255 / .24);
+  border-radius: 999px;
+  background: #15182d;
+  color: #f4edff;
+  font-size: clamp(.78rem, 1.05vw, 1rem);
+  line-height: 1.25;
+  font-weight: 650;
+}
+
+.projection-indicator-dot {
+  flex: 0 0 .55em;
+  height: .55em;
+  border-radius: 50%;
+  background: #b5aecf;
+}
+
+[data-availability="open"] .projection-indicator-dot { background: #a7f4cc; box-shadow: 0 0 .8em #75dfaa; }
+[data-availability="paused"] .projection-indicator-dot { background: #ffdc9d; }
+
+.projection-stage {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: clamp(8px, 1.5svh, 18px);
+  min-width: 0;
+  text-align: center;
+}
+
+.projection-stage h1 {
+  font-size: clamp(2.25rem, min(5.55vw, 8svh), 7rem);
+  font-weight: 750;
+  letter-spacing: -.065em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.projection-instruction {
+  color: #ddd8f1;
+  font-size: clamp(1rem, min(2.3vw, 3.7svh), 2.1rem);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.projection-qr {
+  display: block;
+  width: var(--qr-size);
+  aspect-ratio: 1;
+  margin-block: clamp(5px, 1.55svh, 18px);
+  background: #fff;
+  box-shadow: 0 0 0 1px #fff, 0 0 4rem rgb(172 144 255 / .25);
+}
+
+.projection-qr img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.projection-invitation {
+  color: #d5caef;
+  font-size: clamp(.92rem, min(1.7vw, 3svh), 1.5rem);
+  line-height: 1.35;
+}
+
+.projection-session {
+  display: grid;
+  gap: .18em;
+  color: #d1cbe7;
+  font-size: clamp(.82rem, 1.1vw, 1rem);
+  overflow-wrap: anywhere;
+}
+
+.projection-session strong { color: #f5f0ff; font-weight: 650; }
+.projection-controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: end; }
+
+.projection-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  min-height: 44px;
+  padding: .55rem .85rem;
+  border: 1px solid #6a608b;
+  border-radius: 9px;
+  background: #17182e;
+  color: #f3edff;
+  font: 650 .85rem/1.25 "Manrope", "Segoe UI", system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.projection-action:not([hidden]):hover { background: #25213d; }
+.projection-action svg { flex-shrink: 0; }
+.projection-fullscreen { background: #282047; }
+.projection-action[hidden] { display: none; }
+.projection-action:focus-visible, .projection-qr:focus-visible { outline: 3px solid #d5c4ff; outline-offset: 5px; }
+
+.projection-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 620px) {
+  .projection { --qr-size: min(69vw, 38svh, 360px); }
+  .projection-header { display: grid; justify-items: start; }
+  .projection-brand, .projection-brands { gap: 8px; }
+  .projection-footer { flex-wrap: wrap; }
+  .projection-controls { justify-content: start; }
+}
+
+@media (max-height: 550px) and (min-width: 621px) {
+  .projection { --edge-y: 10px; --qr-size: min(38svh, 50vw); gap: 5px; }
+  .projection-stage { gap: 5px; }
+  .projection-stage h1 { font-size: clamp(1.5rem, 7svh, 3.5rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .projection-ambient::before { animation: none; }
+}

@@ -1,0 +1,8 @@
+{% extends "live_qa/dashboard_base.html" %}
+{% block body %}
+<main class="page ql-page">
+  <h1>{{ labels.inbox }}</h1>
+  <p role="status">{{ labels.session_error }}</p>
+  <a class="ql-action" href="{% url 'live_qa:dashboard' %}">{{ labels.back }}</a>
+</main>
+{% endblock %}

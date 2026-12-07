@@ -7,7 +7,6 @@ import secrets
 import csv
 from zoneinfo import ZoneInfo
 
-import qrcode
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
@@ -26,6 +25,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
+from live_qa.access import can_open_dashboard as can_open_live_dashboard
 from .models import Member, Event, Attendance, Announcement, Message, Guest, EventRegistration, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, BudgetEntry
 from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm, ProfileSettingsForm, SubmissionAgreementForm
 from .privacy import submission_acceptance
@@ -33,6 +33,7 @@ from .permissions import CAPABILITIES, capability_required, has_capability
 from .emailing import email_site_url, request_language
 from .application_access import application_access_level, applications_visible_to, pending_applications_count
 from .storage import VercelBlobStorageError
+from .qr import qr_png
 
 logger = logging.getLogger(__name__)
 security_logger = logging.getLogger("core.security")
@@ -49,10 +50,7 @@ def _parse_id(value):
 
 
 def _qr_png(text):
-    img = qrcode.make(str(text))
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    return HttpResponse(buf.getvalue(), content_type="image/png")
+    return HttpResponse(qr_png(text), content_type="image/png")
 
 
 def _email_link(request, path):
@@ -889,6 +887,7 @@ def home(request):
             "upcoming_event_count": upcoming_event_count,
             "dashboard_admin": any(has_capability(request.user, capability) for capability in MANAGEMENT_CAPABILITIES),
             "admin_summary": admin_summary,
+            "can_open_live_dashboard": can_open_live_dashboard(request.user),
         },
     )
 
@@ -899,6 +898,7 @@ def manage_home(request):
     if not allowed:
         raise PermissionDenied
     return render(request, "core/manage.html", {
+        "can_open_live_dashboard": can_open_live_dashboard(request.user),
         "upcoming_event_count": Event.objects.filter(date__gte=timezone.now()).count() if has_capability(request.user, "can_manage_events") else 0,
         "pending_guest_count": Guest.objects.filter(status="pending").count() if has_capability(request.user, "can_manage_guests") else 0,
         "pending_application_count": pending_applications_count(request.user),

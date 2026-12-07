@@ -1,0 +1,39 @@
+{% extends "live_qa/dashboard_base.html" %}
+{% block body %}
+<main class="page ql-page">
+  <header class="ql-banner">
+    <div>
+      <span class="ql-brand">ORIONEX LIVE</span>
+      <h1>{{ labels.sessions }}</h1>
+    </div>
+    {% if can_create %}<a class="ql-action ql-primary" href="{% url 'live_qa:dashboard_create' %}">{{ labels.create }} <span aria-hidden="true">+</span></a>{% endif %}
+  </header>
+  <ul class="ql-sessions">
+    {% for session, availability in rows %}
+      <li class="ql-panel ql-session-card">
+        <div class="ql-session-top">
+          <p class="ql-event" translate="no" dir="auto">{{ session.event_name }}</p>
+          <span class="ql-chip" data-state="{{ availability }}"><span class="ql-dot" aria-hidden="true"></span>
+            {% if availability == "open" %}{{ labels.open }}{% elif availability == "paused" %}{{ labels.paused }}{% elif availability == "closed" %}{{ labels.closed }}{% elif availability == "scheduled" %}{{ labels.scheduled }}{% else %}{{ labels.draft }}{% endif %}
+          </span>
+        </div>
+        <h2 translate="no" dir="auto">{{ session.title }}</h2>
+        <div class="ql-actions">
+          <a class="ql-action ql-primary" href="{% url 'live_qa:workspace' session.pk %}">{{ labels.manage }} <span aria-hidden="true">→</span></a>
+          <a class="ql-action" href="{% url 'live_qa:present' session.pk %}">{{ labels.projection }}</a>
+          <a class="ql-action" href="{% url 'live_qa:qr_download' session.pk %}">{{ labels.download }}</a>
+        </div>
+      </li>
+    {% empty %}
+      <li class="ql-panel ql-empty">{{ labels.empty_sessions }}</li>
+    {% endfor %}
+  </ul>
+  {% if page.has_other_pages %}
+    <nav class="ql-paging" aria-label="{{ labels.sessions }}">
+      {% if page.has_previous %}<a class="ql-action" href="?page={{ page.previous_page_number }}">{{ labels.previous }}</a>{% endif %}
+      <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="ql-action" href="?page={{ page.next_page_number }}">{{ labels.next }}</a>{% endif %}
+    </nav>
+  {% endif %}
+</main>
+{% endblock %}

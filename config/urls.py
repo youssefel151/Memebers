@@ -1,5 +1,5 @@
 from django.contrib.auth import views as auth_views
-from django.urls import path
+from django.urls import include, path
 from django.views.generic import RedirectView
 from core import privacy, pwa, views
 from core.auth_views import OrionexLoginView, OrionexPasswordResetView
@@ -7,6 +7,7 @@ from core.admin_site import admin_site
 from core.forms import OrionexAuthenticationForm
 
 urlpatterns = [
+    path('', include('live_qa.urls')),
     path('privacy/', privacy.privacy_policy, name='privacy_policy'),
     path('terms/', privacy.terms_of_use, name='terms_of_use'),
     path('privacy/request/', privacy.privacy_request, name='privacy_request'),

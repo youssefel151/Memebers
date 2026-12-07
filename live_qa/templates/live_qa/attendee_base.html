@@ -1,0 +1,38 @@
+{% load static %}
+<!doctype html>
+<html lang="{{ language }}"{% if explicit_language %} data-save-language{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0e20">
+  <title>{% block title %}{% endblock %} · ORIONEX Live</title>
+  <link rel="icon" href="{% static 'core/orionex-mark.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'live_qa/attendee.css' %}">
+  <script defer src="{% static 'live_qa/attendee.js' %}"></script>
+</head>
+<body>
+  <a class="live-skip" href="#live-content">{{ copy.skip }}</a>
+  <header class="live-top">
+    <div class="live-shell live-top-inner">
+      <a class="live-brand" href="{% url 'live_qa:feed' session.id %}">
+        <img src="{% static 'core/orionex-mark.svg' %}" alt="" width="38" height="38">
+        <span>ORION<span class="live-brand-accent">EX</span> <span class="live-brand-live">LIVE</span></span>
+      </a>
+      <nav class="live-nav" aria-label="ORIONEX Live">
+        <a href="{% url 'live_qa:ask' session.id %}"{% if request.resolver_match.url_name == 'ask' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16 4l4 4-9 9-5 1 1-5zM14 6l4 4"/></svg>{{ copy.ask }}
+        </a>
+        <a href="{% url 'live_qa:feed' session.id %}"{% if request.resolver_match.url_name == 'feed' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 16a2 2 0 0 1-2 2H9l-5 3V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zM8 9h8M8 13h5"/></svg>{{ copy.feed }}
+        </a>
+      </nav>
+      <nav class="live-language" aria-label="{{ copy.language }}">
+        <a href="?{% if submitted %}submitted=1&amp;{% endif %}lang=en" lang="en" hreflang="en" aria-label="English"{% if language == 'en' %} aria-current="true"{% endif %}>EN</a>
+        <a href="?{% if submitted %}submitted=1&amp;{% endif %}lang=fr" lang="fr" hreflang="fr" aria-label="Français"{% if language == 'fr' %} aria-current="true"{% endif %}>FR</a>
+      </nav>
+    </div>
+  </header>
+  {% block content %}{% endblock %}
+  {{ copy|json_script:"attendee-copy" }}
+</body>
+</html>
