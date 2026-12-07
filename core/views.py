@@ -286,7 +286,13 @@ def members_list(request):
             else:
                 member.public_team_visible = "public_team_visible" in request.POST
                 member.save(update_fields=["public_team_visible"])
-                messages.success(request, f"Public team visibility updated for {member}.")
+                status = member.public_team_status
+                if status == Member.PublicTeamStatus.AWAITING_OPT_IN:
+                    messages.info(request, "Visibility saved. The member can opt in from Settings.")
+                elif status == Member.PublicTeamStatus.DISABLED:
+                    messages.info(request, "Visibility saved. Disabled accounts stay hidden.")
+                else:
+                    messages.success(request, f"Public team visibility updated for {member}.")
             return redirect("members")
         if not has_capability(request.user, "can_manage_permissions"):
             raise PermissionDenied
