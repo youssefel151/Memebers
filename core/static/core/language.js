@@ -35,6 +35,13 @@
   };
 
   Object.assign(translations, {
+    "Mission Control":"Centre de contrôle",
+    "Quick actions":"Accès rapides",
+    "Active projects":"Projets actifs",
+    "All tasks":"Toutes les tâches",
+    "Days":"Jours", "Hours":"Heures", "Minutes":"Minutes", "Seconds":"Secondes",
+    "Time until the event":"Temps avant l’événement",
+    "The scheduled start time has passed.":"L’heure de début prévue est passée.",
     "Home":"Accueil","My work":"Mon travail","Projects":"Projets","My tasks":"Mes tâches","Calendar":"Calendrier","Learning library":"Bibliothèque de ressources","Notifications":"Notifications","Manage":"Gestion","Management home":"Espace de gestion","Manage events":"Gérer les événements","Feedback":"Retours","Reports":"Rapports","Budget":"Budget","Announcements":"Annonces","Member roster":"Liste des membres","Join applications":"Candidatures","My profile":"Mon profil","Explore":"Découvrir","About Orionex":"À propos d’Orionex","Our team":"Notre équipe","Project showcase":"Projets réalisés","Gallery":"Galerie","Partners":"Partenaires","Join Orionex":"Rejoindre Orionex","Open navigation":"Ouvrir le menu","Close navigation":"Fermer le menu","Switch to dark mode":"Activer le mode sombre","Switch to light mode":"Activer le mode clair","Dismiss notification":"Fermer la notification",
     "Welcome back.":"Bon retour.","Here are the next things you can do.":"Voici ce que vous pouvez faire maintenant.","View my profile":"Voir mon profil","Quick links":"Accès rapides","See assigned work":"Voir les tâches attribuées","Events and deadlines":"Événements et échéances","Catch up with members":"Échanger avec les membres","You're all caught up":"Tout est à jour","You’re all caught up":"Tout est à jour","Staff tools":"Outils de gestion","Manage Orionex":"Gérer Orionex","View reports":"Voir les rapports","Track budget":"Suivre le budget","Review feedback":"Consulter les retours","Check in attendees":"Enregistrer les présences","Manage members":"Gérer les membres","Team responsibilities":"Responsabilités de l’équipe","Your work":"Votre travail","Tasks to do":"Tâches à faire","All tasks →":"Toutes les tâches →","No open tasks assigned to you.":"Aucune tâche en cours ne vous est attribuée.","Teamwork":"Travail d’équipe","Your projects":"Vos projets","All projects →":"Tous les projets →","You're not on a project yet.":"Vous ne participez encore à aucun projet.","You’re not on a project yet.":"Vous ne participez encore à aucun projet.","Coming up":"À venir","All events →":"Tous les événements →","Updates":"Actualités","Notifications →":"Notifications →","No upcoming events.":"Aucun événement à venir.","No new announcements.":"Aucune nouvelle annonce.","Events and deadlines":"Événements et échéances",
     "Good to see you,":"Ravi de vous revoir,","Management home":"Espace de gestion","Staff workspace":"Espace de gestion","Common club operations in one place. Your access controls which tools are available.":"Les opérations courantes du club sont réunies ici. Vos autorisations déterminent les outils disponibles.","+ Create event":"+ Créer un événement","+ Add member":"+ Ajouter un membre","+ Post announcement":"+ Publier une annonce","Run club activities":"Organiser les activités du club","Review event feedback":"Consulter les retours sur les événements","Review guest requests":"Examiner les demandes d’invités","Check in attendees":"Enregistrer les présences","Support your members":"Accompagner les membres","Member roster":"Liste des membres","Manage team responsibilities":"Gérer les responsabilités de l’équipe","Keep everyone informed":"Informer les membres","Manage announcements":"Gérer les annonces","View notifications":"Voir les notifications","Configuration":"Configuration","Open the admin site":"Ouvrir l’administration du site","Create an event":"Créer un événement","Add member":"Ajouter un membre","Post announcement":"Publier une annonce",
@@ -275,6 +282,7 @@
     [/^(\d+) pending$/, "$1 en attente"],
     [/^(\d+) upcoming$/, "$1 à venir"],
     [/^(\d+) tasks$/, "$1 tâches"],
+    [/^(\d+) task$/, "$1 tâche"],
     [/^(\d+) members$/, "$1 membres"],
     [/^Project '(.+)' created\.$/, "Le projet « $1 » a été créé."],
     [/^Task '(.+)' added\.$/, "La tâche « $1 » a été ajoutée."],
@@ -493,7 +501,7 @@
     let node;
     while ((node = walker.nextNode())) {
       const parent = node.parentElement;
-      if (!parent || ["SCRIPT", "STYLE", "TEXTAREA"].includes(parent.tagName)) continue;
+      if (!parent || ["SCRIPT", "STYLE", "TEXTAREA"].includes(parent.tagName) || parent.closest('[translate="no"]')) continue;
       if (!originalText.has(node)) originalText.set(node, node.nodeValue);
       const translatedText = translateValue(originalText.get(node), lang);
       if (node.nodeValue !== translatedText) {
@@ -502,20 +510,25 @@
       }
     }
     document.querySelectorAll("body *").forEach((element) => {
+      if (element.closest('[translate="no"]')) return;
       const attributes = element.matches('input[type="submit"], input[type="reset"], input[type="button"]')
         ? [...translatableAttributes, "value"] : translatableAttributes;
       let saved = originalAttributes.get(element);
       if (!saved) {
         saved = {};
-        attributes.forEach((name) => {
-          if (element.hasAttribute(name)) saved[name] = element.getAttribute(name);
-        });
         originalAttributes.set(element, saved);
       }
       attributes.forEach((name) => {
-        if (Object.prototype.hasOwnProperty.call(saved, name)) {
-          element.setAttribute(name, translateValue(saved[name], lang));
+        const current = element.getAttribute(name);
+        if (current === null) {
+          delete saved[name];
+          return;
         }
+        // Controls can update their own labels between language passes.
+        const source = current === saved[name]?.rendered ? saved[name].source : current;
+        const rendered = translateValue(source, lang);
+        saved[name] = {source, rendered};
+        if (rendered !== current) element.setAttribute(name, rendered);
       });
     });
     const picker = document.getElementById("site-language");
@@ -531,7 +544,12 @@
       let needsRefresh = false;
       records.forEach((record) => {
         if (record.addedNodes.length) needsRefresh = true;
+        if (record.type === "attributes" && !record.target.closest('[translate="no"]')) {
+          const rendered = originalAttributes.get(record.target)?.[record.attributeName]?.rendered;
+          if (record.target.getAttribute(record.attributeName) !== (rendered ?? null)) needsRefresh = true;
+        }
         if (record.type === "characterData") {
+          if (record.target.parentElement?.closest('[translate="no"]')) return;
           if (languageWrittenText.has(record.target)) {
             languageWrittenText.delete(record.target);
           } else {
@@ -542,7 +560,9 @@
       });
       if (needsRefresh) applyLanguage(activeLanguage);
     });
-    observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+    observer.observe(document.body, {
+      childList: true, characterData: true, subtree: true, attributeFilter: ["aria-label", "title"]
+    });
     const picker = document.getElementById("site-language");
     picker?.addEventListener("change", () => {
       const language = picker.value === "fr" ? "fr" : "en";

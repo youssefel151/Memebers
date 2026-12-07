@@ -1,94 +1,188 @@
 {% extends 'core/base.html' %}
-{% block title %}Home{% endblock %}
+{% load static l10n %}
+{% block title %}Mission Control{% endblock %}
+{% block workspace_class %} mission-control{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{% static 'core/mission-control.css' %}">
+  <script defer src="{% static 'core/mission-control.js' %}"></script>
+{% endblock %}
 {% block body %}
-<main class="page dashboard-page dashboard-redesign">
-  <section class="dashboard-welcome">
-    <div class="dashboard-greeting">
-      <span class="eyebrow">Your Orionex space</span>
-      <h1>Welcome back, {{ user.first_name|default:user.username }}.</h1>
-      <p class="lede">A quick look at what’s happening in your community.</p>
-    </div>
-    <div class="dashboard-welcome-actions">
-      {% if capabilities.can_access_projects and open_task_count %}
-      <a class="button button-glow" href="{% url 'tasks' %}">My tasks</a>
-      {% elif capabilities.can_access_events %}
-      <a class="button button-glow" href="{% url 'activity_list' %}">Upcoming events</a>
-      {% elif capabilities.can_access_projects %}
-      <a class="button button-glow" href="{% url 'projects' %}">Projects</a>
-      {% elif capabilities.can_access_messages %}
-      <a class="button button-glow" href="/messages/">Messages</a>
-      {% endif %}
-      <a class="button {% if capabilities.can_access_projects or capabilities.can_access_events or capabilities.can_access_messages %}button-outline{% else %}button-glow{% endif %}" href="/profile/">View my profile</a>
+<main class="page mission-page">
+  <section class="mc-hero" aria-labelledby="mc-title" data-mc-reveal>
+    <div class="mc-mesh" aria-hidden="true"></div>
+    {% include 'core/mission_orbit.html' %}
+    <div class="mc-hero-copy">
+      <p class="mc-kicker"><span class="mc-signal" aria-hidden="true"></span><span>ORIONEX</span><span aria-hidden="true">/</span><span>Mission Control</span></p>
+      <h1 id="mc-title">Welcome back, {{ user.first_name|default:user.username }}.</h1>
+      <p>A quick look at what’s happening in your community.</p>
+      <div class="mc-hero-actions">
+        {% if capabilities.can_access_projects and open_task_count %}
+        <a class="mc-button mc-button-primary" href="{% url 'tasks' %}"><span>My tasks</span>{% include 'core/mission_icon.html' with icon='arrow' only %}</a>
+        {% elif capabilities.can_access_events %}
+        <a class="mc-button mc-button-primary" href="{% url 'activity_list' %}"><span>Upcoming events</span>{% include 'core/mission_icon.html' with icon='arrow' only %}</a>
+        {% elif capabilities.can_access_projects %}
+        <a class="mc-button mc-button-primary" href="{% url 'projects' %}"><span>Projects</span>{% include 'core/mission_icon.html' with icon='arrow' only %}</a>
+        {% elif capabilities.can_access_messages %}
+        <a class="mc-button mc-button-primary" href="/messages/"><span>Messages</span>{% include 'core/mission_icon.html' with icon='arrow' only %}</a>
+        {% endif %}
+        <a class="mc-button" href="/profile/">View my profile</a>
+      </div>
     </div>
   </section>
 
   {% if capabilities.can_access_projects or capabilities.can_access_events or capabilities.can_access_messages %}
-  <section class="dashboard-overview" aria-labelledby="dashboard-overview-title">
-    <div class="dashboard-section-heading">
-      <div><span class="eyebrow">At a glance</span><h2 id="dashboard-overview-title">Your overview</h2></div>
-    </div>
-    <div class="dashboard-stats">
-      {% if capabilities.can_access_projects %}<a class="dashboard-stat" href="/tasks/"><span class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10"/></svg></span><strong>{{ open_task_count }}</strong><span>Tasks to do</span></a>{% endif %}
-      {% if capabilities.can_access_events %}<a class="dashboard-stat" href="/activities/"><span class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span><strong>{{ upcoming_event_count }}</strong><span>Upcoming events</span></a>{% endif %}
-      {% if capabilities.can_access_projects %}<a class="dashboard-stat" href="/projects/"><span class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 12v4m4-6v6m4-3v3"/></svg></span><strong>{{ active_project_count }}</strong><span>Active projects</span></a>{% endif %}
-      {% if capabilities.can_access_messages %}<a class="dashboard-stat" href="/messages/"><span class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8 8 0 0 1-3.5-.8L4 20l1.2-3.2A7 7 0 0 1 4 12c0-4.2 3.6-7.5 8-7.5s8 2.8 8 7z"/></svg></span><strong>{{ unread }}</strong><span>Unread messages</span></a>{% endif %}
+  <section class="mc-overview" aria-labelledby="mc-overview-title">
+    <h2 id="mc-overview-title">At a glance</h2>
+    <div class="mc-stats">
+      {% if capabilities.can_access_projects %}
+      <a class="mc-stat mc-task" href="{% url 'tasks' %}" data-mc-reveal>
+        <span class="mc-stat-top"><span class="mc-icon">{% include 'core/mission_icon.html' with icon='task' only %}</span><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='arrow' only %}</span></span>
+        <strong><span class="sr-only">{{ open_task_count }}</span><span aria-hidden="true" translate="no" data-mc-count>{{ open_task_count|unlocalize }}</span></strong>
+        <span>Tasks to do</span>
+      </a>
+      {% endif %}
+      {% if capabilities.can_access_events %}
+      <a class="mc-stat mc-event" href="{% url 'activity_list' %}" data-mc-reveal>
+        <span class="mc-stat-top"><span class="mc-icon">{% include 'core/mission_icon.html' with icon='event' only %}</span><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='arrow' only %}</span></span>
+        <strong><span class="sr-only">{{ upcoming_event_count }}</span><span aria-hidden="true" translate="no" data-mc-count>{{ upcoming_event_count|unlocalize }}</span></strong>
+        <span>Upcoming events</span>
+      </a>
+      {% endif %}
+      {% if capabilities.can_access_projects %}
+      <a class="mc-stat mc-project" href="{% url 'projects' %}" data-mc-reveal>
+        <span class="mc-stat-top"><span class="mc-icon">{% include 'core/mission_icon.html' with icon='project' only %}</span><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='arrow' only %}</span></span>
+        <strong><span class="sr-only">{{ active_project_count }}</span><span aria-hidden="true" translate="no" data-mc-count>{{ active_project_count|unlocalize }}</span></strong>
+        <span>Active projects</span>
+      </a>
+      {% endif %}
+      {% if capabilities.can_access_messages %}
+      <a class="mc-stat mc-message" href="/messages/" data-mc-reveal>
+        <span class="mc-stat-top"><span class="mc-icon">{% include 'core/mission_icon.html' with icon='message' only %}</span><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='arrow' only %}</span></span>
+        <strong><span class="sr-only">{{ unread }}</span><span aria-hidden="true" translate="no" data-mc-count>{{ unread|unlocalize }}</span></strong>
+        <span>Unread messages</span>
+      </a>
+      {% endif %}
     </div>
   </section>
   {% endif %}
 
-  {% if next_event and capabilities.can_access_events %}
-  <section class="dashboard-next-event" aria-labelledby="dashboard-next-event-title">
-    <div class="dashboard-section-heading">
-      <div><span class="eyebrow">Coming up</span><h2 id="dashboard-next-event-title">Your next event</h2></div>
-      {% if capabilities.can_access_events %}<a class="text-link" href="/activities/">All events <span aria-hidden="true">→</span></a>{% endif %}
-    </div>
-    <a class="dashboard-featured-event" href="/events/{{ next_event.id }}/">
-      <span class="dashboard-featured-date"><span>{{ next_event.date|date:'M' }}</span><strong>{{ next_event.date|date:'d' }}</strong></span>
-      <span class="dashboard-featured-details"><strong>{{ next_event.title }}</strong><span>{{ next_event.date|date:'l · H:i' }}{% if next_event.place %} · {{ next_event.place }}{% endif %}</span></span>
-      <span class="dashboard-featured-arrow" aria-hidden="true">↗</span>
-    </a>
-    {% if other_events %}<div class="dashboard-more-events">{% for event in other_events %}<a href="/events/{{ event.id }}/"><span>{{ event.date|date:'D, d M' }}</span><strong>{{ event.title }}</strong><span aria-hidden="true">→</span></a>{% endfor %}</div>{% endif %}
-  </section>
-  {% endif %}
+  <div class="mc-bento">
+    {% if capabilities.can_access_events %}
+    <section class="mc-panel mc-event-panel" aria-labelledby="mc-event-title" data-mc-reveal>
+      <header class="mc-panel-head">
+        <span class="mc-icon mc-event">{% include 'core/mission_icon.html' with icon='event' only %}</span>
+        <h2 id="mc-event-title">Your next event</h2>
+        <a class="mc-link" href="{% url 'activity_list' %}"><span>All events</span>{% include 'core/mission_icon.html' with icon='arrow' only %}</a>
+      </header>
+      {% if next_event %}
+      <div class="mc-event-feature">
+        <a class="mc-event-link" href="{% url 'event_detail' next_event.pk %}">
+          <time class="mc-date" datetime="{{ next_event.date|date:'c' }}"><span>{{ next_event.date|date:'M' }}</span><strong>{{ next_event.date|date:'d' }}</strong></time>
+          <div>
+            <h3 translate="no">{{ next_event.title }}</h3>
+            <p><time datetime="{{ next_event.date|date:'c' }}">{{ next_event.date|date:'l, d M Y · H:i' }}</time>{% if next_event.place %}<span aria-hidden="true"> · </span><span translate="no">{{ next_event.place }}</span>{% endif %}</p>
+          </div>
+          <span class="mc-arrow">{% include 'core/mission_icon.html' with icon='arrow' only %}</span>
+        </a>
+        <div class="mc-countdown" data-mc-deadline="{{ next_event.date|date:'c' }}" hidden>
+          <div class="mc-countdown-grid" role="timer" aria-live="off" aria-label="Time until the event">
+            <span><strong translate="no" data-mc-unit>00</strong> <small>Days</small></span>
+            <span><strong translate="no" data-mc-unit>00</strong> <small>Hours</small></span>
+            <span><strong translate="no" data-mc-unit>00</strong> <small>Minutes</small></span>
+            <span><strong translate="no" data-mc-unit>00</strong> <small>Seconds</small></span>
+          </div>
+          <p class="mc-countdown-ended" hidden>The scheduled start time has passed.</p>
+        </div>
+      </div>
+      {% if other_events %}
+      <ul class="mc-list mc-other-events">
+        {% for event in other_events %}
+        <li><a class="mc-row" href="{% url 'event_detail' event.pk %}"><time datetime="{{ event.date|date:'c' }}">{{ event.date|date:'d M' }}</time><strong translate="no">{{ event.title }}</strong><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='chevron' only %}</span></a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% else %}
+      <p class="mc-empty">No upcoming events just yet.</p>
+      {% endif %}
+    </section>
+    {% endif %}
 
-  <div class="dashboard-content-grid{% if not capabilities.can_access_projects or not announcements and not capabilities.can_access_messages and not capabilities.can_access_directory %} dashboard-content-grid-single{% endif %}">
+    <section class="mc-panel mc-actions-panel" aria-labelledby="mc-quick-title" data-mc-reveal>
+      <header class="mc-panel-head"><span class="mc-icon mc-task">{% include 'core/mission_icon.html' with icon='bolt' only %}</span><h2 id="mc-quick-title">Quick actions</h2></header>
+      <div class="mc-shortcuts">
+        {% if capabilities.can_access_messages %}<a class="mc-shortcut mc-message" href="/messages/"><span class="mc-icon">{% include 'core/mission_icon.html' with icon='message' only %}</span><strong>Messages</strong><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='chevron' only %}</span></a>{% endif %}
+        {% if capabilities.can_access_directory %}<a class="mc-shortcut mc-people" href="/directory/"><span class="mc-icon">{% include 'core/mission_icon.html' with icon='people' only %}</span><strong>Member directory</strong><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='chevron' only %}</span></a>{% endif %}
+        {% if capabilities.can_access_calendar %}<a class="mc-shortcut mc-event" href="{% url 'calendar' %}"><span class="mc-icon">{% include 'core/mission_icon.html' with icon='event' only %}</span><strong>Calendar</strong><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='chevron' only %}</span></a>{% endif %}
+        {% if capabilities.can_access_resources %}<a class="mc-shortcut mc-book" href="{% url 'resources' %}"><span class="mc-icon">{% include 'core/mission_icon.html' with icon='book' only %}</span><strong>Learning library</strong><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='chevron' only %}</span></a>{% endif %}
+        <a class="mc-shortcut mc-profile" href="/profile/"><span class="mc-icon">{% include 'core/mission_icon.html' with icon='profile' only %}</span><strong>My profile</strong><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='chevron' only %}</span></a>
+      </div>
+    </section>
+
     {% if capabilities.can_access_projects %}
-    <section class="dashboard-content-panel" aria-labelledby="dashboard-work-title">
-      <div class="dashboard-section-heading"><div><span class="eyebrow">Projects and tasks</span><h2 id="dashboard-work-title">Your work</h2></div><a class="text-link" href="/projects/">Projects <span aria-hidden="true">→</span></a></div>
-      <div class="dashboard-subsection">
-        <div class="dashboard-subsection-heading"><h3>Tasks to do</h3><a class="text-link" href="/tasks/">View all</a></div>
-        {% for task in my_tasks %}<a class="dashboard-work-row" href="/projects/{{ task.project_id }}/"><span class="dashboard-work-copy"><strong>{{ task.title }}</strong><small>{{ task.project.title }}{% if task.due_date %} · Due {{ task.due_date|date:'d M' }}{% endif %}</small></span><span class="badge">{{ task.get_status_display }}</span></a>{% empty %}<p class="dashboard-inline-empty">No open tasks assigned to you.</p>{% endfor %}
+    <section class="mc-panel mc-work-panel" aria-labelledby="mc-work-title" data-mc-reveal>
+      <header class="mc-panel-head"><span class="mc-icon mc-project">{% include 'core/mission_icon.html' with icon='project' only %}</span><h2 id="mc-work-title">Your work</h2></header>
+      <div class="mc-work-group">
+        <div class="mc-group-head"><h3>Tasks to do</h3><a class="mc-link" href="{% url 'tasks' %}"><span>All tasks</span>{% include 'core/mission_icon.html' with icon='chevron' only %}</a></div>
+        {% if my_tasks %}
+        <ul class="mc-list">
+          {% for task in my_tasks %}
+          <li><a class="mc-row" href="{% if can_manage_projects or task.can_open_project %}{% url 'project_detail' task.project_id %}{% else %}{% url 'tasks' %}{% endif %}">
+            <span class="mc-row-copy"><strong translate="no">{{ task.title }}</strong><small><span translate="no">{{ task.project.title }}</span>{% if task.due_date %} <span>· Due</span> <time datetime="{{ task.due_date|date:'Y-m-d' }}">{{ task.due_date|date:'d M' }}</time>{% endif %}</small></span>
+            <span class="mc-badge">{{ task.get_status_display }}</span>
+          </a></li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="mc-empty">No open tasks assigned to you.</p>{% endif %}
       </div>
-      <div class="dashboard-subsection">
-        <div class="dashboard-subsection-heading"><h3>Your projects</h3><a class="text-link" href="/projects/">View all</a></div>
-        {% for project in my_projects %}<a class="dashboard-work-row" href="/projects/{{ project.id }}/"><span class="dashboard-work-copy"><strong>{{ project.title }}</strong><small>{{ project.tasks.count }} tasks{% if project.due_date %} · Due {{ project.due_date|date:'d M Y' }}{% endif %}</small></span><span class="badge">{{ project.get_status_display }}</span></a>{% empty %}<p class="dashboard-inline-empty">You’re not on a project yet.</p>{% endfor %}
+      <div class="mc-work-group">
+        <div class="mc-group-head"><h3>Your projects</h3><a class="mc-link" href="{% url 'projects' %}"><span>All projects</span>{% include 'core/mission_icon.html' with icon='chevron' only %}</a></div>
+        {% if my_projects %}
+        <ul class="mc-list">
+          {% for project in my_projects %}
+          <li><a class="mc-row" href="{% url 'project_detail' project.pk %}">
+            <span class="mc-row-copy"><strong translate="no">{{ project.title }}</strong><small><span>{{ project.task_total }} task{{ project.task_total|pluralize }}</span>{% if project.due_date %} <span>· Due</span> <time datetime="{{ project.due_date|date:'Y-m-d' }}">{{ project.due_date|date:'d M Y' }}</time>{% endif %}</small></span>
+            <span class="mc-badge">{{ project.get_status_display }}</span>
+          </a></li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="mc-empty">You’re not on a project yet.</p>{% endif %}
       </div>
     </section>
     {% endif %}
 
-    {% if announcements or capabilities.can_access_messages or capabilities.can_access_directory %}
-    <section class="dashboard-content-panel dashboard-community-panel" aria-labelledby="dashboard-community-title">
-      <div class="dashboard-section-heading"><div><span class="eyebrow">Stay connected</span><h2 id="dashboard-community-title">Community</h2></div></div>
-      {% if capabilities.can_access_messages %}<a class="dashboard-message-link" href="/messages/"><span><strong>Messages</strong><small>{% if unread %}{{ unread }} unread{% else %}Catch up with members{% endif %}</small></span><span aria-hidden="true">→</span></a>{% endif %}
-      {% if capabilities.can_access_directory %}<a class="dashboard-message-link" href="/directory/"><span><strong>Member directory</strong><small>Meet the Orionex community</small></span><span aria-hidden="true">→</span></a>{% endif %}
-      {% if announcements %}<div class="dashboard-subsection dashboard-announcements-section"><div class="dashboard-subsection-heading"><h3>Latest updates</h3>{% if capabilities.can_manage_announcements %}<a class="text-link" href="/announcements/">Manage</a>{% endif %}</div>
-        {% for item in announcements %}<article class="dashboard-update"><strong>{{ item.title }}</strong><p>{{ item.message|truncatewords:24 }}</p><span>{{ item.created_at|date:'d M Y' }}</span></article>{% endfor %}
-      </div>{% endif %}
+    <section class="mc-panel mc-pulse-panel" aria-labelledby="mc-pulse-title" data-mc-reveal>
+      <header class="mc-panel-head">
+        <span class="mc-icon mc-pulse">{% include 'core/mission_icon.html' with icon='pulse' only %}</span><h2 id="mc-pulse-title">ORIONEX Pulse</h2>
+        {% if capabilities.can_manage_announcements %}<a class="mc-link" href="{% url 'announcements' %}"><span>Manage</span>{% include 'core/mission_icon.html' with icon='arrow' only %}</a>{% endif %}
+      </header>
+      {% if announcements %}
+      <ol class="mc-feed">
+        {% for item in announcements %}
+        <li><article>
+          <time datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:'d M Y' }}</time>
+          <h3 translate="no">{{ item.title }}</h3>
+          <p translate="no">{{ item.message|truncatewords:24 }}</p>
+        </article></li>
+        {% endfor %}
+      </ol>
+      {% else %}<p class="mc-empty">No announcements yet. Check back soon.</p>{% endif %}
+      {% if capabilities.can_access_notifications %}
+      <a class="mc-pulse-link" href="{% url 'notifications' %}"><span>Notifications</span>{% if notification_unread %}<span class="mc-unread"><i aria-hidden="true"></i><span>{{ notification_unread }} unread</span></span>{% endif %}<span class="mc-arrow">{% include 'core/mission_icon.html' with icon='chevron' only %}</span></a>
+      {% endif %}
     </section>
-    {% endif %}
   </div>
 
   {% if dashboard_admin %}
-  <section class="dashboard-admin dashboard-content-panel">
-    <div class="dashboard-section-heading"><div><span class="eyebrow">For your team</span><h2>Manage Orionex</h2></div><a class="text-link" href="/manage/">Management <span aria-hidden="true">→</span></a></div>
-    <div class="dashboard-admin-links">
-      {% if capabilities.can_manage_events %}<a href="/events/">Manage events <span>{{ admin_summary.upcoming_events }} upcoming</span></a><a href="/analytics/">View reports</a><a href="/budget/">Track budget</a><a href="/event-feedback/">Review feedback</a>{% endif %}
+  <section class="mc-panel mc-admin" aria-labelledby="mc-admin-title" data-mc-reveal>
+    <header class="mc-panel-head"><span class="mc-icon mc-task">{% include 'core/mission_icon.html' with icon='bolt' only %}</span><h2 id="mc-admin-title">Manage Orionex</h2><a class="mc-link" href="{% url 'manage_home' %}"><span>Management</span>{% include 'core/mission_icon.html' with icon='arrow' only %}</a></header>
+    <div class="mc-admin-links">
+      {% if capabilities.can_manage_events %}<a href="{% url 'events' %}"><span>Manage events</span><small>{{ admin_summary.upcoming_events }} upcoming</small></a><a href="{% url 'analytics' %}">View reports</a><a href="{% url 'budget_tracker' %}">Track budget</a><a href="{% url 'feedback_report' %}">Review feedback</a>{% endif %}
       {% if capabilities.can_scan %}<a href="/scan/">Check in attendees</a>{% endif %}
-      {% if capabilities.can_manage_guests %}<a href="/guests/">Guest requests <span>{{ admin_summary.pending_guests }} pending</span></a>{% endif %}
-      {% if capabilities.can_manage_announcements %}<a href="/announcements/">Announcements</a>{% endif %}
-      {% if capabilities.can_manage_members %}<a href="/members/">Manage members</a>{% endif %}
-      {% if capabilities.can_manage_applications or capabilities.can_review_assigned_applications %}<a href="/applications/">Join applications <span>{{ admin_summary.pending_applications }} pending</span></a>{% endif %}
-      {% if capabilities.can_manage_permissions %}<a href="/responsibilities/">Team responsibilities</a>{% endif %}
+      {% if capabilities.can_manage_guests %}<a href="{% url 'guests' %}"><span>Guest requests</span><small>{{ admin_summary.pending_guests }} pending</small></a>{% endif %}
+      {% if capabilities.can_manage_announcements %}<a href="{% url 'announcements' %}">Announcements</a>{% endif %}
+      {% if capabilities.can_manage_members %}<a href="{% url 'members' %}">Manage members</a>{% endif %}
+      {% if capabilities.can_manage_applications or capabilities.can_review_assigned_applications %}<a href="{% url 'applications' %}"><span>Join applications</span><small>{{ admin_summary.pending_applications }} pending</small></a>{% endif %}
+      {% if capabilities.can_manage_permissions %}<a href="{% url 'responsibilities' %}">Team responsibilities</a>{% endif %}
     </div>
   </section>
   {% endif %}
