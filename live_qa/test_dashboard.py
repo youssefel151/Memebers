@@ -66,8 +66,10 @@ class DashboardTests(TestCase):
         self.assertEqual(self.client.get(self.workspace).status_code, 404)
         self.assertEqual(self.client.get(self.inbox).status_code, 404)
         self.client.force_login(self.moderator)
-        self.assertContains(self.client.get(self.workspace), "Question inbox")
-        self.assertNotContains(self.client.get(self.workspace), "data-member-search")
+        workspace = self.client.get(self.workspace)
+        self.assertContains(workspace, "Question inbox")
+        self.assertNotContains(workspace, "data-member-search")
+        self.assertNotContains(workspace, reverse("live_qa:dashboard_delete", args=[self.session.pk]))
         self.assertEqual(self.client.get(reverse("live_qa:workspace", args=[self.other.pk])).status_code, 404)
         self.assertEqual(self.action(foreign, "publish").status_code, 404)
         self.assertEqual(self.action(foreign, "publish", session=self.other).status_code, 404)
@@ -91,6 +93,49 @@ class DashboardTests(TestCase):
         session.refresh_from_db()
         self.assertEqual(session.title, "Updated")
         self.assertFalse(session.requires_moderation)
+
+    def test_only_superuser_can_delete_sessions_and_post_requires_csrf(self):
+        draft = QASession.objects.create(title="Test draft", event_name="AGORA")
+        delete = reverse("live_qa:dashboard_delete", args=[draft.pk])
+        self.assertEqual(self.client.post(delete).status_code, 401)
+        for user in (self.outsider, self.lead, self.moderator):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(delete).status_code, 403)
+                self.assertEqual(self.client.post(delete).status_code, 403)
+
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.admin)
+        response = csrf_client.get(delete)
+        self.assertContains(response, "permanently deletes")
+        self.assertTrue(QASession.objects.filter(pk=draft.pk).exists())
+        self.assertEqual(csrf_client.post(delete).status_code, 403)
+        response = csrf_client.post(delete, headers={"X-CSRFToken": response.cookies["csrftoken"].value})
+        self.assertRedirects(response, reverse("live_qa:dashboard"), status_code=303)
+        self.assertFalse(QASession.objects.filter(pk=draft.pk).exists())
+
+    def test_delete_requires_closed_hidden_session_and_removes_only_its_data(self):
+        self.client.force_login(self.admin)
+        question = self.question("Clean up this test question")
+        other_question = self.question("Keep this question", session=self.other)
+        self.transition(question, "publish")
+        delete = reverse("live_qa:dashboard_delete", args=[self.session.pk])
+        self.assertContains(self.client.get(self.workspace), delete)
+        self.assertEqual(self.client.post(delete).status_code, 409)
+        self.session.status = SessionStatus.CLOSED
+        self.session.save(update_fields=["status"])
+        self.assertEqual(self.client.post(delete).status_code, 409)
+        self.assertTrue(self.session.audit_entries.exists())
+        self.session.public_questions_visible = False
+        self.session.save(update_fields=["public_questions_visible"])
+        self.assertRedirects(self.client.post(delete), reverse("live_qa:dashboard"), status_code=303)
+        self.assertFalse(QASession.objects.filter(pk=self.session.pk).exists())
+        self.assertFalse(QAQuestion.objects.filter(pk=question.pk).exists())
+        self.assertFalse(self.session.assignments.exists())
+        self.assertFalse(self.session.audit_entries.exists())
+        self.assertTrue(QAQuestion.objects.filter(pk=other_question.pk).exists())
+        self.assertEqual(self.client.get(self.feed).status_code, 404)
+        self.assertEqual(self.client.post(delete).status_code, 404)
 
     def test_member_search_and_revocation_do_not_disclose_contacts(self):
         self.client.force_login(self.lead)

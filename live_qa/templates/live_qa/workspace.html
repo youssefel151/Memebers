@@ -7,51 +7,55 @@
 {% endblock %}
 {% block body %}
 <main class="page ql-page" data-qa-workspace data-inbox="{% url 'live_qa:session_detail' session.pk %}"
-      data-zone="{{ time_zone }}">
+      data-zone="{{ time_zone }}" data-language="{{ language }}">
   <a class="ql-back" href="{% url 'live_qa:dashboard' %}"><span aria-hidden="true">←</span> {{ labels.back }}</a>
   <p class="ql-feedback" data-feedback role="status" hidden></p>
   <section data-private>
-    <header class="ql-banner">
-      <div>
-        <span class="ql-brand">ORIONEX LIVE</span>
-        <h1 data-session-title translate="no" dir="auto">{{ session.title }}</h1>
-        <p data-event-name translate="no" dir="auto">{{ session.event_name }}</p>
-      </div>
-      <div class="ql-banner-commands">
-        <div class="ql-actions">
+    <header class="ql-page-head">
+      <div class="ql-heading">
+        <p class="ql-event" data-event-name translate="no" dir="auto">{{ session.event_name }}</p>
+        <div class="ql-title-row">
+          <h1 data-session-title translate="no" dir="auto">{{ session.title }}</h1>
           <span class="ql-chip" data-session-badge><span class="ql-dot" aria-hidden="true"></span><span data-session-state></span></span>
-          <span class="ql-chip ql-connection" data-connection="live" role="status"><span class="ql-dot" aria-hidden="true"></span><span data-connection-label>{{ labels.live }}</span></span>
         </div>
-        <div class="ql-actions" aria-label="{{ labels.edit }}">
-          <a class="ql-action" href="{% url 'live_qa:present' session.pk %}">{{ labels.projection }}</a>
-          <a class="ql-action" href="{% url 'live_qa:qr_download' session.pk %}">{{ labels.download }}</a>
-          <a class="ql-action" href="{% url 'live_qa:ask' session.public_id %}" data-public-link{% if session.status == "draft" %} hidden{% endif %}>{{ labels.attendee_form }}</a>
-          <a class="ql-action" href="{% url 'live_qa:feed' session.public_id %}" data-public-link{% if session.status == "draft" %} hidden{% endif %}>{{ labels.public_feed }}</a>
-          {% if is_lead %}<a class="ql-action" href="{% url 'live_qa:dashboard_edit' session.pk %}" data-lead-only>{{ labels.edit }}</a>{% endif %}
-        </div>
-        <div class="ql-actions" data-session-actions></div>
+      </div>
+      <div class="ql-actions">
+        <div data-session-start hidden></div>
+        <a class="ql-action ql-primary" href="{% url 'live_qa:present' session.pk %}" data-projection>{{ labels.projection }}</a>
+        <details class="ql-menu">
+          <summary class="ql-action">{{ labels.session_tools }}</summary>
+          <div class="ql-menu-items">
+            <a class="ql-action" href="{% url 'live_qa:qr_download' session.pk %}" download>{{ labels.download }}</a>
+            <a class="ql-action" href="{% url 'live_qa:ask' session.public_id %}" data-public-link{% if session.status == "draft" %} hidden{% endif %}>{{ labels.attendee_form }}</a>
+            <a class="ql-action" href="{% url 'live_qa:feed' session.public_id %}" data-public-link{% if session.status == "draft" %} hidden{% endif %}>{{ labels.public_feed }}</a>
+            {% if is_lead %}
+              <a class="ql-action" href="{% url 'live_qa:dashboard_edit' session.pk %}">{{ labels.edit }}</a>
+              <div class="ql-menu-items ql-session-controls" data-session-actions hidden></div>
+            {% endif %}
+            {% if user.is_superuser %}
+              <a class="ql-action ql-delete-link" href="{% url 'live_qa:dashboard_delete' session.pk %}">{{ labels.delete_session }}</a>
+            {% endif %}
+          </div>
+        </details>
       </div>
     </header>
-    <dl class="ql-metrics">
-      <div><dt>{{ labels.total }}</dt><dd data-counter="total">{{ snapshot.counts.total }}</dd></div>
-      <div><dt>{{ labels.pending }}</dt><dd data-counter="pending">{{ snapshot.counts.pending }}</dd></div>
-      <div><dt>{{ labels.published }}</dt><dd data-counter="published">{{ snapshot.counts.published }}</dd></div>
-      <div><dt>{{ labels.selected }}</dt><dd data-counter="selected">{{ snapshot.counts.selected }}</dd></div>
-      <div><dt>{{ labels.answered }}</dt><dd data-counter="answered">{{ snapshot.counts.answered }}</dd></div>
-      <div><dt>{{ labels.archived }}</dt><dd data-counter="archived">{{ snapshot.counts.archived }}</dd></div>
-    </dl>
-    <div class="ql-work-grid">
-      <section class="ql-focus" aria-labelledby="ql-selected-heading" data-spotlight>
-        <h2 id="ql-selected-heading">{{ labels.focus }}</h2>
-        <p data-focus-empty>{{ labels.empty_focus }}</p>
-        <ul class="ql-questions" data-selected-question></ul>
-      </section>
-      <section class="ql-panel ql-inbox" aria-labelledby="ql-inbox-heading">
-        <header class="ql-inbox-head">
-          <h2 id="ql-inbox-heading">{{ labels.inbox }}</h2>
-          <button type="button" class="ql-action" data-refresh>{{ labels.refresh }}</button>
-        </header>
-        <div class="ql-notice-slot"><p class="ql-arrivals" role="status" data-arrivals hidden></p></div>
+    <section class="ql-focus" aria-labelledby="ql-selected-heading" data-spotlight{% if not snapshot.selected_question %} hidden{% endif %}>
+      <h2 id="ql-selected-heading">{{ labels.focus }}</h2>
+      <ul class="ql-questions" data-selected-question></ul>
+    </section>
+    <section class="ql-panel ql-inbox" aria-labelledby="ql-inbox-heading">
+      <header class="ql-inbox-head">
+        <h2 id="ql-inbox-heading">{{ labels.inbox }}</h2>
+        <span class="ql-connection" data-connection="connecting" role="status"><span class="ql-dot" aria-hidden="true"></span><span data-connection-label>{{ labels.connecting }}</span></span>
+      </header>
+      <dl class="ql-metrics">
+        <div><dt>{{ labels.total }}</dt><dd data-counter="total">{{ snapshot.counts.total }}</dd></div>
+        <div><dt>{{ labels.pending }}</dt><dd data-counter="pending">{{ snapshot.counts.pending }}</dd></div>
+        <div><dt>{{ labels.answered }}</dt><dd data-counter="answered">{{ snapshot.counts.answered }}</dd></div>
+      </dl>
+      <p class="ql-arrivals" role="status" data-arrivals></p>
+      <details class="ql-inbox-tools">
+        <summary class="ql-detail-toggle">{{ labels.inbox_tools }}</summary>
         <form class="ql-filters" data-filters>
           <label>{{ labels.search }}<input type="search" name="q" maxlength="120"></label>
           <label>{{ labels.filter }}
@@ -73,37 +77,43 @@
           </label>
           <button type="submit" class="ql-action">{{ labels.apply }}</button>
         </form>
-        <p class="ql-empty" data-empty hidden>{{ labels.empty }}</p>
-        <ol class="ql-questions" data-question-list></ol>
-        <nav class="ql-paging" aria-label="{{ labels.inbox }}" data-pagination hidden>
-          <button type="button" class="ql-action" data-page-step="-1">{{ labels.previous }}</button>
-          <span data-page-label></span>
-          <button type="button" class="ql-action" data-page-step="1">{{ labels.next }}</button>
-        </nav>
-      </section>
-      {% if is_lead %}
-        <section class="ql-panel ql-access" aria-labelledby="ql-access-title" data-lead-only>
-          <h2 id="ql-access-title">{{ labels.access }}</h2>
-          <ul data-assignments class="ql-assignment-list"></ul>
-          <p data-none-assigned hidden>{{ labels.none_assigned }}</p>
-          <form class="ql-member-form" data-member-search>
-            <label>{{ labels.find_member }}<input type="search" name="q" maxlength="120"></label>
-            <button type="submit" class="ql-action">{{ labels.find }}</button>
-          </form>
-          <form class="ql-member-form" data-grant hidden>
-            <label>{{ labels.member }}<select name="member_id" required></select></label>
-            <label>{{ labels.access }}
-              <select name="role">
-                <option value="moderator">{{ labels.moderator }}</option>
-                {% if user.is_superuser %}<option value="lead">{{ labels.lead }}</option>{% endif %}
-              </select>
-            </label>
-            <button type="submit" class="ql-action ql-primary">{{ labels.grant }}</button>
-          </form>
-          <p data-member-feedback role="status" hidden></p>
-        </section>
-      {% endif %}
-    </div>
+        <dl class="ql-metrics">
+          <div><dt>{{ labels.published }}</dt><dd data-counter="published">{{ snapshot.counts.published }}</dd></div>
+          <div><dt>{{ labels.selected }}</dt><dd data-counter="selected">{{ snapshot.counts.selected }}</dd></div>
+          <div><dt>{{ labels.archived }}</dt><dd data-counter="archived">{{ snapshot.counts.archived }}</dd></div>
+        </dl>
+        <button type="button" class="ql-action" data-refresh>{{ labels.refresh }}</button>
+      </details>
+      <p class="ql-empty" data-empty hidden>{{ labels.empty }}</p>
+      <ol class="ql-questions" data-question-list></ol>
+      <nav class="ql-paging" aria-label="{{ labels.inbox }}" data-pagination hidden>
+        <button type="button" class="ql-action" data-page-step="-1">{{ labels.previous }}</button>
+        <span data-page-label></span>
+        <button type="button" class="ql-action" data-page-step="1">{{ labels.next }}</button>
+      </nav>
+    </section>
+    {% if is_lead %}
+      <details class="ql-panel ql-access">
+        <summary class="ql-detail-toggle">{{ labels.access }}</summary>
+        <ul data-assignments class="ql-assignment-list"></ul>
+        <p data-none-assigned hidden>{{ labels.none_assigned }}</p>
+        <form class="ql-member-form" data-member-search>
+          <label>{{ labels.find_member }}<input type="search" name="q" maxlength="120"></label>
+          <button type="submit" class="ql-action">{{ labels.find }}</button>
+        </form>
+        <form class="ql-member-form" data-grant hidden>
+          <label>{{ labels.member }}<select name="member_id" required></select></label>
+          <label>{{ labels.access }}
+            <select name="role">
+              <option value="moderator">{{ labels.moderator }}</option>
+              {% if user.is_superuser %}<option value="lead">{{ labels.lead }}</option>{% endif %}
+            </select>
+          </label>
+          <button type="submit" class="ql-action ql-primary">{{ labels.grant }}</button>
+        </form>
+        <p data-member-feedback role="status" hidden></p>
+      </details>
+    {% endif %}
   </section>
   <template data-question-template>
     <li class="ql-question">

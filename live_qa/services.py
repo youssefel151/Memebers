@@ -70,6 +70,22 @@ def _locked_session(session_id, actor, *, lead=False):
     return session
 
 
+def session_can_be_deleted(session):
+    return session.status == SessionStatus.DRAFT or (
+        session.status == SessionStatus.CLOSED and not session.public_questions_visible
+    )
+
+
+@transaction.atomic
+def delete_session(session_id, actor):
+    if not actor.is_superuser:
+        raise PermissionDenied
+    session = _locked_session(session_id, actor)
+    if not session_can_be_deleted(session):
+        raise Conflict("Close the session and turn off public question visibility before deleting it.")
+    session.delete()
+
+
 def _bump_revision(session):
     session.public_revision += 1
     _bump_inbox(session, "public_revision")

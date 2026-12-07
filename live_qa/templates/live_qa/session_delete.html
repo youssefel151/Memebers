@@ -1,0 +1,27 @@
+{% extends "live_qa/dashboard_base.html" %}
+{% block body %}
+<main class="page ql-page ql-settings">
+  <header class="ql-page-head">
+    <div class="ql-heading">
+      <h1>{{ labels.delete_session }}</h1>
+      <p class="ql-event" translate="no" dir="auto">{{ session.title }}</p>
+    </div>
+  </header>
+  <section class="ql-panel ql-delete-panel">
+    {% if can_delete %}
+      <p>{{ labels.delete_effect }}</p>
+      <form method="post" class="ql-actions">
+        {% csrf_token %}
+        <a class="ql-action" href="{% url 'live_qa:workspace' session.pk %}">{{ labels.cancel }}</a>
+        <button type="submit" class="ql-action ql-danger">{{ labels.delete_session }}</button>
+      </form>
+    {% else %}
+      <p>{{ labels.delete_unavailable }}</p>
+      <div class="ql-actions">
+        <a class="ql-action" href="{% url 'live_qa:workspace' session.pk %}">{{ labels.cancel }}</a>
+        <a class="ql-action ql-primary" href="{% url 'live_qa:dashboard_edit' session.pk %}">{{ labels.edit }}</a>
+      </div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}
