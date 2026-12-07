@@ -73,3 +73,78 @@ the variable or set it to `false`, then redeploy.
 
 Before publishing the legal pages or enabling data cleanup, complete the
 [privacy and publication checklist](PRIVACY_OPERATIONS.md).
+
+## ORIONEX Live
+
+Apply `python manage.py migrate`, which adds the `live_qa` tables, then set
+`ORIONEX_LIVE_ENABLED=true` in the intended environment. The flag defaults to
+off. Run `python manage.py collectstatic --noinput` to build the projector assets
+before deployment or a fresh test run. Use `python manage.py test live_qa` for
+the focused suite. Set
+`DJANGO_TEST_DATABASE_URL` to an isolated PostgreSQL test configuration to
+exercise the concurrent submission test.
+
+The bilingual anonymous form is at `/live/<public_id>/ask/`. After submitting,
+attendees see a confirmation and continue to `/live/<public_id>/feed/`. Set
+`ORIONEX_LIVE_QUESTION_MAX_LENGTH` to an integer from 1 to 500 to lower the
+default 500-character limit. The feed polls `/live/<public_id>/feed/data/`
+about every five seconds while visible and uses an `ETag` for conditional
+requests. It shows the latest 50 published questions and totals for all currently
+public questions and answers. Treat question content as plain text.
+
+The shared-network submission limit defaults to 240 attempts per minute per
+session. Set `ORIONEX_LIVE_NETWORK_LIMIT_PER_MINUTE` between 1 and 600 if venue
+capacity requires an adjustment. The separate browser and session limits still
+apply. Verify the proxy supplies the trusted client network header in staging.
+
+To project a session, open **ORIONEX Live** from the signed-in home or management
+page and choose **Open projection**. The projector checks session availability
+without replacing the QR image. For the venue, set `SITE_URL` to the stable,
+attendee-accessible HTTPS origin. A draft QR can be downloaded in advance and
+the public form becomes available when the session leaves draft and opens
+submissions. Confirm the link on a phone using mobile data before the event.
+
+To roll back Q&A access, set `ORIONEX_LIVE_ENABLED=false` and redeploy. Keep the
+applied migrations and venue records in place during an application rollback.
+Follow the Q&A retention procedure before purging event data.
+
+Choose **Manage session** for the private inbox. It refreshes about every three
+seconds while visible. Use **Session settings** to edit event details, schedule
+and moderation. Session leads can assign moderators and superusers can also
+assign leads. The inbox counts all received questions, and the selected and
+answered counts are subsets of published questions.
+
+Each session can have one question selected for the speaker. The dashboard
+migration keeps the most recent selection if a session already has several and
+returns the others to the published unanswered state. Restoring an archived
+question returns it to pending if it was never published. Previously published
+questions return to the public feed, and previously answered questions retain
+their answered status. Restoring a question never reselects it.
+
+The management API uses the existing ORIONEX login and session cookie.
+`GET /manage/live/` lists accessible sessions. It and the session detail
+response return a masked `csrf_token` for the `X-CSRFToken` header. Send
+management writes as form-encoded POSTs with the same-origin session and CSRF
+cookies.
+
+| Route under `/manage/live/` | Request and fields |
+| --- | --- |
+| `new/` | POST `title` and `event_name`, or `title` and an existing `event` ID. Optional fields are `organizer` (`orionex` or `agora`), `description`, `opens_at`, `closes_at`, `public_questions_visible`, and `requires_moderation`. Use ISO date-times and `true` or `false` for the two switches. |
+| `<session_id>/` | GET session details, assignments, selected question, counts, and a paginated inbox. Supports conditional requests, `page`, `status`, `sort`, and case-insensitive search. The dashboard sends search text in the percent-encoded `X-Orionex-Inbox-Search` header. |
+| `<session_id>/edit/` | POST editable session fields using the same field names as creation. Optional `presentation_partner` selects an existing active partner with an approved HTTPS logo. Omit it to retain the current selection or submit an empty value to clear it. Omitted visibility and moderation switches keep their current value. |
+| `<session_id>/present/` and `<session_id>/qr.png` | GET to open the projector page or download its PNG. Session permissions apply to both. |
+| `<session_id>/status/` | POST `expected_status` and the target `status`. |
+| `<session_id>/assignments/` | POST an existing `member_id` and `role` of `lead`, `moderator`, or `revoke`. |
+| `<session_id>/questions/<question_id>/action/` | POST `action`, `expected_moderation_status`, and `expected_answer_status`. Send `expected_revision` from the inbox to guard against stale actions even if the question has since returned to the same state. Actions are `publish`, `reject`, `select`, `unselect`, `answer`, `archive`, and `restore`. |
+
+Event managers can create sessions and become their leads. Superusers can
+manage every session and assign or revoke either role. Leads can manage their
+own sessions and grant or revoke moderator access. Assigned moderators can
+review and act on questions in their sessions. A stale state change returns
+HTTP 409.
+
+Sessions start as drafts. The opening and closing times optionally restrict
+submissions within the open state. Paused and closed sessions reject new
+questions, and a closed session can still show published questions until a
+lead turns off public question visibility. Questions default to pending
+moderation. Disabling moderation publishes new submissions immediately.

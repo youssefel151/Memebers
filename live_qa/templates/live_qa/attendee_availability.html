@@ -1,0 +1,4 @@
+<span class="live-pill live-availability" data-availability="{{ session.availability }}" role="status">
+  <span class="live-dot" aria-hidden="true"></span>
+  <span data-availability-text>{% if session.availability == "open" %}{{ copy.open }}{% elif session.availability == "paused" %}{{ copy.paused }}{% elif session.availability == "scheduled" %}{{ copy.scheduled }}{% else %}{{ copy.closed }}{% endif %}</span>
+</span>

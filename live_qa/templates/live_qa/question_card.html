@@ -1,0 +1,7 @@
+<li class="live-question" data-question-id="{{ question.id }}" data-answer="{{ question.answer_status }}">
+  <div class="live-question-meta">
+    <span class="live-question-status" data-answer-text>{% if question.answer_status == "selected" %}{{ copy.selected }}{% elif question.answer_status == "answered" %}{{ copy.answered_status }}{% else %}{{ copy.unanswered }}{% endif %}</span>
+    <time datetime="{{ question.submitted_at|date:'c' }}">{{ question.submitted_at|date:"d/m/Y · H:i" }}</time>
+  </div>
+  <p data-question-content dir="auto">{{ question.content }}</p>
+</li>

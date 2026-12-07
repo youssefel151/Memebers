@@ -35,6 +35,21 @@ PRODUCTION = DJANGO_ENV == 'production' or VERCEL_DEPLOYMENT
 ORIONEX_MAINTENANCE_MODE = os.environ.get(
     'ORIONEX_MAINTENANCE_MODE', 'false',
 ).strip().lower() == 'true'
+ORIONEX_LIVE_ENABLED = os.environ.get(
+    'ORIONEX_LIVE_ENABLED', 'false',
+).strip().lower() == 'true'
+try:
+    ORIONEX_LIVE_QUESTION_MAX_LENGTH = int(os.environ.get('ORIONEX_LIVE_QUESTION_MAX_LENGTH', '500'))
+    if not 1 <= ORIONEX_LIVE_QUESTION_MAX_LENGTH <= 500:
+        raise ValueError
+except ValueError:
+    raise ImproperlyConfigured('Set ORIONEX_LIVE_QUESTION_MAX_LENGTH between 1 and 500.') from None
+try:
+    ORIONEX_LIVE_NETWORK_LIMIT_PER_MINUTE = int(os.environ.get('ORIONEX_LIVE_NETWORK_LIMIT_PER_MINUTE', '240'))
+    if not 1 <= ORIONEX_LIVE_NETWORK_LIMIT_PER_MINUTE <= 600:
+        raise ValueError
+except ValueError:
+    raise ImproperlyConfigured('Set ORIONEX_LIVE_NETWORK_LIMIT_PER_MINUTE between 1 and 600.') from None
 DEBUG = not PRODUCTION and os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '').strip()
 ALLOWED_HOSTS = [
@@ -97,6 +112,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'core',
+    'live_qa.apps.LiveQAConfig',
 ]
 
 MIDDLEWARE = [

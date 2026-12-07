@@ -3,8 +3,9 @@
 {% block body %}
 <main class="page dashboard-page">
   <span class="eyebrow">Staff workspace</span><h1>Management home</h1><p class="lede">Common club operations in one place. Your access controls which tools are available.</p>
-  {% if capabilities.can_manage_events or capabilities.can_scan or capabilities.can_manage_members or capabilities.can_manage_announcements %}
+  {% if can_open_live_dashboard or capabilities.can_manage_events or capabilities.can_scan or capabilities.can_manage_members or capabilities.can_manage_announcements %}
   <nav class="dashboard-admin-links manage-quicklinks" aria-label="Management shortcuts">
+    {% if can_open_live_dashboard %}<a href="{% url 'live_qa:dashboard' %}">ORIONEX Live</a>{% endif %}
     {% if capabilities.can_manage_events %}<a href="/events/new/">+ Create event</a>{% endif %}
     {% if capabilities.can_scan %}<a href="/scan/">Check in attendees</a>{% endif %}
     {% if capabilities.can_manage_members %}<a href="/members/add/">+ Add member</a>{% endif %}

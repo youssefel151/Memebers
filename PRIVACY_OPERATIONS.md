@@ -23,6 +23,41 @@ Approve retention by record type and document exceptions, including any legal ho
 
 Review log retention in the hosting and mail services. Review snapshot and backup expiry in the database and object-storage services. Include saved spreadsheets, admin exports, resolved privacy requests and shared backup copies in the operator's schedule. The Django cleanup command only covers the listed application records.
 
+## ORIONEX Live
+
+Anonymous submissions store question text, a session reference, a random
+submission key for safe retries, and workflow timestamps and states. The
+question table has no attendee account, contact details, raw IP address, or
+browser identifier. Attendees can still type identifying information into a
+question. Keep moderation enabled for events where questions need to be
+reviewed before publication.
+
+The submission form uses Django's CSRF cookie and a signed random browser cookie
+scoped to that session's form. The browser cookie and signed form expire after
+24 hours. A signed two-minute confirmation cookie scoped to the same form lets
+attendees refresh the success page without resubmitting. It contains the public
+session identifier and whether approval is needed. Abuse counters store keyed digests scoped to the session and based on
+the browser value, client network, or session. The existing
+`clearratelimits` command removes expired counters. These digests are
+pseudonymous operational data.
+
+The module's application log records submission storage failures without the
+question body, browser token, or raw IP. Existing Django security logging may
+record the route pattern and status. Hosting, proxy, and log-drain services can
+retain source IPs, request paths containing public session identifiers, and
+timestamps. Review their actual collection, access, and retention settings
+before public use. The moderation audit records staff identities and actions
+without copying attendee text.
+
+Approve the retention period and any holds before enabling the module for a public
+event. Turning off public visibility removes questions from the live feed while
+preserving the private queue. To review the application records for an explicitly
+closed and hidden session, use `python manage.py purge_live_qa_session SESSION_ID`.
+The command reports counts only. After verifying the intended database, session
+and hold status, use `--apply` to remove the session, its questions, assignments
+and audit entries. This command does not change backups, vendor logs, or the
+separate expired-counter cleanup process.
+
 ## Asset and dependency licence review
 
 | Material | Evidence and handling |

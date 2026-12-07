@@ -1,0 +1,62 @@
+{% extends "live_qa/attendee_base.html" %}
+{% block title %}{% if submitted %}{{ copy.received }}{% else %}{{ copy.ask }}{% endif %}{% endblock %}
+{% block content %}
+<main id="live-content" class="live-shell live-ask" data-ask
+      data-status-url="{% url 'live_qa:attendee_status' session.id %}">
+  <section class="live-intro">
+    <div class="live-intro-top">
+      <p class="live-event" dir="auto">{{ session.event_name }}</p>
+      {% include "live_qa/attendee_availability.html" %}
+    </div>
+    <h1 dir="auto">{{ session.title }}</h1>
+    <p class="live-lede">{{ copy.intro }}</p>
+    {% if session.description %}<p class="live-description" dir="auto">{{ session.description }}</p>{% endif %}
+    <a class="live-link-arrow" href="{% url 'live_qa:feed' session.id %}">{{ copy.feed }} <span aria-hidden="true">→</span></a>
+  </section>
+  {% if submitted %}
+    <section class="live-panel live-confirmation" data-confirmation data-feed-url="{% url 'live_qa:feed' session.id %}" aria-labelledby="live-received">
+      <span class="live-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>
+      </span>
+      <h2 id="live-received">{{ copy.received }}</h2>
+      <p>{% if awaits_moderation %}{{ copy.moderated }}{% else %}{{ copy.unmoderated }}{% endif %}</p>
+      <a class="live-button" href="{% url 'live_qa:feed' session.id %}">{{ copy.feed }} <span aria-hidden="true">→</span></a>
+      <p class="live-quiet" data-redirect-message hidden>{{ copy.redirecting }}</p>
+    </section>
+  {% else %}
+    <section class="live-panel live-form-panel" aria-labelledby="live-form-title">
+      <h2 id="live-form-title">{{ copy.ask }}</h2>
+      <p class="live-state-note" data-state-note{% if session.accepting_questions %} hidden{% endif %}>
+        {% if session.availability == "paused" %}{{ copy.paused_hint }}{% elif session.availability == "scheduled" %}{{ copy.scheduled_hint }}{% else %}{{ copy.closed_hint }}{% endif %}
+      </p>
+      {% if response_status == 429 or response_status == 503 %}
+        <p class="live-form-feedback" role="alert">{{ copy.retry }}</p>
+      {% endif %}
+      <form method="post" action="{% url 'live_qa:ask' session.id %}" data-question-form
+            data-limit="{{ question_limit }}"{% if not session.accepting_questions %} hidden{% endif %}>
+        {% csrf_token %}
+        {% if form.non_field_errors or form.submission_token.errors %}
+          <div class="live-form-feedback" role="alert">{{ form.non_field_errors }}{{ form.submission_token.errors }}</div>
+        {% endif %}
+        {{ form.submission_token }}
+        <div class="live-field-heading">
+          {{ form.content.label_tag }}
+          <span class="live-counter" id="question-counter" data-character-counter>{{ character_count }} / {{ question_limit }}</span>
+        </div>
+        <div class="live-textarea" dir="auto">{{ form.content }}</div>
+        <div id="question-errors"{% if form.content.errors %} role="alert"{% endif %}>{{ form.content.errors }}</div>
+        <button class="live-button live-submit" type="submit" data-submit>
+          <span class="live-spinner" aria-hidden="true"></span>
+          <span data-submit-label>{{ copy.submit }}</span>
+          <span class="live-send-arrow" aria-hidden="true">→</span>
+        </button>
+        <span class="live-visually-hidden" data-submission-status role="status"></span>
+      </form>
+      <p class="live-privacy">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-3 7-9V5l-7-3-7 3v8c0 6 7 9 7 9zM9 12l2 2 4-4"/></svg>
+        <span>{{ copy.anonymous }} <a href="{% url 'privacy_policy' %}">{{ copy.privacy }}</a></span>
+      </p>
+    </section>
+  {% endif %}
+</main>
+{% endblock %}
