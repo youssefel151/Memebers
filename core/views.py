@@ -17,7 +17,7 @@ from django.core.validators import validate_email
 from django.core.mail import EmailMultiAlternatives
 from django.conf import settings
 from django.db import transaction, IntegrityError
-from django.db.models import Q, Sum, Prefetch, Count, F
+from django.db.models import Q, Sum, Prefetch, Count, Exists, F, OuterRef
 from django.core.paginator import Paginator
 from django.http import HttpResponse, Http404, JsonResponse, FileResponse
 from django.shortcuts import render, redirect, get_object_or_404
@@ -836,42 +836,60 @@ def profile_settings(request):
     return render(request, "core/profile_settings.html", {"member": member, "form": form})
 
 
+MANAGEMENT_CAPABILITIES = (
+    "can_manage_members", "can_manage_applications", "can_review_assigned_applications",
+    "can_manage_events", "can_manage_guests", "can_scan", "can_manage_permissions",
+    "can_manage_announcements",
+)
+
+
 @login_required
 def home(request):
-    upcoming = list(Event.objects.filter(date__gte=timezone.now()).order_by("date")[:4])
+    future_events = Event.objects.filter(date__gte=timezone.now()).order_by("date", "pk")
+    can_access_events = has_capability(request.user, "can_access_events")
+    upcoming = list(future_events[:4]) if can_access_events else []
     next_event = upcoming[0] if upcoming else None
     other_events = upcoming[1:]
-    announcements = Announcement.objects.filter(published=True).select_related("event")[:3]
-    unread = Message.objects.filter(recipient=request.user, is_read=False).count()
+    announcements = Announcement.objects.filter(published=True)[:3]
     member = Member.objects.filter(user=request.user).first()
-    my_tasks = Task.objects.filter(assignees=member, status__in=["todo", "active"]).select_related("project").order_by("due_date", "priority")[:5] if member else Task.objects.none()
-    my_projects = Project.objects.filter(Q(members=member) | Q(leader=member)).distinct().order_by("status", "due_date")[:4] if member else Project.objects.none()
-    open_task_count = Task.objects.filter(assignees=member, status__in=["todo", "active"]).count() if member and has_capability(request.user, "can_access_projects") else 0
-    active_project_count = Project.objects.filter(Q(members=member) | Q(leader=member), status="active").distinct().count() if member and has_capability(request.user, "can_access_projects") else 0
-    upcoming_event_count = Event.objects.filter(date__gte=timezone.now()).count() if has_capability(request.user, "can_access_events") else 0
-    is_manager = _can_manage_projects(request.user)
+    tasks = Task.objects.none()
+    projects = Project.objects.none()
+    can_manage_projects = _can_manage_projects(request.user)
+    if member and has_capability(request.user, "can_access_projects"):
+        tasks = Task.objects.filter(assignees=member, status__in=["todo", "active"])
+        projects = Project.objects.filter(Q(members=member) | Q(leader=member)).distinct()
+    upcoming_event_count = future_events.count() if can_access_events else 0
     admin_summary = {}
-    if is_manager:
-        admin_summary["upcoming_events"] = Event.objects.filter(date__gte=timezone.now()).count()
+    if has_capability(request.user, "can_manage_events"):
+        admin_summary["upcoming_events"] = upcoming_event_count if can_access_events else future_events.count()
     if has_capability(request.user, "can_manage_guests"):
         admin_summary["pending_guests"] = Guest.objects.filter(status="pending").count()
     if has_capability(request.user, "can_manage_applications") or has_capability(request.user, "can_review_assigned_applications"):
         admin_summary["pending_applications"] = pending_applications_count(request.user)
-    if has_capability(request.user, "can_manage_announcements"):
-        admin_summary["announcement_link"] = "/announcements/"
     return render(
         request,
         "core/home.html",
-        {"upcoming": upcoming, "next_event": next_event, "other_events": other_events, "announcements": announcements, "unread": unread, "member": member, "my_tasks": my_tasks, "my_projects": my_projects, "open_task_count": open_task_count, "active_project_count": active_project_count, "upcoming_event_count": upcoming_event_count, "dashboard_admin": bool(admin_summary), "admin_summary": admin_summary},
+        {
+            "next_event": next_event,
+            "other_events": other_events,
+            "announcements": announcements,
+            "my_tasks": tasks.select_related("project").annotate(
+                can_open_project=Exists(projects.filter(pk=OuterRef("project_id"))),
+            ).order_by("due_date", "priority", "pk")[:5],
+            "my_projects": projects.annotate(task_total=Count("tasks", distinct=True)).order_by("status", "due_date", "pk")[:4],
+            "can_manage_projects": can_manage_projects,
+            "open_task_count": tasks.count(),
+            "active_project_count": projects.filter(status="active").count(),
+            "upcoming_event_count": upcoming_event_count,
+            "dashboard_admin": any(has_capability(request.user, capability) for capability in MANAGEMENT_CAPABILITIES),
+            "admin_summary": admin_summary,
+        },
     )
 
 
 @login_required
 def manage_home(request):
-    allowed = any(has_capability(request.user, capability) for capability in (
-        "can_manage_members", "can_manage_applications", "can_review_assigned_applications", "can_manage_events", "can_manage_guests", "can_scan", "can_manage_permissions",
-        "can_manage_announcements",
-    ))
+    allowed = any(has_capability(request.user, capability) for capability in MANAGEMENT_CAPABILITIES)
     if not allowed:
         raise PermissionDenied
     return render(request, "core/manage.html", {
