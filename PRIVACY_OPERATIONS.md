@@ -34,9 +34,12 @@ reviewed before publication.
 
 The submission form uses Django's CSRF cookie and a signed random browser cookie
 scoped to that session's form. The browser cookie and signed form expire after
-24 hours. A signed two-minute confirmation cookie scoped to the same form lets
-attendees refresh the success page without resubmitting. It contains the public
-session identifier and whether approval is needed. Abuse counters store keyed digests scoped to the session and based on
+24 hours. The fallback form uses a signed two-minute confirmation cookie
+containing the public session identifier and whether approval is needed.
+The latest submission's private status uses a signed, HttpOnly cookie scoped
+to that session's receipt endpoint. It expires after two hours and contains
+the session identifier and question identifier. The endpoint returns only the
+current status. Draft text stays in page memory. Abuse counters store keyed digests scoped to the session and based on
 the browser value, client network, or session. The existing
 `clearratelimits` command removes expired counters. These digests are
 pseudonymous operational data.

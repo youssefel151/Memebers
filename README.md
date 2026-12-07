@@ -84,13 +84,21 @@ the focused suite. Set
 `DJANGO_TEST_DATABASE_URL` to an isolated PostgreSQL test configuration to
 exercise the concurrent submission test.
 
-The bilingual anonymous form is at `/live/<public_id>/ask/`. After submitting,
-attendees see a confirmation and continue to `/live/<public_id>/feed/`. Set
+The bilingual attendee app is available at `/live/<public_id>/ask/` and
+`/live/<public_id>/feed/`. Both addresses render the same shell. With
+JavaScript enabled, switching views or language keeps the current draft and
+uses browser history. The form submits asynchronously and opens the feed
+after confirmation. Standard links and form submission provide a fallback.
+The feed also shows the latest submission status privately on the submitting
+browser for up to two hours. Set
 `ORIONEX_LIVE_QUESTION_MAX_LENGTH` to an integer from 1 to 500 to lower the
 default 500-character limit. The feed polls `/live/<public_id>/feed/data/`
 about every five seconds while visible and uses an `ETag` for conditional
 requests. It shows the latest 50 published questions and totals for all currently
-public questions and answers. Treat question content as plain text.
+public questions and answers. Treat question content as plain text. The app
+polls the small session status endpoint instead while the form is open.
+Private status checks run only while following the feed after a submission.
+These short HTTP requests use the existing Django deployment and database.
 
 The shared-network submission limit defaults to 240 attempts per minute per
 session. Set `ORIONEX_LIVE_NETWORK_LIMIT_PER_MINUTE` between 1 and 600 if venue

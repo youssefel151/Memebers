@@ -8,6 +8,8 @@ SUBMISSION_SALT = "orionex.live.submission"
 BROWSER_SALT = "orionex.live.browser"
 RECEIPT_SALT = "orionex.live.receipt"
 RECEIPT_AGE = 120
+AUTHOR_RECEIPT_SALT = "orionex.live.author-receipt"
+AUTHOR_RECEIPT_AGE = 2 * 60 * 60
 
 
 def _issue(public_id, salt):
@@ -54,5 +56,21 @@ def read_receipt(receipt, public_id):
         if session_id == str(public_id) and isinstance(awaits_moderation, bool):
             return awaits_moderation
     except (signing.BadSignature, TypeError, ValueError):
+        pass
+    return None
+
+
+def issue_author_receipt(public_id, question_id):
+    return signing.dumps([str(public_id), str(question_id)], salt=AUTHOR_RECEIPT_SALT)
+
+
+def read_author_receipt(receipt, public_id):
+    if not receipt or len(receipt) > 300:
+        return None
+    try:
+        session_id, question_id = signing.loads(receipt, salt=AUTHOR_RECEIPT_SALT, max_age=AUTHOR_RECEIPT_AGE)
+        if session_id == str(public_id):
+            return UUID(question_id)
+    except (signing.BadSignature, TypeError, ValueError, AttributeError):
         pass
     return None

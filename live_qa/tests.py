@@ -85,7 +85,7 @@ class LiveQATests(TestCase):
         })
         self.assertEqual(response.status_code, 303)
         self.assertNotIn("sessionid", client.cookies)
-        self.assertContains(client.get(response["Location"]), "Your question was submitted.")
+        self.assertContains(client.get(response["Location"]), "Your question has been submitted successfully.")
         question = self.session.questions.get()
         self.assertEqual(question.content, "How do we take part?")
         self.assertEqual(question.moderation_status, ModerationStatus.PENDING)
@@ -116,7 +116,7 @@ class LiveQATests(TestCase):
         self.client.cookies["orionex-language"] = "fr"
         self.assertContains(self.client.get(self.ask_url()), "Votre question")
         self.assertContains(self.submit("a" * 501), "500 caractères", status_code=400)
-        self.assertContains(self.client.get(self.submit()["Location"]), "Votre question a été envoyée.")
+        self.assertContains(self.client.get(self.submit()["Location"]), "Votre question a été envoyée avec succès.")
 
     def test_non_open_and_out_of_window_sessions_reject_new_questions(self):
         now = timezone.now()
