@@ -2,18 +2,13 @@
       data-feed-url="{% url 'live_qa:feed_data' session.id %}" data-etag="{{ feed_etag }}"
       data-time-zone="{{ time_zone }}"{% if active_view != "feed" %} hidden{% endif %}>
     <header class="live-feed-header">
-      <div>
-        <h1 id="live-feed-title" data-copy="feed" tabindex="-1">{{ copy.feed }}</h1>
-        <div class="live-feed-status">
-          {% include "live_qa/attendee_availability.html" %}
-          <span class="live-connection" data-connection="connecting" data-connection-errors-only role="status" hidden>
-            <span class="live-dot" aria-hidden="true"></span><span data-connection-text>{{ copy.connecting }}</span>
-          </span>
-        </div>
+      <h1 id="live-feed-title" data-copy="feed" tabindex="-1">{{ copy.feed }}</h1>
+      <div class="live-feed-status">
+        {% include "live_qa/attendee_availability.html" %}
+        <span class="live-connection" data-connection="connecting" data-connection-errors-only role="status" hidden>
+          <span class="live-dot" aria-hidden="true"></span><span data-connection-text>{{ copy.connecting }}</span>
+        </span>
       </div>
-      <dl class="live-metrics">
-        <div><dt data-copy="published">{{ copy.published }}</dt><dd data-count="published">{% if snapshot %}{{ snapshot.counts.published }}{% else %}–{% endif %}</dd></div>
-      </dl>
     </header>
     <p class="live-state-note" data-state-note{% if session.accepting_questions %} hidden{% endif %}>
       {% if session.availability == "paused" %}{{ copy.paused_hint }}{% elif session.availability == "scheduled" %}{{ copy.scheduled_hint }}{% else %}{{ copy.closed_hint }}{% endif %}
