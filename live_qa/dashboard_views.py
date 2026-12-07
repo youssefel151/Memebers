@@ -86,7 +86,12 @@ def session_form(request, session_id=None):
             status = 400
     else:
         form = DashboardSessionForm(instance=session)
-    basic_fields = (form["title"], form["event_name"])
+    labels = DASHBOARD_COPY[request_language(request)]
+    publication = form.fields["requires_moderation"]
+    publication.label = labels["question_publication"]
+    publication.choices = [("true", labels["approve_first"]), ("false", labels["publish_automatically"])]
+    publication.help_text = labels["question_publication_help"]
+    basic_fields = (form["title"], form["event_name"], form["requires_moderation"])
     optional_fields = [field for field in form.visible_fields() if field not in basic_fields]
     return _render(
         request, "session_settings", status=status, form=form, session=session,

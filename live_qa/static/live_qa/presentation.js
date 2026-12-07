@@ -31,7 +31,6 @@
         if ([401, 403, 404].includes(response.status)) {
           unavailable = true;
           document.querySelector(".projection-qr")?.remove();
-          document.querySelector("[data-qr-download]")?.remove();
         }
         const retry = response.headers.get("Retry-After");
         if (retry && /^\d+$/.test(retry)) retryDelay = Math.min(3600, Number(retry)) * 1000;

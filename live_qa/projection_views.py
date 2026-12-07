@@ -50,7 +50,6 @@ def present(request, session_id):
         "availability_labels": AVAILABILITY_LABELS,
         "attendee_url": target,
         "qr_source": qr_source,
-        "qr_filename": _qr_filename(session),
     }, status=200 if target else 503)
     response["Referrer-Policy"] = "no-referrer"
     return response

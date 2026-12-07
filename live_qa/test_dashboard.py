@@ -94,6 +94,32 @@ class DashboardTests(TestCase):
         self.assertEqual(session.title, "Updated")
         self.assertFalse(session.requires_moderation)
 
+    def test_session_publication_setting_controls_new_questions(self):
+        self.client.force_login(self.admin)
+        url = reverse("live_qa:dashboard_edit", args=[self.session.pk])
+        settings_page = self.client.get(url)
+        self.assertContains(settings_page, "Question publication")
+        self.assertContains(settings_page, "Approve each question first")
+        self.assertContains(settings_page, "Publish automatically")
+        self.assertIn("requires_moderation", [field.name for field in settings_page.context["basic_fields"]])
+        pending = self.question("Still waiting for approval")
+
+        fields = {"title": self.session.title, "event_name": self.session.event_name}
+        self.assertEqual(self.client.post(url, {
+            **fields, "requires_moderation": "false", "expected_revision": 0,
+        }).status_code, 303)
+        immediate = self.question("Published immediately")
+        self.assertEqual(immediate.moderation_status, ModerationStatus.PUBLISHED)
+        pending.refresh_from_db()
+        self.assertEqual(pending.moderation_status, ModerationStatus.PENDING)
+        self.assertContains(self.client.get(self.feed), immediate.content)
+        self.assertNotContains(self.client.get(self.feed), pending.content)
+
+        self.assertEqual(self.client.post(url, {
+            **fields, "requires_moderation": "true", "expected_revision": 1,
+        }).status_code, 303)
+        self.assertEqual(self.question("Needs review again").moderation_status, ModerationStatus.PENDING)
+
     def test_only_superuser_can_delete_sessions_and_post_requires_csrf(self):
         draft = QASession.objects.create(title="Test draft", event_name="AGORA")
         delete = reverse("live_qa:dashboard_delete", args=[draft.pk])

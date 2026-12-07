@@ -14,9 +14,9 @@
     {% if form.non_field_errors %}<div class="ql-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
     <div class="ql-fields">
       {% for field in basic_fields %}
-        <div class="ql-field">
+        <div class="ql-field{% if field.name == 'requires_moderation' %} ql-field-wide{% endif %}">
           {{ field.label_tag }}{{ field }}
-          {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+          {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
           {% if field.errors %}<div role="alert">{{ field.errors }}</div>{% endif %}
         </div>
       {% endfor %}
