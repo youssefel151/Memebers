@@ -151,6 +151,8 @@ class AttendeeTests(TestCase):
         for key in ("submission_key", "moderation_status", "created_by", "Private", "Foreign question"):
             self.assertNotContains(response, key)
         page = self.client.get(self.feed)
+        self.assertNotContains(page, 'class="live-feed-hero"')
+        self.assertContains(page, '<h1 id="live-feed-title" data-copy="feed" tabindex="-1">Live questions</h1>', html=True)
         self.assertContains(page, "&lt;b&gt;Literal question&lt;/b&gt;")
         self.assertNotContains(page, "<b>Literal question</b>")
         self.assertContains(page, "datetime=")

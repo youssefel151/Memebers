@@ -50,12 +50,6 @@
         {% if session_title != event_name %}<strong>{{ session_title }}</strong>{% endif %}
       </div>
       <div class="projection-controls">
-        {% if qr_source %}
-          <a class="projection-action" data-qr-download href="{{ qr_source }}" download="{{ qr_filename }}">
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4"/></svg>
-            Télécharger le QR code
-          </a>
-        {% endif %}
         <button class="projection-action projection-fullscreen" data-fullscreen type="button" hidden
                 data-enter="Plein écran" data-exit="Quitter le plein écran" aria-pressed="false">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>

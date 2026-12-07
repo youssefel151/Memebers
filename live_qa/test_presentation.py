@@ -51,6 +51,8 @@ class ProjectionTests(TestCase):
             self.assertContains(page, text)
         for text in ("/manage/", "testserver", "localhost", "Private attendee question", "csrfmiddlewaretoken"):
             self.assertNotContains(page, text)
+        self.assertNotContains(page, "Télécharger le QR code")
+        self.assertContains(page, "Plein écran")
         self.assertEqual(page["Referrer-Policy"], "no-referrer")
         self.assertIn("no-store", page["Cache-Control"])
         self.assertEqual(Client().get(ask_path).status_code, 200)

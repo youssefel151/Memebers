@@ -1,38 +1,29 @@
-<section class="live-shell live-feed" data-feed aria-labelledby="live-feed-heading"
+<section class="live-shell live-feed" data-feed aria-labelledby="live-feed-title"
       data-feed-url="{% url 'live_qa:feed_data' session.id %}" data-etag="{{ feed_etag }}"
       data-time-zone="{{ time_zone }}"{% if active_view != "feed" %} hidden{% endif %}>
-  <section class="live-feed-hero">
-    <div class="live-intro">
-      <div class="live-intro-top">
-        <p class="live-event" data-event dir="auto">{{ session.event_name }}</p>
-        {% include "live_qa/attendee_availability.html" %}
-      </div>
-      <h1 id="live-feed-heading" data-title tabindex="-1" dir="auto">{{ session.title }}</h1>
-      <p class="live-description" data-description dir="auto"{% if not session.description %} hidden{% endif %}>{{ session.description }}</p>
-      <p class="live-state-note" data-state-note{% if session.accepting_questions %} hidden{% endif %}>
-        {% if session.availability == "paused" %}{{ copy.paused_hint }}{% elif session.availability == "scheduled" %}{{ copy.scheduled_hint }}{% else %}{{ copy.closed_hint }}{% endif %}
-      </p>
-    </div>
-    <a class="live-button live-hero-action" href="{% url 'live_qa:ask' session.id %}" data-view-link="ask"><span data-copy="ask">{{ copy.ask }}</span> <span aria-hidden="true">→</span></a>
-  </section>
-  <section class="live-panel live-receipt" data-receipt aria-labelledby="live-receipt-title" hidden>
-    <h2 id="live-receipt-title" data-copy="your_status">{{ copy.your_status }}</h2>
-    <p data-receipt-confirmation data-copy="received" hidden>{{ copy.received }}</p>
-    <p data-receipt-state role="status"></p>
-  </section>
-  <section class="live-feed-section" aria-labelledby="live-feed-title">
     <header class="live-feed-header">
       <div>
-        <h2 id="live-feed-title" data-copy="feed">{{ copy.feed }}</h2>
-        <span class="live-connection" data-connection="connecting" role="status">
-          <span class="live-dot" aria-hidden="true"></span><span data-connection-text>{{ copy.connecting }}</span>
-        </span>
+        <h1 id="live-feed-title" data-copy="feed" tabindex="-1">{{ copy.feed }}</h1>
+        <div class="live-feed-status">
+          {% include "live_qa/attendee_availability.html" %}
+          <span class="live-connection" data-connection="connecting" role="status">
+            <span class="live-dot" aria-hidden="true"></span><span data-connection-text>{{ copy.connecting }}</span>
+          </span>
+        </div>
       </div>
       <dl class="live-metrics">
         <div><dt data-copy="published">{{ copy.published }}</dt><dd data-count="published">{% if snapshot %}{{ snapshot.counts.published }}{% else %}–{% endif %}</dd></div>
         <div><dt data-copy="answered">{{ copy.answered }}</dt><dd data-count="answered">{% if snapshot %}{{ snapshot.counts.answered }}{% else %}–{% endif %}</dd></div>
       </dl>
     </header>
+    <p class="live-state-note" data-state-note{% if session.accepting_questions %} hidden{% endif %}>
+      {% if session.availability == "paused" %}{{ copy.paused_hint }}{% elif session.availability == "scheduled" %}{{ copy.scheduled_hint }}{% else %}{{ copy.closed_hint }}{% endif %}
+    </p>
+    <section class="live-panel live-receipt" data-receipt aria-labelledby="live-receipt-title" hidden>
+      <h2 id="live-receipt-title" data-copy="your_status">{{ copy.your_status }}</h2>
+      <p data-receipt-confirmation data-copy="received" hidden>{{ copy.received }}</p>
+      <p data-receipt-state role="status"></p>
+    </section>
     <div class="live-new-tray">
       <button type="button" class="live-new" data-show-new hidden>
         <span aria-hidden="true">↑</span> <span data-copy="show_new">{{ copy.show_new }}</span> <span class="live-new-count" data-new-count></span>
@@ -56,5 +47,4 @@
     </ul>
     <template data-card-template>{% include "live_qa/question_card.html" %}</template>
     <a class="live-refresh" href="{% url 'live_qa:feed' session.id %}" data-refresh><span data-copy="refresh">{{ copy.refresh }}</span> <span aria-hidden="true">↻</span></a>
-  </section>
 </section>

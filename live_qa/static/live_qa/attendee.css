@@ -95,7 +95,7 @@ button, textarea { font: inherit; }
   box-shadow: 0 18px 55px #05061745;
 }
 .live-form-panel, .live-confirmation { padding: clamp(18px, 4vw, 35px); }
-.live-panel h2, .live-feed h2 { font-size: clamp(1.3rem, 3vw, 1.85rem); line-height: 1.12; letter-spacing: -.037em; }
+.live-panel h2, .live-feed h1 { font-size: clamp(1.3rem, 3vw, 1.85rem); line-height: 1.12; letter-spacing: -.037em; }
 .live-form-panel form { margin-top: 22px; }
 .live-field-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-weight: 670; }
 .live-counter { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -131,7 +131,7 @@ button, textarea { font: inherit; }
 .live-confirmation { display: grid; gap: 14px; justify-items: start; }
 .live-confirmation p { color: var(--muted); line-height: 1.5; }
 .live-confirmation .live-button { margin-top: 5px; }
-.live-receipt { margin-top: 16px; padding: 14px 18px; }
+.live-receipt { margin-block: 14px; padding: 14px 18px; }
 .live-receipt h2 { font-size: 1rem; }
 .live-receipt p { margin-top: 4px; color: var(--muted); }
 .live-receipt [data-receipt-state] { color: var(--mint); }
@@ -142,17 +142,12 @@ button, textarea { font: inherit; }
 }
 .live-check svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
-.live-feed-hero {
-  display: flex; justify-content: space-between; align-items: end; gap: 22px;
-  padding: clamp(19px, 4.2vw, 45px);
-  border: 1px solid #484262; border-radius: 24px;
-  background: linear-gradient(96deg, #211c3aee, #14263f99), url("../core/orionex-starfield.webp") center / cover;
-}
-.live-feed-hero h1 { font-size: clamp(2rem, 5vw, 4.05rem); margin-bottom: 9px; }
-.live-hero-action { flex-shrink: 0; }
-.live-feed-section { margin-top: clamp(26px, 5vw, 48px); }
+.live-feed { padding-top: clamp(22px, 4vw, 52px); }
 .live-feed-header { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 14px; }
 .live-connection { margin-top: 7px; color: var(--muted); }
+.live-feed-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.live-feed-status .live-connection { margin-top: 0; }
+.live-feed > .live-state-note { margin-bottom: 12px; }
 .live-metrics { display: flex; gap: 9px; align-items: stretch; }
 .live-metrics > div {
   display: flex; flex-direction: column-reverse; gap: 2px; padding: 8px 13px; border: 1px solid var(--line);
@@ -223,7 +218,6 @@ button, textarea { font: inherit; }
   .live-nav::after { bottom: calc(4px + env(safe-area-inset-bottom)); }
   .live-nav a { flex-direction: column; gap: 3px; text-align: center; }
   .live-keyboard-open .live-nav { visibility: hidden; }
-  .live-feed-hero { flex-wrap: wrap; align-items: flex-start; gap: 14px; }
 }
 
 @media (max-width: 400px) {

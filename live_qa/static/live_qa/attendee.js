@@ -353,13 +353,11 @@
         }
       }
     }
-    for (const panel of Object.values(views)) {
-      setText(panel.querySelector("[data-event]"), snapshot.session.event_name);
-      setText(panel.querySelector("[data-title]"), snapshot.session.title);
-      const description = panel.querySelector("[data-description]");
-      setText(description, snapshot.session.description);
-      description.hidden = !snapshot.session.description;
-    }
+    setText(ask.querySelector("[data-event]"), snapshot.session.event_name);
+    setText(ask.querySelector("[data-title]"), snapshot.session.title);
+    const description = ask.querySelector("[data-description]");
+    setText(description, snapshot.session.description);
+    description.hidden = !snapshot.session.description;
     updateAvailability(snapshot.session.availability);
   }
 
