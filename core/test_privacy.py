@@ -58,6 +58,39 @@ class PrivacyTests(TestCase):
         for path in ("/team/", "/projects/showcase/"):
             self.assertNotContains(visitor.get(path), "Selected Person")
 
+    def test_roster_distinguishes_admin_visibility_from_member_opt_in(self):
+        manager = User.objects.create_user("roster-manager")
+        Member.objects.create(user=manager, can_manage_members=True)
+        user = User.objects.create_user("team-member", first_name="Team Member")
+        member = Member.objects.create(user=user, public_team_visible=False)
+        visitor = Client()
+        self.client.force_login(manager)
+        visibility = {"action": "team_visibility", "member_id": member.pk}
+
+        self.assertContains(self.client.get("/members/"), "Hidden by an administrator")
+        response = self.client.post("/members/", visibility | {"public_team_visible": "on"}, follow=True)
+        self.assertContains(response, "Visibility saved. The member can opt in from Settings.")
+        self.assertContains(response, "Awaiting member opt-in")
+        self.assertNotContains(response, "Listed publicly")
+        member.refresh_from_db()
+        self.assertTrue(member.public_team_visible)
+        self.assertIsNone(member.public_profile_consent_at)
+        self.assertNotContains(visitor.get("/team/"), "Team Member")
+
+        member_client = Client()
+        member_client.force_login(user)
+        self.assertRedirects(member_client.post("/settings/", {
+            "first_name": "Team Member", "public_profile": "on",
+        }), "/settings/")
+        self.assertContains(self.client.get("/members/"), "Listed publicly")
+        self.assertContains(visitor.get("/team/"), "Team Member")
+
+        self.assertRedirects(self.client.post("/members/", visibility), "/members/")
+        self.assertContains(self.client.get("/members/"), "Hidden by an administrator")
+        self.assertNotContains(visitor.get("/team/"), "Team Member")
+        member.refresh_from_db()
+        self.assertIsNotNone(member.public_profile_consent_at)
+
     def test_public_partner_logo_requires_a_permission_record(self):
         partner = Partner.objects.create(name="Partner name", logo_url="https://example.test/logo.png")
         self.assertNotContains(self.client.get("/partners/"), partner.logo_url)

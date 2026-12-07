@@ -12,6 +12,12 @@ class RateLimitBucket(models.Model):
 
 
 class Member(models.Model):
+    class PublicTeamStatus(models.TextChoices):
+        LISTED = "listed", "Listed publicly"
+        AWAITING_OPT_IN = "awaiting_opt_in", "Awaiting member opt-in"
+        HIDDEN = "hidden", "Hidden by an administrator"
+        DISABLED = "disabled", "Hidden because the account is disabled"
+
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     phone = models.CharField(max_length=30, blank=True)
     bio = models.TextField(blank=True, default="")
@@ -44,6 +50,16 @@ class Member(models.Model):
 
     def __str__(self):
         return self.user.get_full_name() or self.user.username
+
+    @property
+    def public_team_status(self):
+        if not self.user.is_active:
+            return self.PublicTeamStatus.DISABLED
+        if not self.public_team_visible:
+            return self.PublicTeamStatus.HIDDEN
+        if not self.public_profile_consent_at:
+            return self.PublicTeamStatus.AWAITING_OPT_IN
+        return self.PublicTeamStatus.LISTED
 
 
 class Responsibility(models.Model):
