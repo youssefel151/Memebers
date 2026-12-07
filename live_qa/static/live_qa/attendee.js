@@ -1,49 +1,54 @@
 (() => {
-  const copy = JSON.parse(document.getElementById("attendee-copy").textContent);
-  const language = document.documentElement.lang;
-  if (document.documentElement.hasAttribute("data-save-language")) {
-    try { localStorage.setItem("orionex-language", language); } catch {}
-  }
-
-  const confirmation = document.querySelector("[data-confirmation]");
-  if (confirmation) {
-    confirmation.querySelector("[data-redirect-message]").hidden = false;
-    let redirectTimer;
-    const openFeed = () => window.location.replace(confirmation.dataset.feedUrl);
-    function scheduleRedirect() {
-      clearTimeout(redirectTimer);
-      if (!document.hidden) redirectTimer = setTimeout(openFeed, 3600);
-    }
-    document.addEventListener("visibilitychange", scheduleRedirect);
-    window.addEventListener("pagehide", () => clearTimeout(redirectTimer));
-    scheduleRedirect();
-    return;
-  }
+  const copies = JSON.parse(document.getElementById("attendee-copy").textContent);
+  const app = document.querySelector("[data-live-app]");
+  const ask = app.querySelector("[data-ask]");
+  const feed = app.querySelector("[data-feed]");
+  const views = { ask, feed };
+  const tabs = [...document.querySelectorAll(".live-nav [data-view-link]")];
+  const urls = Object.fromEntries(tabs.map(link => [link.dataset.viewLink, link.pathname]));
+  const scrollPositions = { ask: 0, feed: 0 };
+  const receiptKey = `orionex-live:${app.dataset.receiptUrl}`;
+  const receipt = app.querySelector("[data-receipt]");
+  const receiptState = receipt.querySelector("[data-receipt-state]");
+  const confirmation = ask.querySelector("[data-success]");
+  let authorState;
+  let trackReceipt = confirmation.hasAttribute("data-confirmation");
+  try { trackReceipt ||= sessionStorage.getItem(receiptKey) === "1"; } catch {}
+  let view = app.dataset.view;
+  let browserReady = view === "ask";
+  let language = document.documentElement.lang;
+  let copy = copies[language];
+  let availability = ask.querySelector("[data-availability]").dataset.availability;
+  let connectionState = "connecting";
+  let publicFeedVisible = app.dataset.visibility === "true";
+  let successTimer;
+  let viewAnimation;
 
   function setAvailability(root, state) {
     const indicator = root.querySelector("[data-availability]");
     indicator.dataset.availability = state;
-    indicator.querySelector("[data-availability-text]").textContent = copy[state];
+    setText(indicator.querySelector("[data-availability-text]"), copy[state]);
     const note = root.querySelector("[data-state-note]");
     note.hidden = state === "open";
-    note.textContent = copy[`${state}_hint`] || "";
+    setText(note, copy[`${state}_hint`] || "");
   }
 
-  function createPoller(url, { update, unavailable, connection, initialTag = "" }) {
+  function createPoller(url, {
+    update, unavailable, connection = () => {}, enabled, initialTag = "", interval = 5000, credentials = "omit",
+  }) {
     let timer;
     let activeRequest;
     let etag = initialTag;
     let failures = 0;
     let revisit = false;
-    const interval = 5000;
 
     function schedule(delay) {
       clearTimeout(timer);
-      if (!document.hidden && navigator.onLine) timer = setTimeout(poll, delay);
+      if (enabled() && !document.hidden && navigator.onLine) timer = setTimeout(poll, delay);
     }
 
     async function poll() {
-      if (document.hidden || !navigator.onLine || activeRequest) return;
+      if (!enabled() || document.hidden || !navigator.onLine || activeRequest) return;
       const controller = new AbortController();
       activeRequest = controller;
       const timeout = setTimeout(() => controller.abort(), 7000);
@@ -51,8 +56,9 @@
       try {
         const response = await fetch(url, {
           headers: etag ? { "If-None-Match": etag } : {},
-          cache: "no-store", credentials: "omit", signal: controller.signal,
+          cache: "no-store", credentials, signal: controller.signal,
         });
+        if (!enabled() || controller.signal.aborted) return;
         if (response.status === 404 || response.status === 410) {
           etag = "";
           unavailable();
@@ -63,13 +69,15 @@
           throw new Error("Feed request failed");
         }
         if (response.status !== 304) {
-          update(await response.json());
+          const data = await response.json();
+          if (!enabled() || controller.signal.aborted) return;
+          update(data);
           etag = response.headers.get("ETag") || "";
         }
         failures = 0;
         connection("connected");
       } catch {
-        if (!document.hidden && navigator.onLine && !revisit) {
+        if (enabled() && !document.hidden && navigator.onLine && !revisit) {
           failures += 1;
           connection("reconnecting");
           delay = Math.max(delay, Math.min(30000, interval * 2 ** Math.min(3, failures)));
@@ -98,134 +106,210 @@
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) suspend();
-      else refresh();
+      else if (enabled()) refresh();
     });
     window.addEventListener("online", () => {
-      connection("reconnecting");
-      refresh();
+      if (enabled()) {
+        connection("reconnecting");
+        refresh();
+      }
     });
     window.addEventListener("offline", () => {
       suspend();
-      connection("offline");
+      if (enabled()) connection("offline");
     });
     window.addEventListener("pagehide", suspend);
     window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
-    if (!navigator.onLine) connection("offline");
-    else refresh();
-    return refresh;
+    return { refresh, suspend };
   }
 
-  const ask = document.querySelector("[data-ask]");
-  if (ask) {
-    const form = ask.querySelector("[data-question-form]");
-    const field = form.elements.content;
-    const button = form.querySelector("[data-submit]");
-    const label = form.querySelector("[data-submit-label]");
-    const feedback = form.querySelector("[data-submission-status]");
-    const counter = form.querySelector("[data-character-counter]");
-    const limit = Number(form.dataset.limit);
-    let submitting = false;
+  const form = ask.querySelector("[data-question-form]");
+  const field = form.elements.content;
+  const button = form.querySelector("[data-submit]");
+  const label = form.querySelector("[data-submit-label]");
+  const feedback = form.querySelector("[data-submission-status]");
+  const errors = form.querySelector("[data-question-errors]");
+  const counter = form.querySelector("[data-character-counter]");
+  const limit = Number(form.dataset.limit);
+  const formPanel = ask.querySelector("[data-form-panel]");
+  let submitting = false;
+  let submissionError = "";
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  form.noValidate = true;
 
-    function updateCounter() {
-      const length = Array.from(field.value).length;
-      counter.textContent = `${length} / ${limit}`;
-      counter.classList.toggle("live-counter-limit", length > limit);
-      const error = length > limit ? copy.too_long : (!field.value.trim() ? copy.question_needed : "");
-      field.setCustomValidity(error);
+  function updateCounter() {
+    const length = Array.from(field.value).length;
+    setText(counter, `${numberFormat.format(length)} / ${numberFormat.format(limit)}`);
+    counter.classList.toggle("live-counter-limit", length > limit);
+    return length > limit ? "too_long" : (!field.value.trim() ? "question_needed" : "");
+  }
+
+  function showError(code) {
+    submissionError = code;
+    setText(errors, copy[code] || "");
+    field.setAttribute("aria-invalid", String(["too_long", "question_needed"].includes(code)));
+  }
+
+  function setSubmitting(value) {
+    submitting = value;
+    button.disabled = value;
+    field.readOnly = value;
+    form.setAttribute("aria-busy", String(value));
+    setText(label, copy[value ? "sending" : "submit"]);
+    setText(feedback, value ? copy.sending : "");
+  }
+
+  function updateAvailability(state) {
+    availability = state;
+    for (const panel of Object.values(views)) setAvailability(panel, state);
+    form.hidden = state !== "open";
+  }
+
+  function showReceipt(state) {
+    authorState = state;
+    receipt.hidden = !state;
+    setText(receiptState, state ? copy[`author_${state}`] : "");
+  }
+
+  function dismissConfirmation() {
+    clearTimeout(successTimer);
+    confirmation.hidden = true;
+    formPanel.hidden = false;
+  }
+
+  function confirmSubmission(state) {
+    trackReceipt = true;
+    try { sessionStorage.setItem(receiptKey, "1"); } catch {}
+    showReceipt(state);
+    receipt.querySelector("[data-receipt-confirmation]").hidden = false;
+    if (view === "feed") {
+      feedPoller.refresh();
+      receiptPoller.refresh();
+      return;
     }
+    const detail = confirmation.querySelector("[data-success-detail]");
+    detail.dataset.copy = state === "pending" ? "moderated" : "unmoderated";
+    setText(detail, copy[detail.dataset.copy]);
+    formPanel.hidden = true;
+    confirmation.hidden = false;
+    confirmation.querySelector("h2").focus({ preventScroll: true });
+    successTimer = setTimeout(() => switchView("feed", "push"), reducedMotion.matches ? 300 : 1100);
+  }
 
-    form.addEventListener("submit", event => {
-      if (submitting) {
-        event.preventDefault();
-        return;
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (submitting) return;
+    const invalid = updateCounter();
+    if (invalid || !navigator.onLine) {
+      showError(invalid || "send_offline");
+      field.focus();
+      return;
+    }
+    ask.querySelectorAll("[data-fallback-error]").forEach(node => { node.hidden = true; });
+    showError("");
+    const body = new URLSearchParams(new FormData(form));
+    setSubmitting(true);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      if (!browserReady) {
+        const setup = await fetch(form.action, {
+          headers: { Accept: "application/json" }, signal: controller.signal, cache: "no-store",
+        });
+        if (!setup.ok) throw new Error("Could not prepare submission");
+        browserReady = true;
       }
-      submitting = true;
-      button.disabled = true;
-      form.setAttribute("aria-busy", "true");
-      label.textContent = copy.sending;
-      feedback.textContent = copy.sending;
-    });
-    window.addEventListener("pageshow", () => {
-      submitting = false;
-      button.disabled = false;
-      form.removeAttribute("aria-busy");
-      feedback.textContent = "";
-      label.textContent = copy.submit;
-      updateCounter();
-    });
-    field.addEventListener("input", updateCounter);
-    updateCounter();
-
-    function updateAvailability(state) {
-      setAvailability(ask, state);
-      form.hidden = state !== "open";
+      const response = await fetch(form.action, {
+        method: "POST", headers: { Accept: "application/json" }, body, signal: controller.signal,
+      });
+      const result = await response.json();
+      if (result.submission_token) form.elements.submission_token.value = result.submission_token;
+      if (response.ok && typeof result.state === "string" && copy[`author_${result.state}`]) {
+        field.value = "";
+        updateCounter();
+        confirmSubmission(result.state);
+      } else {
+        showError(copy[result.code] ? result.code : "send_failed");
+        if (result.availability) updateAvailability(result.availability);
+      }
+    } catch {
+      showError(navigator.onLine ? "send_failed" : "send_offline");
+    } finally {
+      clearTimeout(timeout);
+      setSubmitting(false);
     }
-    createPoller(ask.dataset.statusUrl, {
-      update: state => updateAvailability(state.availability),
-      unavailable: () => updateAvailability("unavailable"),
-      connection: () => {},
-    });
-    return;
-  }
+  });
+  field.addEventListener("input", () => {
+    updateCounter();
+    if (submissionError) showError("");
+  });
 
-  const feed = document.querySelector("[data-feed]");
   const list = feed.querySelector("[data-questions]");
   const template = feed.querySelector("[data-card-template]");
-  const connectionPill = feed.querySelector("[data-connection]");
-  const connectionText = connectionPill.querySelector("[data-connection-text]");
   const empty = feed.querySelector("[data-empty]");
   const emptyTitle = empty.querySelector("[data-empty-title]");
   const emptyHint = empty.querySelector("[data-empty-hint]");
   const skeleton = feed.querySelector("[data-skeleton]");
+  const feedError = feed.querySelector("[data-feed-error]");
   const newButton = feed.querySelector("[data-show-new]");
   const newCount = feed.querySelector("[data-new-count]");
   const announcement = feed.querySelector("[data-new-announcement]");
-  const dateFormat = new Intl.DateTimeFormat(language === "fr" ? "fr-MA" : "en-GB", {
-    dateStyle: "medium", timeStyle: "short", timeZone: feed.dataset.timeZone,
-  });
-  const numberFormat = new Intl.NumberFormat(language);
+  let dateFormat;
+  let numberFormat;
   const cards = new Map(Array.from(list.children, node => [node.dataset.questionId, node]));
-  const answerLabels = { unanswered: copy.unanswered, selected: copy.selected, answered: copy.answered_status };
-  const eventName = feed.querySelector("[data-event]");
-  const title = feed.querySelector("[data-title]");
-  const description = feed.querySelector("[data-description]");
   const counters = new Map(Array.from(feed.querySelectorAll("[data-count]"), node => [node.dataset.count, node]));
-  const partial = !skeleton.hidden;
   let latestSnapshot;
   let waiting = 0;
+  let feedUnavailable = false;
+  let feedReady = skeleton.hidden;
 
   function setText(node, text) {
     if (node.textContent !== text) node.textContent = text;
   }
 
   function setConnection(state) {
-    connectionPill.dataset.connection = state;
-    setText(connectionText, copy[state]);
+    connectionState = state;
+    for (const pill of app.querySelectorAll("[data-connection]")) {
+      pill.dataset.connection = state;
+      setText(pill.querySelector("[data-connection-text]"), copy[state]);
+    }
+    const failed = state === "offline" || state === "reconnecting";
+    feedError.hidden = feedReady || !failed;
+    skeleton.hidden = feedReady || failed;
+    setText(feedError, copy[state === "offline" ? "feed_offline" : "feed_retry"]);
+  }
+
+  function localizeCard(card) {
+    const state = card.dataset.answer;
+    setText(card.querySelector("[data-answer-text]"), copy[state === "answered" ? "answered_status" : state]);
+    const time = card.querySelector("time");
+    setText(time, dateFormat.format(new Date(time.dateTime)));
   }
 
   function updateCard(card, question) {
-    card.dataset.questionId = question.id;
-    card.dataset.answer = question.answer_status;
-    setText(card.querySelector("[data-answer-text]"), answerLabels[question.answer_status]);
+    if (card.dataset.questionId !== question.id) card.dataset.questionId = question.id;
     setText(card.querySelector("[data-question-content]"), question.content);
     const time = card.querySelector("time");
-    time.dateTime = question.submitted_at;
-    setText(time, dateFormat.format(new Date(question.submitted_at)));
+    if (card.dataset.answer !== question.answer_status || time.dateTime !== question.submitted_at) {
+      card.dataset.answer = question.answer_status;
+      time.dateTime = question.submitted_at;
+      localizeCard(card);
+    }
   }
 
   function showWaiting(count) {
-    if (waiting !== count) {
-      waiting = count;
-      setText(newCount, numberFormat.format(count));
-      setText(announcement, count === 0 ? "" : (
-        count === 1 ? copy.new_one : copy.new_many.replace("{count}", numberFormat.format(count))
-      ));
-    }
+    waiting = count;
+    setText(newCount, numberFormat.format(count));
+    setText(announcement, count === 0 ? "" : (
+      count === 1 ? copy.new_one : copy.new_many.replace("{count}", numberFormat.format(count))
+    ));
     newButton.hidden = count === 0;
   }
 
   function renderSnapshot(snapshot, reveal = false) {
     latestSnapshot = snapshot;
+    feedUnavailable = false;
+    feedReady = true;
     const questions = new Map(snapshot.questions.map(question => [question.id, question]));
     for (const [id, card] of cards) {
       if (!questions.has(id)) {
@@ -256,33 +340,39 @@
     showWaiting(deferred);
     skeleton.hidden = true;
     empty.hidden = cards.size > 0;
-    const visible = snapshot.session.public_questions_visible;
-    setText(emptyTitle, visible ? copy.empty : copy.hidden);
-    emptyHint.hidden = !visible;
+    publicFeedVisible = snapshot.session.public_questions_visible;
+    setText(emptyTitle, publicFeedVisible ? copy.empty : copy.hidden);
+    emptyHint.hidden = !publicFeedVisible;
     for (const [key, counter] of counters) {
       const value = numberFormat.format(snapshot.counts[key]);
       if (counter.textContent !== value) {
         counter.getAnimations?.().forEach(animation => animation.cancel());
         counter.textContent = value;
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        if (!reducedMotion.matches) {
           counter.animate?.([{ opacity: 0.5 }, { opacity: 1 }], { duration: 230 });
         }
       }
     }
-    setText(eventName, snapshot.session.event_name);
-    setText(title, snapshot.session.title);
-    setText(description, snapshot.session.description);
-    description.hidden = !snapshot.session.description;
-    setAvailability(feed, snapshot.session.availability);
+    for (const panel of Object.values(views)) {
+      setText(panel.querySelector("[data-event]"), snapshot.session.event_name);
+      setText(panel.querySelector("[data-title]"), snapshot.session.title);
+      const description = panel.querySelector("[data-description]");
+      setText(description, snapshot.session.description);
+      description.hidden = !snapshot.session.description;
+    }
+    updateAvailability(snapshot.session.availability);
   }
 
   newButton.addEventListener("click", () => {
     if (latestSnapshot) renderSnapshot(latestSnapshot, true);
   });
-  const refresh = createPoller(feed.dataset.feedUrl, {
+  const feedPoller = createPoller(feed.dataset.feedUrl, {
+    enabled: () => view === "feed",
     initialTag: feed.dataset.etag,
     update: renderSnapshot,
     unavailable: () => {
+      feedUnavailable = true;
+      feedReady = true;
       latestSnapshot = null;
       cards.clear();
       list.replaceChildren();
@@ -292,16 +382,141 @@
       setText(emptyTitle, copy.unavailable);
       emptyHint.hidden = true;
       for (const counter of counters.values()) counter.textContent = "–";
-      setAvailability(feed, "unavailable");
+      updateAvailability("unavailable");
     },
     connection: setConnection,
   });
-  if (!partial) {
-    for (const time of list.querySelectorAll("time")) setText(time, dateFormat.format(new Date(time.dateTime)));
-  }
-  feed.querySelector("[data-refresh]").addEventListener("click", event => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    refresh();
+  const askPoller = createPoller(ask.dataset.statusUrl, {
+    enabled: () => view === "ask",
+    update: state => updateAvailability(state.availability),
+    unavailable: () => updateAvailability("unavailable"),
+    connection: setConnection,
   });
+  const receiptPoller = createPoller(app.dataset.receiptUrl, {
+    enabled: () => view === "feed" && trackReceipt,
+    interval: 12000,
+    credentials: "same-origin",
+    update: result => showReceipt(result.state),
+    unavailable: () => {
+      trackReceipt = false;
+      showReceipt(null);
+      try { sessionStorage.removeItem(receiptKey); } catch {}
+    },
+  });
+
+  function updateTitle() {
+    document.title = `${copy[view]} · ORIONEX Live`;
+  }
+
+  function setLanguage(next, persist = false) {
+    const scrollTop = window.scrollY;
+    language = next;
+    copy = copies[language];
+    document.documentElement.lang = language;
+    dateFormat = new Intl.DateTimeFormat(language === "fr" ? "fr-MA" : "en-GB", {
+      dateStyle: "medium", timeStyle: "short", timeZone: feed.dataset.timeZone,
+    });
+    numberFormat = new Intl.NumberFormat(language);
+    for (const node of document.querySelectorAll("[data-copy]")) setText(node, copy[node.dataset.copy]);
+    for (const node of document.querySelectorAll("[data-copy-label]")) node.setAttribute("aria-label", copy[node.dataset.copyLabel]);
+    for (const link of document.querySelectorAll("[data-language-link]")) {
+      if (link.dataset.languageLink === language) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    }
+    if (persist) {
+      try { localStorage.setItem("orionex-language", language); } catch {}
+      const secure = location.protocol === "https:" ? "; Secure" : "";
+      document.cookie = `orionex-language=${language}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+    }
+    field.placeholder = copy.placeholder;
+    updateTitle();
+    updateCounter();
+    if (submissionError) showError(submissionError);
+    setSubmitting(submitting);
+    setConnection(connectionState);
+    updateAvailability(availability);
+    showReceipt(authorState);
+    showWaiting(waiting);
+    setText(emptyTitle, feedUnavailable ? copy.unavailable : (publicFeedVisible ? copy.empty : copy.hidden));
+    for (const card of cards.values()) localizeCard(card);
+    for (const counter of counters.values()) {
+      const value = latestSnapshot?.counts[counter.dataset.count];
+      if (value !== undefined) setText(counter, numberFormat.format(value));
+    }
+    if (persist) window.scrollTo(0, scrollTop);
+  }
+
+  function switchView(next, historyAction) {
+    if (view === next) return;
+    const previous = view;
+    scrollPositions[previous] = window.scrollY;
+    view = next;
+    app.dataset.view = next;
+    tabs[0].closest("nav").dataset.active = next;
+    if (historyAction === "push") history.pushState(null, "", urls[next]);
+    if (historyAction === "replace") history.replaceState(null, "", urls[next]);
+    viewAnimation?.cancel();
+    views[previous].hidden = true;
+    views[next].hidden = false;
+    if (!reducedMotion.matches) {
+      const offset = next === "feed" ? 12 : -12;
+      viewAnimation = views[next].animate?.([
+        { opacity: .72, transform: `translateX(${offset}px)` }, { opacity: 1, transform: "none" },
+      ], { duration: 240, easing: "cubic-bezier(.2,.72,.28,1)" });
+    }
+    for (const tab of tabs) {
+      if (tab.dataset.viewLink === next) tab.setAttribute("aria-current", "page");
+      else tab.removeAttribute("aria-current");
+    }
+    updateTitle();
+    views[next].querySelector("h1").focus({ preventScroll: true });
+    window.scrollTo(0, scrollPositions[next]);
+    if (next === "feed") {
+      if (!confirmation.hidden) dismissConfirmation();
+      askPoller.suspend();
+      feedPoller.refresh();
+      receiptPoller.refresh();
+    } else {
+      feedPoller.suspend();
+      receiptPoller.suspend();
+      askPoller.refresh();
+    }
+  }
+
+  document.addEventListener("click", event => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const action = event.target.closest("[data-view-link], [data-language-link], [data-refresh]");
+    if (!action) return;
+    event.preventDefault();
+    if (action.dataset.viewLink) switchView(action.dataset.viewLink, "push");
+    else if (action.dataset.languageLink) {
+      setLanguage(action.dataset.languageLink, true);
+      const url = new URL(location.href);
+      url.searchParams.delete("lang");
+      history.replaceState(history.state, "", url);
+    } else feedPoller.refresh();
+  });
+  history.scrollRestoration = "manual";
+  window.addEventListener("popstate", () => switchView(location.pathname === urls.ask ? "ask" : "feed"));
+
+  const viewport = window.visualViewport;
+  function adjustForKeyboard() {
+    const keyboard = document.activeElement === field && viewport && window.innerHeight - viewport.height > 120;
+    document.documentElement.classList.toggle("live-keyboard-open", Boolean(keyboard));
+  }
+  viewport?.addEventListener("resize", adjustForKeyboard);
+  field.addEventListener("focus", adjustForKeyboard);
+  field.addEventListener("blur", adjustForKeyboard);
+
+  if (!navigator.onLine) connectionState = "offline";
+  setLanguage(language, document.documentElement.hasAttribute("data-save-language"));
+  if (trackReceipt && confirmation.hasAttribute("data-confirmation")) {
+    receipt.querySelector("[data-receipt-confirmation]").hidden = false;
+    successTimer = setTimeout(() => switchView("feed", "replace"), reducedMotion.matches ? 300 : 1100);
+  }
+  if (view === "ask") askPoller.refresh();
+  else {
+    feedPoller.refresh();
+    receiptPoller.refresh();
+  }
 })();

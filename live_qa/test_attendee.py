@@ -35,7 +35,7 @@ class AttendeeTests(TestCase):
         self.assertTrue(receipt["httponly"])
         self.assertEqual(receipt["path"], self.ask)
         confirmation = self.client.get(response["Location"])
-        self.assertContains(confirmation, "Your question was submitted.")
+        self.assertContains(confirmation, "Your question has been submitted successfully.")
         self.assertContains(confirmation, "after a moderator approves")
         self.assertContains(confirmation, f'data-feed-url="{self.feed}"')
         self.assertNotContains(confirmation, "How can students take part?")
@@ -63,6 +63,56 @@ class AttendeeTests(TestCase):
             self.assertEqual(self.session.questions.get().content, "🪐\nβ")
             form_data.update(content="🪐xyz", submission_token=issue_submission_token(self.session.public_id))
             self.assertContains(self.client.post(self.ask, form_data), "3 characters", status_code=400)
+
+    def test_async_submission_and_private_receipt(self):
+        browser = Client(enforce_csrf_checks=True)
+        page = browser.get(self.feed)
+        self.assertContains(page, "data-live-app")
+        self.assertContains(page, "data-question-form")
+        self.assertContains(page, "data-questions")
+        setup = browser.get(self.ask, headers={"Accept": "application/json"})
+        self.assertEqual(setup.status_code, 204)
+        self.assertEqual(setup.cookies["orionex-qa-browser"]["path"], self.ask)
+        cookie = browser.cookies["csrftoken"].value
+        form_data = {
+            "content": "Private attendee question",
+            "submission_token": page.context["form"]["submission_token"].value(),
+        }
+        receipt_url = reverse("live_qa:attendee_receipt", args=[self.session.public_id])
+        self.assertEqual(browser.post(self.ask, form_data, headers={"Accept": "application/json"}).status_code, 403)
+        headers = {"Accept": "application/json", "X-CSRFToken": cookie}
+        response = browser.post(self.ask, form_data, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(set(response.json()), {"state", "submission_token"})
+        self.assertEqual(response.json()["state"], "pending")
+        self.assertNotEqual(response.json()["submission_token"], form_data["submission_token"])
+        self.assertTrue(response.cookies["orionex-qa-author"]["httponly"])
+        self.assertEqual(response.cookies["orionex-qa-author"]["path"], receipt_url)
+        self.assertEqual(browser.post(self.ask, form_data, headers=headers).json()["state"], "pending")
+        self.assertEqual(self.session.questions.count(), 1)
+        self.assertEqual(Client().get(receipt_url).status_code, 404)
+        other_receipt = reverse("live_qa:attendee_receipt", args=[self.other.public_id])
+        self.assertEqual(browser.get(other_receipt).status_code, 404)
+        self.assertEqual(browser.get(receipt_url).json(), {"state": "pending"})
+        self.assertNotContains(browser.get(self.data), form_data["content"])
+        question = self.session.questions.get()
+        question.moderation_status = ModerationStatus.REJECTED
+        question.save(update_fields=["moderation_status"])
+        self.assertEqual(browser.get(receipt_url).json(), {"state": "rejected"})
+        self.assertIn("no-store", browser.get(receipt_url)["Cache-Control"])
+        self.assertNotContains(browser.get(self.data), form_data["content"])
+
+    def test_async_validation_returns_codes_and_recovers_expired_token(self):
+        headers = {"Accept": "application/json"}
+        response = self.client.post(self.ask, {"content": "Draft", "submission_token": "expired"}, headers=headers)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "expired")
+        token = response.json()["submission_token"]
+        response = self.client.post(self.ask, {"content": "x" * 501, "submission_token": token}, headers=headers)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {"code": "too_long"})
+        self.assertFalse(self.session.questions.exists())
+        self.assertEqual(self.client.post(self.ask, {"content": "Draft", "submission_token": token}, headers=headers).status_code, 200)
 
     def test_language_selection_persists_between_public_pages(self):
         page = self.client.get(self.ask + "?lang=fr")

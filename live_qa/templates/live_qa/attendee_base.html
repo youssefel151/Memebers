@@ -5,34 +5,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0c0e20">
-  <title>{% block title %}{% endblock %} · ORIONEX Live</title>
+  <title>{% if active_view == "ask" %}{{ copy.ask }}{% else %}{{ copy.feed }}{% endif %} · ORIONEX Live</title>
   <link rel="icon" href="{% static 'core/orionex-mark.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'live_qa/attendee.css' %}">
   <script defer src="{% static 'live_qa/attendee.js' %}"></script>
 </head>
 <body>
-  <a class="live-skip" href="#live-content">{{ copy.skip }}</a>
+  <a class="live-skip" href="#live-content" data-copy="skip">{{ copy.skip }}</a>
   <header class="live-top">
     <div class="live-shell live-top-inner">
-      <a class="live-brand" href="{% url 'live_qa:feed' session.id %}">
+      <a class="live-brand" href="{% url 'live_qa:feed' session.id %}" data-view-link="feed">
         <img src="{% static 'core/orionex-mark.svg' %}" alt="" width="38" height="38">
         <span>ORION<span class="live-brand-accent">EX</span> <span class="live-brand-live">LIVE</span></span>
       </a>
-      <nav class="live-nav" aria-label="ORIONEX Live">
-        <a href="{% url 'live_qa:ask' session.id %}"{% if request.resolver_match.url_name == 'ask' %} aria-current="page"{% endif %}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16 4l4 4-9 9-5 1 1-5zM14 6l4 4"/></svg>{{ copy.ask }}
+      <nav class="live-nav" aria-label="ORIONEX Live" data-active="{{ active_view }}">
+        <a href="{% url 'live_qa:ask' session.id %}" data-view-link="ask"{% if active_view == 'ask' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16 4l4 4-9 9-5 1 1-5zM14 6l4 4"/></svg><span data-copy="ask">{{ copy.ask }}</span>
         </a>
-        <a href="{% url 'live_qa:feed' session.id %}"{% if request.resolver_match.url_name == 'feed' %} aria-current="page"{% endif %}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 16a2 2 0 0 1-2 2H9l-5 3V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zM8 9h8M8 13h5"/></svg>{{ copy.feed }}
+        <a href="{% url 'live_qa:feed' session.id %}" data-view-link="feed"{% if active_view == 'feed' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 16a2 2 0 0 1-2 2H9l-5 3V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zM8 9h8M8 13h5"/></svg><span data-copy="feed">{{ copy.feed }}</span>
         </a>
       </nav>
-      <nav class="live-language" aria-label="{{ copy.language }}">
-        <a href="?{% if submitted %}submitted=1&amp;{% endif %}lang=en" lang="en" hreflang="en" aria-label="English"{% if language == 'en' %} aria-current="true"{% endif %}>EN</a>
-        <a href="?{% if submitted %}submitted=1&amp;{% endif %}lang=fr" lang="fr" hreflang="fr" aria-label="Français"{% if language == 'fr' %} aria-current="true"{% endif %}>FR</a>
+      <nav class="live-language" aria-label="{{ copy.language }}" data-copy-label="language">
+        <a href="?{% if submitted %}submitted=1&amp;{% endif %}lang=en" data-language-link="en" lang="en" hreflang="en" aria-label="English"{% if language == 'en' %} aria-current="true"{% endif %}>EN</a>
+        <a href="?{% if submitted %}submitted=1&amp;{% endif %}lang=fr" data-language-link="fr" lang="fr" hreflang="fr" aria-label="Français"{% if language == 'fr' %} aria-current="true"{% endif %}>FR</a>
       </nav>
     </div>
   </header>
-  {% block content %}{% endblock %}
-  {{ copy|json_script:"attendee-copy" }}
+  <main id="live-content" tabindex="-1" data-live-app data-view="{{ active_view }}"
+        data-receipt-url="{% url 'live_qa:attendee_receipt' session.id %}" data-visibility="{{ session.public_questions_visible|yesno:'true,false' }}">
+    {% include "live_qa/ask.html" %}
+    {% include "live_qa/feed.html" %}
+  </main>
+  {{ attendee_copy|json_script:"attendee-copy" }}
 </body>
 </html>

@@ -8,6 +8,7 @@ app_name = "live_qa"
 urlpatterns = [
     path("live/<uuid:public_id>/ask/", views.ask, name="ask"),
     path("live/<uuid:public_id>/status/", views.attendee_status, name="attendee_status"),
+    path("live/<uuid:public_id>/receipt/", views.attendee_receipt, name="attendee_receipt"),
     path("live/<uuid:public_id>/feed/", views.feed, name="feed"),
     path("live/<uuid:public_id>/feed/data/", views.feed_data, name="feed_data"),
     path("manage/live/", views.management_index, name="index"),

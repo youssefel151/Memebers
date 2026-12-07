@@ -26,11 +26,11 @@ from .access import can_create_session, require_session_lead, sessions_for
 from .attendee_copy import COPY, attendee_language
 from .forms import AssignmentForm, InboxFilterForm, QuestionActionForm, QuestionSubmissionForm, SessionStatusForm
 from .inbox import PAGE_SIZE, question_data, read_inbox
-from .models import AnswerStatus, ModerationStatus, QASession, SessionStatus
+from .models import AnswerStatus, ModerationStatus, QAQuestion, QASession, SessionStatus
 from .rate_limits import BROWSER_COOKIE, submission_retry_after
 from .tokens import (
-    RECEIPT_AGE, TOKEN_AGE, issue_browser_token, issue_receipt, issue_submission_token, read_browser_token,
-    read_receipt,
+    AUTHOR_RECEIPT_AGE, RECEIPT_AGE, TOKEN_AGE, issue_author_receipt, issue_browser_token, issue_receipt,
+    issue_submission_token, read_author_receipt, read_browser_token, read_receipt,
 )
 
 
@@ -38,6 +38,7 @@ logger = logging.getLogger("core.security")
 PUBLIC_FEED_LIMIT = 50
 MANAGEMENT_PAGE_SIZE = PAGE_SIZE
 RECEIPT_COOKIE = "orionex-qa-receipt"
+AUTHOR_RECEIPT_COOKIE = "orionex-qa-author"
 
 
 def endpoint(view):
@@ -124,6 +125,17 @@ def _retry_response(response, retry_after):
     return response
 
 
+def _ensure_browser_token(request, response, session, ask_url):
+    if session.availability(timezone.now()) != "closed" and not read_browser_token(
+        request.COOKIES.get(BROWSER_COOKIE), session.public_id,
+    ):
+        response.set_cookie(
+            BROWSER_COOKIE, issue_browser_token(session.public_id), max_age=TOKEN_AGE,
+            path=ask_url, httponly=True, samesite="Lax", secure=settings.CSRF_COOKIE_SECURE,
+        )
+    return response
+
+
 @endpoint
 @sensitive_post_parameters()
 @require_http_methods(["GET", "HEAD", "POST"])
@@ -132,25 +144,23 @@ def ask(request, public_id):
     session = _public_session(public_id)
     language, explicit_language = attendee_language(request)
     ask_url = reverse("live_qa:ask", args=[public_id])
+    asynchronous = request.headers.get("Accept") == "application/json"
     if request.method != "POST":
-        form = QuestionSubmissionForm(
-            public_id=public_id, language=language, initial={"submission_token": issue_submission_token(public_id)},
-        )
+        if asynchronous:
+            return _ensure_browser_token(request, HttpResponse(status=204), session, ask_url)
         receipt = None
         if request.GET.get("submitted") == "1":
             receipt = read_receipt(request.COOKIES.get(RECEIPT_COOKIE), public_id)
-        response = _render_ask(request, session, form, language, receipt=receipt, explicit_language=explicit_language)
-        if receipt is None and session.availability(timezone.now()) != "closed" and not read_browser_token(
-            request.COOKIES.get(BROWSER_COOKIE), public_id,
-        ):
-            response.set_cookie(
-                BROWSER_COOKIE, issue_browser_token(public_id), max_age=TOKEN_AGE,
-                path=ask_url, httponly=True, samesite="Lax",
-                secure=settings.CSRF_COOKIE_SECURE,
-            )
-        return response
+        response = _render_attendee(request, _public_session_data(session), language, explicit_language, receipt=receipt)
+        return _ensure_browser_token(request, response, session, ask_url)
 
     form = QuestionSubmissionForm(request.POST, public_id=public_id, language=language)
+
+    def error_response(status, code, **fields):
+        if asynchronous:
+            return JsonResponse({"code": code, **fields}, status=status)
+        return _render_attendee(request, _public_session_data(session), language, False, form=form, status=status)
+
     valid = form.is_valid()
     conflict = None
     try:
@@ -158,43 +168,67 @@ def ask(request, public_id):
             retry_after = submission_retry_after(request, public_id)
             if not retry_after and valid:
                 try:
-                    awaits_moderation = services.submit_question(
+                    question = services.submit_question(
                         public_id, content=form.cleaned_data["content"], submission_key=form.cleaned_data["submission_token"],
                     )
                 except services.Conflict as error:
                     conflict = error
     except OperationalError:
         logger.error("Q&A submission storage temporarily unavailable")
-        return _retry_response(_render_ask(request, session, form, language, status=503), 5)
+        return _retry_response(error_response(503, "retry"), 5)
     if retry_after:
-        return _retry_response(_render_ask(request, session, form, language, status=429), retry_after)
+        return _retry_response(error_response(429, "retry"), retry_after)
     if not valid:
-        return _render_ask(request, session, form, language, status=400)
+        if form.has_error("submission_token"):
+            return error_response(400, "expired", submission_token=issue_submission_token(public_id))
+        code = "too_long" if form.has_error("content", "max_length") else "question_needed"
+        return error_response(400, code)
     if isinstance(conflict, services.SubmissionsClosed):
         session.refresh_from_db()
-        return _render_ask(request, session, form, language, status=409)
+        return error_response(409, "not_accepting", availability=session.availability(timezone.now()))
     if conflict:
         form.add_error(
             None,
             "Ce formulaire a déjà été envoyé. Actualisez la page." if language == "fr"
             else "This form was already submitted. Refresh the page to ask another question.",
         )
-        return _render_ask(request, session, form, language, status=409)
-    response = HttpResponseRedirect(f"{ask_url}?submitted=1", status=303)
+        return error_response(409, "already_sent", submission_token=issue_submission_token(public_id))
+    if asynchronous:
+        response = JsonResponse({
+            "state": _receipt_state(question), "submission_token": issue_submission_token(public_id),
+        })
+    else:
+        response = HttpResponseRedirect(f"{ask_url}?submitted=1", status=303)
+        response.set_cookie(
+            RECEIPT_COOKIE, issue_receipt(public_id, question.published_at is None), max_age=RECEIPT_AGE,
+            path=ask_url, httponly=True, samesite="Lax", secure=settings.CSRF_COOKIE_SECURE,
+        )
     response.set_cookie(
-        RECEIPT_COOKIE, issue_receipt(public_id, awaits_moderation), max_age=RECEIPT_AGE,
-        path=ask_url, httponly=True, samesite="Lax", secure=settings.CSRF_COOKIE_SECURE,
+        AUTHOR_RECEIPT_COOKIE, issue_author_receipt(public_id, question.pk), max_age=AUTHOR_RECEIPT_AGE,
+        path=reverse("live_qa:attendee_receipt", args=[public_id]),
+        httponly=True, samesite="Lax", secure=settings.CSRF_COOKIE_SECURE,
     )
     return response
 
 
-def _render_attendee(request, template, metadata, language, explicit_language, *, status=200, **context):
-    response = render(request, template, {
+def _render_attendee(request, metadata, language, explicit_language, *, status=200, form=None,
+                     receipt=None, snapshot=None, etag=""):
+    public_id = metadata["id"]
+    if form is None:
+        form = QuestionSubmissionForm(
+            public_id=public_id, language=language, initial={"submission_token": issue_submission_token(public_id)},
+        )
+    response = render(request, "live_qa/attendee_base.html", {
         "session": metadata,
         "language": language,
         "explicit_language": explicit_language,
         "copy": COPY[language],
-        **context,
+        "attendee_copy": COPY,
+        "active_view": request.resolver_match.url_name,
+        "snapshot": snapshot, "feed_etag": etag, "time_zone": settings.TIME_ZONE,
+        "form": form, "submitted": receipt is not None, "awaits_moderation": receipt,
+        "character_count": len(normalize_newlines(form["content"].value() or "")),
+        "question_limit": settings.ORIONEX_LIVE_QUESTION_MAX_LENGTH, "response_status": status,
     }, status=status)
     if explicit_language:
         response.set_cookie(
@@ -204,20 +238,38 @@ def _render_attendee(request, template, metadata, language, explicit_language, *
     return response
 
 
-def _render_ask(request, session, form, language, *, status=200, receipt=None, explicit_language=False):
-    return _render_attendee(
-        request, "live_qa/ask.html", _public_session_data(session), language, explicit_language,
-        status=status, form=form, submitted=receipt is not None, awaits_moderation=receipt,
-        character_count=len(normalize_newlines(form["content"].value() or "")),
-        question_limit=settings.ORIONEX_LIVE_QUESTION_MAX_LENGTH, response_status=status,
-    )
-
-
 @endpoint
 @require_safe
 def attendee_status(request, public_id):
     session = _public_session(public_id)
-    return JsonResponse({"availability": session.availability(timezone.now())})
+    availability = session.availability(timezone.now())
+    etag = quote_etag(availability)
+    validators = {tag.removeprefix("W/") for tag in parse_etags(request.headers.get("If-None-Match", ""))}
+    response = HttpResponseNotModified() if etag in validators or "*" in validators else JsonResponse({
+        "availability": availability,
+    })
+    response["ETag"] = etag
+    return response
+
+
+def _receipt_state(question):
+    if question.moderation_status == ModerationStatus.PUBLISHED and question.answer_status != AnswerStatus.UNANSWERED:
+        return question.answer_status
+    return question.moderation_status
+
+
+@endpoint
+@require_safe
+def attendee_receipt(request, public_id):
+    question_id = read_author_receipt(request.COOKIES.get(AUTHOR_RECEIPT_COOKIE), public_id)
+    if question_id is None:
+        return JsonResponse({"state": None}, status=404)
+    question = QAQuestion.objects.filter(pk=question_id, session__public_id=public_id).only(
+        "moderation_status", "answer_status",
+    ).first()
+    if question is None:
+        return JsonResponse({"state": None}, status=404)
+    return JsonResponse({"state": _receipt_state(question)})
 
 
 def _feed_snapshot(public_id, validators=()):
@@ -259,8 +311,7 @@ def feed(request, public_id):
         etag, snapshot = result
         metadata = snapshot["session"]
     return _render_attendee(
-        request, "live_qa/feed.html", metadata, language, explicit_language,
-        snapshot=snapshot, feed_etag=etag, time_zone=settings.TIME_ZONE,
+        request, metadata, language, explicit_language, snapshot=snapshot, etag=etag,
     )
 
 

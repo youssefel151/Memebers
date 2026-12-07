@@ -181,7 +181,7 @@ def submit_question(public_id, *, submission_key, content):
     if existing:
         if existing.content != content:
             raise Conflict("This form was already submitted. Refresh to send a new question.")
-        return existing.published_at is None
+        return existing
     now = timezone.now()
     if not session.accepts_questions(now):
         raise SubmissionsClosed("This session is not accepting questions.")
@@ -194,7 +194,7 @@ def submit_question(public_id, *, submission_key, content):
         _bump_revision(session)
     else:
         _bump_inbox(session)
-    return question.moderation_status == PENDING
+    return question
 
 
 @transaction.atomic
