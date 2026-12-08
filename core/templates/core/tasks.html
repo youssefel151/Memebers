@@ -11,9 +11,9 @@
     <article class="card task-card">
       <span class="badge{% if task.status == 'done' %} badge-approved{% endif %}">{{ task.get_status_display }}</span>
       <span class="badge">{{ task.get_priority_display }} priority</span>
-      <h2><a href="{% url 'project_detail' task.project_id %}#task-{{ task.id }}">{{ task.title }}</a></h2>
-      {% if task.description %}<p>{{ task.description|linebreaksbr }}</p>{% endif %}
-      <p class="meta"><span>{{ task.project.title }}</span>{% if task.due_date %} · <time datetime="{{ task.due_date|date:'Y-m-d' }}">Due {{ task.due_date|date:'d M Y' }}</time>{% endif %}</p>
+      <h2><a href="{% url 'project_detail' task.project_id %}#task-{{ task.id }}"><span translate="no">{{ task.title }}</span></a></h2>
+      {% if task.description %}<p><span translate="no">{{ task.description|linebreaksbr }}</span></p>{% endif %}
+      <p class="meta"><span><span translate="no">{{ task.project.title }}</span></span>{% if task.due_date %} · <time datetime="{{ task.due_date|date:'Y-m-d' }}">Due {{ task.due_date|date:'d M Y' }}</time>{% endif %}</p>
     </article>
     {% empty %}<div class="empty">No tasks assigned to you yet.</div>{% endfor %}
   </div>

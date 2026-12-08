@@ -35,6 +35,36 @@
   };
 
   Object.assign(translations, {
+    "Confirm":"Confirmer", "Event":"Événement", "Task":"Tâche", "report":"rapport",
+    "Workspace navigation":"Navigation de l’espace de travail", "Quick navigation":"Navigation rapide",
+    "Site information":"Informations sur le site", "Notes":"Notes", "Task priority":"Priorité de la tâche",
+    "Title":"Titre", "Description":"Description", "Objectives":"Objectifs", "Leader":"Responsable",
+    "Status":"Statut", "Start date":"Date de début", "Due date":"Date d’échéance", "Public":"Public",
+    "Assignees":"Personnes assignées", "Priority":"Priorité", "Topic":"Sujet", "Resource":"Ressource",
+    "Resource link":"Lien vers la ressource", "Upload a file":"Téléverser un fichier",
+    "Old password":"Ancien mot de passe", "New password":"Nouveau mot de passe",
+    "New password confirmation":"Confirmation du nouveau mot de passe",
+    "Enter the same password as before, for verification.":"Saisissez de nouveau le même mot de passe pour le confirmer.",
+    "Your password can’t be too similar to your other personal information.":"Votre mot de passe ne peut pas être trop proche de vos autres informations personnelles.",
+    "Your password can’t be a commonly used password.":"Votre mot de passe ne peut pas être un mot de passe couramment utilisé.",
+    "Your password can’t be entirely numeric.":"Votre mot de passe ne peut pas être entièrement numérique.",
+    "Message":"Message", "Shared by":"Partagé par", "Orionex Community Member":"Membre de la communauté Orionex",
+    "Communication":"Communication", "Configuration":"Configuration", "Date":"Date",
+    "Entry type":"Type d’opération", "Category":"Catégorie", "Amount":"Montant",
+    "- Select an option -":"– Choisir une option –", "Review assigned join applications":"Examiner les candidatures attribuées",
+    "Delete responsibility":"Supprimer la responsabilité", "Delete announcement":"Supprimer l’annonce",
+    "This permanently removes guest requests, member RSVPs, attendance records, and event check-in data.":"Les demandes des invités, les inscriptions des membres, les présences et les données de pointage seront définitivement supprimées.",
+    "This permanently removes the member account, messages, RSVPs, and attendance records.":"Le compte, les messages, les inscriptions et les présences de ce membre seront définitivement supprimés.",
+    "This removes this responsibility and its assignments from all members.":"Cette responsabilité et toutes ses attributions seront supprimées.",
+    "This permanently removes the announcement from member home pages.":"L’annonce sera définitivement retirée des pages d’accueil des membres.",
+    "This permanently removes the resource and its uploaded file from the library.":"La ressource et son fichier seront définitivement supprimés de la bibliothèque.",
+    "Scanner could not load. Check your internet connection and refresh.":"Impossible de charger le scanner. Vérifiez votre connexion Internet, puis actualisez la page.",
+    "Unable to check in":"Impossible de pointer la présence", "Connection error. Please try again.":"Erreur de connexion. Réessayez.",
+    "Request Camera Permissions":"Autoriser l’accès à la caméra", "Scan an Image File":"Scanner un fichier image",
+    "Start Scanning":"Démarrer le scan", "Stop Scanning":"Arrêter le scan", "Choose a camera":"Choisir une caméra",
+    "Join application assigned":"Candidature attribuée",
+    "Your event is coming up within 24 hours.":"Votre événement commence dans les 24 heures.",
+    "A new club event is on the calendar.":"Un nouvel événement du club figure au calendrier.",
     "Mission Control":"Centre de contrôle",
     "Quick actions":"Accès rapides",
     "Active projects":"Projets actifs",
@@ -278,7 +308,6 @@
   };
   const originalText = new WeakMap();
   const originalAttributes = new WeakMap();
-  const languageWrittenText = new WeakSet();
   let originalDocumentTitle = "";
   const translatableAttributes = ["placeholder", "title", "aria-label"];
   const dynamic = [
@@ -381,6 +410,26 @@
     [/^Announcement '(.+)' was deleted\.$/, "L’annonce « $1 » a été supprimée."],
     [/^Resource '(.+)' updated\.$/, "La ressource « $1 » a été mise à jour."],
     [/^Resource '(.+)' deleted\.$/, "La ressource « $1 » a été supprimée."],
+    [/^(\d+) total · (\d+) active · (\d+) disabled$/, "$1 au total · $2 actifs · $3 désactivés"],
+    [/^Your password must contain at least (\d+) characters\.$/, "Votre mot de passe doit contenir au moins $1 caractères."],
+    [/^Optional when you add a link\. PDF, PPT, or PPTX up to (\d+) MB\.$/, "Facultatif si vous ajoutez un lien. PDF, PPT ou PPTX de $1 Mo maximum."],
+    [/^Already checked in · (.+)$/, "Déjà enregistré · $1"],
+    [/^(.+) checked in( · walk-in)?$/, "$1 · présence enregistrée"],
+    [/^Feedback: (.+)$/, "Avis : $1"],
+    [/^(.+) attendance$/, "Présences · $1"],
+    [/^New event: (.+)$/, "Nouvel événement : $1"],
+    [/^Event updated: (.+)$/, "Événement mis à jour : $1"],
+    [/^Registration open: (.+)$/, "Inscriptions ouvertes : $1"],
+    [/^Registration paused: (.+)$/, "Inscriptions suspendues : $1"],
+    [/^RSVP confirmed: (.+)$/, "Inscription confirmée : $1"],
+    [/^New announcement: (.+)$/, "Nouvelle annonce : $1"],
+    [/^Announcement updated: (.+)$/, "Annonce mise à jour : $1"],
+    [/^New task: (.+)$/, "Nouvelle tâche : $1"],
+    [/^Event reminder: (.+)$/, "Rappel d’événement : $1"],
+    [/^Task reminder: (.+)$/, "Rappel de tâche : $1"],
+    [/^Assigned in (.+)$/, "Attribuée dans $1"],
+    [/^Due (\d{1,2} [A-Za-z]{3} \d{4}) in (.+)\.$/, "Échéance le $1 dans $2."],
+    [/^Review the application from (.+)\.$/, "Examinez la candidature de $1."],
     [/^Application status for (.+)$/, "Statut de la candidature de $1"],
     [/^Application decision for (.+)$/, "Décision concernant la candidature de $1"],
     [/^Send a fresh password setup email to (.+)\?$/, "Envoyer un nouvel e-mail de création de mot de passe à $1 ?"],
@@ -479,7 +528,11 @@
   const translateValue = (value, language) => {
     if (language !== "fr") return value;
     const trimmed = value.trim();
-    let translated = translations[trimmed];
+    let translated = Object.hasOwn(translations, trimmed) ? translations[trimmed] : undefined;
+    if (!translated && trimmed.endsWith(':')) {
+      const label = trimmed.slice(0, -1).trimEnd();
+      if (Object.hasOwn(translations, label)) translated = translations[label] + ' :';
+    }
     if (!translated) {
       for (const [pattern, replacement] of dynamic) {
         if (pattern.test(trimmed)) {
@@ -499,99 +552,180 @@
     return value.slice(0, start) + translated + value.slice(start + trimmed.length);
   };
 
-  let activeLanguage = "en";
-  const persistLanguageForServer = (language) => {
-    const secure = window.location.protocol === "https:" ? "; Secure" : "";
-    document.cookie = `orionex-language=${language}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
-  };
-  const applyLanguage = (language) => {
-    const lang = language === "fr" ? "fr" : "en";
-    activeLanguage = lang;
-    document.documentElement.lang = lang;
-    if (!originalDocumentTitle) originalDocumentTitle = document.title;
-    const titleSuffix = " · Orionex";
-    const titleText = originalDocumentTitle.endsWith(titleSuffix)
-      ? originalDocumentTitle.slice(0, -titleSuffix.length)
-      : originalDocumentTitle;
-    document.title = translateValue(titleText, lang) + (originalDocumentTitle.endsWith(titleSuffix) ? titleSuffix : "");
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-      const parent = node.parentElement;
-      if (!parent || ["SCRIPT", "STYLE", "TEXTAREA"].includes(parent.tagName) || parent.closest('[translate="no"]')) continue;
-      if (!originalText.has(node)) originalText.set(node, node.nodeValue);
-      const translatedText = translateValue(originalText.get(node), lang);
-      if (node.nodeValue !== translatedText) {
-        languageWrittenText.add(node);
-        node.nodeValue = translatedText;
+  let activeLanguage = 'en';
+  let titleTranslatable = !document.querySelector('title[translate="no"]');
+  const html = document.documentElement;
+  const workspace = html.hasAttribute('data-workspace-language');
+  const key = 'orionex-language';
+  const attributes = workspace
+    ? [...translatableAttributes, 'alt', 'aria-description', 'aria-valuetext', 'aria-roledescription', 'data-confirm']
+    : translatableAttributes;
+  const appCopy = new Map();
+
+  function copy(english, french) {
+    if (workspace) {
+      appCopy.set(english, french);
+      return english;
+    }
+    return activeLanguage === 'fr' ? french : english;
+  }
+
+  function translated(source, french) {
+    if (workspace && source === "Votre compte est désactivé. Veuillez contacter l'équipe Orionex.") {
+      return activeLanguage === 'fr' ? source : 'Your account is disabled. Contact the Orionex team.';
+    }
+    return activeLanguage === 'fr'
+      ? french ?? appCopy.get(source) ?? translateValue(source, activeLanguage)
+      : source;
+  }
+
+  function translateText(node) {
+    const parent = node.parentElement;
+    if (!parent || parent.closest('[translate="no"], script, style, textarea')) return;
+    const previous = originalText.get(node);
+    const source = previous?.rendered === node.nodeValue ? previous.source : node.nodeValue;
+    const rendered = translated(source, parent.dataset.i18nFr);
+    originalText.set(node, { source, rendered });
+    if (node.nodeValue !== rendered) node.nodeValue = rendered;
+  }
+
+  function translateAttributes(element) {
+    if (element.closest('[translate="no"]')) return;
+    const names = element.matches('input[type="submit"], input[type="reset"], input[type="button"]')
+      ? [...attributes, 'value'] : attributes;
+    const saved = originalAttributes.get(element) || {};
+    originalAttributes.set(element, saved);
+    for (const name of names) {
+      const current = element.getAttribute(name);
+      if (current === null) {
+        delete saved[name];
+        continue;
+      }
+      const source = current === saved[name]?.rendered ? saved[name].source : current;
+      const rendered = translated(source);
+      saved[name] = { source, rendered };
+      if (rendered !== current) element.setAttribute(name, rendered);
+    }
+  }
+
+  function translateTree(root) {
+    if (root.nodeType === Node.TEXT_NODE) return translateText(root);
+    if (root.nodeType !== Node.ELEMENT_NODE || root.closest('[translate="no"]')) return;
+    translateAttributes(root);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        return node.nodeType === Node.ELEMENT_NODE && node.matches('[translate="no"], script, style')
+          ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.nodeType === Node.TEXT_NODE) translateText(node);
+      else translateAttributes(node);
+    }
+  }
+
+  function renderTitle() {
+    const suffix = ' · Orionex';
+    const hasSuffix = originalDocumentTitle.endsWith(suffix);
+    const title = hasSuffix ? originalDocumentTitle.slice(0, -suffix.length) : originalDocumentTitle;
+    document.title = (titleTranslatable ? translated(title) : title) + (hasSuffix ? suffix : '');
+  }
+
+  function preference() {
+    try {
+      const language = localStorage.getItem(key);
+      if (language === 'en' || language === 'fr') return language;
+    } catch { /* The server preference can still be read. */ }
+    return html.dataset.workspaceLanguage || 'en';
+  }
+
+  function persistLanguageForServer() {
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    try {
+      document.cookie = 'orionex-language=' + activeLanguage + '; Path=/; Max-Age=31536000; SameSite=Lax' + secure;
+    } catch { /* The current page still uses the selected language. */ }
+  }
+
+  function syncControls(root = document) {
+    const label = activeLanguage === 'fr' ? 'Passer le site en anglais' : 'Switch the site to French';
+    for (const button of root.querySelectorAll('[data-workspace-language-toggle]')) {
+      const short = activeLanguage.toUpperCase();
+      if (button.textContent !== short) button.textContent = short;
+      if (button.getAttribute('aria-label') !== label) {
+        button.setAttribute('aria-label', label);
+        button.title = label;
       }
     }
-    document.querySelectorAll("body *").forEach((element) => {
-      if (element.closest('[translate="no"]')) return;
-      const attributes = element.matches('input[type="submit"], input[type="reset"], input[type="button"]')
-        ? [...translatableAttributes, "value"] : translatableAttributes;
-      let saved = originalAttributes.get(element);
-      if (!saved) {
-        saved = {};
-        originalAttributes.set(element, saved);
-      }
-      attributes.forEach((name) => {
-        const current = element.getAttribute(name);
-        if (current === null) {
-          delete saved[name];
-          return;
-        }
-        // Controls can update their own labels between language passes.
-        const source = current === saved[name]?.rendered ? saved[name].source : current;
-        const rendered = translateValue(source, lang);
-        saved[name] = {source, rendered};
-        if (rendered !== current) element.setAttribute(name, rendered);
-      });
-    });
-    const picker = document.getElementById("site-language");
-    if (picker) picker.value = lang;
-  };
+  }
 
-  document.addEventListener("DOMContentLoaded", () => {
-    let preferred = "en";
-    try { preferred = localStorage.getItem("orionex-language") || "en"; } catch (error) {}
-    applyLanguage(preferred);
-    persistLanguageForServer(activeLanguage);
-    document.addEventListener('workspace:title', (event) => {
-      originalDocumentTitle = event.detail;
-      applyLanguage(activeLanguage);
+  document.addEventListener('DOMContentLoaded', () => {
+    const picker = document.getElementById('site-language');
+    let initialized = false;
+    originalDocumentTitle = document.title;
+    function apply(language, save) {
+      const preserve = workspace && initialized && language !== activeLanguage;
+      const scroll = preserve ? { left: window.scrollX, top: window.scrollY } : undefined;
+      const sidebar = preserve && document.querySelector('.workspace-nav');
+      const sidebarScroll = sidebar ? sidebar.scrollTop : 0;
+      activeLanguage = language === 'fr' ? 'fr' : 'en';
+      html.lang = activeLanguage;
+      if (workspace) html.dataset.workspaceLanguage = activeLanguage;
+      if (save) {
+        try { localStorage.setItem(key, activeLanguage); } catch { /* Storage disabled. */ }
+      }
+      persistLanguageForServer();
+      renderTitle();
+      translateTree(document.body);
+      if (picker) picker.value = activeLanguage;
+      if (workspace) {
+        syncControls();
+        if (scroll) window.scrollTo({ ...scroll, behavior: 'instant' });
+        if (sidebar) sidebar.scrollTop = sidebarScroll;
+        document.dispatchEvent(new Event('workspace:language'));
+      }
+      initialized = true;
+    }
+
+    apply(preference(), false);
+    document.addEventListener('workspace:title', ({ detail }) => {
+      originalDocumentTitle = detail.title;
+      titleTranslatable = detail.translatable;
+      renderTitle();
     });
     const observer = new MutationObserver((records) => {
-      let needsRefresh = false;
-      records.forEach((record) => {
-        if (record.addedNodes.length) needsRefresh = true;
-        if (record.type === "attributes" && !record.target.closest('[translate="no"]')) {
-          const rendered = originalAttributes.get(record.target)?.[record.attributeName]?.rendered;
-          if (record.target.getAttribute(record.attributeName) !== (rendered ?? null)) needsRefresh = true;
-        }
-        if (record.type === "characterData") {
-          if (record.target.parentElement?.closest('[translate="no"]')) return;
-          if (languageWrittenText.has(record.target)) {
-            languageWrittenText.delete(record.target);
-          } else {
-            originalText.set(record.target, record.target.nodeValue);
-            needsRefresh = true;
-          }
-        }
-      });
-      if (needsRefresh) applyLanguage(activeLanguage);
+      for (const record of records) {
+        if (record.type === 'characterData') translateText(record.target);
+        else if (record.type === 'attributes') translateAttributes(record.target);
+        else for (const node of record.addedNodes) translateTree(node);
+      }
     });
     observer.observe(document.body, {
-      childList: true, characterData: true, subtree: true, attributeFilter: ["aria-label", "title"]
+      childList: true, characterData: true, subtree: true,
+      attributeFilter: workspace ? attributes : ['aria-label', 'title'],
     });
-    const picker = document.getElementById("site-language");
-    picker?.addEventListener("change", () => {
-      const language = picker.value === "fr" ? "fr" : "en";
-      try { localStorage.setItem("orionex-language", language); } catch (error) {}
-      persistLanguageForServer(language);
-      document.body.classList.add("language-switching");
-      applyLanguage(language);
-      window.setTimeout(() => document.body.classList.remove("language-switching"), 140);
+
+    picker?.addEventListener('change', () => {
+      if (!workspace) {
+        document.body.classList.add('language-switching');
+        window.setTimeout(() => document.body.classList.remove('language-switching'), 140);
+      }
+      apply(picker.value, true);
     });
+    if (workspace) {
+      document.addEventListener('click', (event) => {
+        if (event.target.closest('[data-workspace-language-toggle]')) apply(activeLanguage === 'fr' ? 'en' : 'fr', true);
+      });
+      window.addEventListener('storage', (event) => {
+        if (event.key === key && preference() !== activeLanguage) apply(preference(), false);
+      });
+    }
   });
+
+  function originalAttribute(element, name) {
+    const state = originalAttributes.get(element)?.[name];
+    const current = element.getAttribute(name);
+    return state?.rendered === current ? state.source : current;
+  }
+  window.orionexLanguage = { copy, originalAttribute, syncControls };
 })();

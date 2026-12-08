@@ -11,21 +11,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const links = document.querySelectorAll(':is(#public-navigation, .workspace-sidebar, .mobile-bottom-nav, .workspace-profile-menu) a[href]');
   const menus = document.querySelectorAll('#public-navigation details, .workspace-profile-menu');
   const badgeSelector = '.badge, .workspace-nav-badge, .mobile-nav-badge, .notification-nav-count';
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const motion = window.orionexMotion;
   const positions = new Map();
   let current = new URL(location.href);
   let nextEntry = 0;
   let entry = nextEntry++;
   let pending;
   let page;
-  let animation;
   let revision = 0;
   let logoutPending = false;
   let terminated = false;
 
-  function mount() {
+  function mount(mode = 'initial') {
     page = new AbortController();
-    document.dispatchEvent(new CustomEvent('workspace:mount', { detail: { root, signal: page.signal } }));
+    document.dispatchEvent(new CustomEvent('workspace:mount', { detail: { root, signal: page.signal, mode } }));
   }
 
   function sectionFor(url) {
@@ -49,6 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
       else link.removeAttribute('aria-current');
     }
     menus.forEach((menu) => menu.classList.toggle('active', Boolean(menu.querySelector('a.active'))));
+    motion.moveIndicator();
   }
 
   function syncBadges(incoming) {
@@ -93,17 +93,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function setLoading(loading) {
     progress.hidden = !loading;
+    if (!loading) delete progress.dataset.workspaceSlow;
     main.setAttribute('aria-busy', String(loading));
-    status.textContent = loading ? (document.documentElement.lang === 'fr' ? 'Chargement…' : 'Loading page') : '';
+    status.textContent = loading ? requests.t('Loading page', 'Chargement…') : '';
   }
 
-  function renderDocument(html, url, mode, { popEntry, form } = {}) {
+  function renderDocument(html, url, mode, { popEntry, form, source, signal } = {}) {
     const incoming = new DOMParser().parseFromString(html, 'text/html');
     const content = incoming.getElementById(root.id);
     if (incoming.body.dataset.workspaceShell !== shell || !content || content.querySelector('script')) {
       throw new Error('Workspace shell changed');
     }
 
+    const shared = source && content.querySelector(`[data-workspace-shared="${CSS.escape(source.dataset.workspaceShared)}"]`);
+    return motion.replace(root, () => mountDocument(incoming, content, url, mode, { popEntry, form }), {
+      animateContent: ['push', 'pop', 'search'].includes(mode), source: shared ? source : undefined, signal,
+    });
+  }
+
+  function mountDocument(incoming, content, url, mode, { popEntry, form }) {
     const scroll = mode === 'form' && url.pathname === current.pathname ? { top: window.scrollY, left: window.scrollX } : undefined;
     const addEntry = ['push', 'form', 'search'].includes(mode) && url.href !== current.href;
     const newEntry = mode === 'pop' ? popEntry : addEntry ? nextEntry++ : entry;
@@ -113,7 +121,6 @@ document.addEventListener('DOMContentLoaded', () => {
     entry = newEntry;
     current = url;
 
-    animation?.cancel();
     page.abort();
     // The browser alone owns selected files. Keep a valid selection on bound upload forms.
     if (form?.enctype === 'multipart/form-data') {
@@ -137,13 +144,10 @@ document.addEventListener('DOMContentLoaded', () => {
     syncBadges(incoming);
     activate(url);
     document.title = incoming.title;
-    document.dispatchEvent(new CustomEvent('workspace:title', { detail: incoming.title }));
-    mount();
-
-    if (!motion.matches && ['push', 'pop', 'search'].includes(mode)) {
-      animation = root.animate([{ opacity: .78, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
-        { duration: 180, easing: 'ease-out' });
-    }
+    document.dispatchEvent(new CustomEvent('workspace:title', {
+      detail: { title: incoming.title, translatable: !incoming.querySelector('title[translate="no"]') },
+    }));
+    mount(mode);
     if (mode !== 'refresh') {
       const error = mode === 'form' && root.querySelector('[aria-invalid="true"], .form-error-summary');
       (error || main).focus({ preventScroll: true });
@@ -152,10 +156,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  async function navigate(destination, mode, { popEntry, form } = {}) {
+  async function navigate(destination, mode, { popEntry, form, source } = {}) {
     if (terminated || logoutPending) return;
     if (['push', 'pop', 'search'].includes(mode)) revision++;
     pending?.abort();
+    motion.stop();
     const request = new AbortController();
     pending = request;
     if (mode !== 'refresh' && mode !== 'form') {
@@ -164,6 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.dispatchEvent(new Event('workspace:navigate'));
     }
     const timer = window.setTimeout(() => setLoading(true), 160);
+    const slow = window.setTimeout(() => { progress.dataset.workspaceSlow = ''; }, 480);
     let fallback = destination;
 
     try {
@@ -182,7 +188,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const html = await response.text();
       if (request.signal.aborted) return;
-      renderDocument(html, url, mode, { popEntry, form });
+      await renderDocument(html, url, mode, { popEntry, form, source, signal: request.signal });
     } catch {
       if (request.signal.aborted) return;
       if (form) {
@@ -195,6 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
       else location.assign(fallback);
     } finally {
       window.clearTimeout(timer);
+      window.clearTimeout(slow);
       if (pending === request) {
         pending = undefined;
         setLoading(false);
@@ -210,6 +217,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function cancelNavigation() {
     pending?.abort();
     pending = undefined;
+    motion.stop();
     setLoading(false);
   }
 
@@ -217,7 +225,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.dataset.workspaceHidden = '';
     cancelNavigation();
     abortForms();
-    animation?.cancel();
+    motion.suspend();
     page.abort();
   }
 
@@ -235,6 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const abortForms = window.bindWorkspaceForms(root, {
     supports: (url, method) => Boolean(sectionFor(url)) || (method === 'POST' && actions.some((route) => matchesRoute(route, url))),
     revision: () => revision,
+    pageSignal: () => page.signal,
     leaving: () => terminated || logoutPending,
     search: (url, form) => navigate(url, 'search', { form }),
     follow: (url, form) => navigate(url, 'form', { form }),
@@ -257,7 +266,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!sectionFor(destination)) return;
     if (destination.pathname === current.pathname && destination.search === current.search && destination.hash) return;
     event.preventDefault();
-    navigate(destination, 'push');
+    navigate(destination, 'push', { source: link.closest('[data-workspace-shared]') || link.querySelector('[data-workspace-shared]') });
   });
 
   window.addEventListener('popstate', (event) => {

@@ -75,7 +75,7 @@
         <a class="mc-event-link" href="{% url 'event_detail' next_event.pk %}">
           <time class="mc-date" datetime="{{ next_event.date|date:'c' }}"><span>{{ next_event.date|date:'M' }}</span><strong>{{ next_event.date|date:'d' }}</strong></time>
           <div>
-            <h3 translate="no">{{ next_event.title }}</h3>
+            <h3 translate="no" data-workspace-shared="event-{{ next_event.id }}">{{ next_event.title }}</h3>
             <p><time datetime="{{ next_event.date|date:'c' }}">{{ next_event.date|date:'l, d M Y · H:i' }}</time>{% if next_event.place %}<span aria-hidden="true"> · </span><span translate="no">{{ next_event.place }}</span>{% endif %}</p>
           </div>
           <span class="mc-arrow">{% include 'core/mission_icon.html' with icon='arrow' only %}</span>

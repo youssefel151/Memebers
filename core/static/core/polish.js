@@ -2,7 +2,7 @@
 (() => {
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const lang = () => (document.documentElement.lang === 'fr' ? 'fr' : 'en');
-  const t = (en, fr) => (lang() === 'fr' ? fr : en);
+  const t = (en, fr) => window.orionexLanguage?.copy(en, fr) || (lang() === 'fr' ? fr : en);
   const motionPreferenceKey = 'orionex-motion-tilt';
   const orientationPermissionRequired = () => 'DeviceOrientationEvent' in window && typeof window.DeviceOrientationEvent.requestPermission === 'function';
   const readMotionPreference = () => {
@@ -106,10 +106,6 @@
           close.type = 'button';
           close.className = 'button button-light';
           close.textContent = t('Close', 'Fermer');
-          close.addEventListener('click', () => overlay.close());
-          overlay.addEventListener('click', (event) => {
-            if (event.target === overlay) overlay.close();
-          });
           overlay.addEventListener('close', () => {
             overlay.remove();
             openDialog = undefined;
@@ -117,7 +113,13 @@
           });
           overlay.append(big, close);
           document.body.appendChild(overlay);
-          overlay.showModal();
+          const motion = window.orionexMotion;
+          const dismiss = motion ? motion.openDialog(overlay, signal, frame) : () => overlay.close();
+          if (!motion) overlay.showModal();
+          close.addEventListener('click', () => dismiss());
+          overlay.addEventListener('click', (event) => {
+            if (event.target === overlay) dismiss();
+          });
         });
       }
     }
@@ -341,23 +343,33 @@
       const languageBtn = document.createElement('button');
       languageBtn.type = 'button';
       languageBtn.className = 'pref-btn';
+      const workspaceLanguage = Boolean(document.body.dataset.workspaceShell);
+      if (workspaceLanguage) {
+        languageBtn.dataset.workspaceLanguageToggle = '';
+        languageBtn.translate = false;
+      }
       /* Keep labels in sync WITHOUT a MutationObserver: language.js already observes the page, and two
          observers rewriting each other's text would loop forever. Only write when the value changed. */
       const setIfChanged = (node, prop, value) => { if (node[prop] !== value) node[prop] = value; };
       const mirror = () => {
         themeBtn.setAttribute('aria-label', themeToggle.getAttribute('aria-label') || '');
-        languageBtn.setAttribute('aria-label', languageToggle.getAttribute('aria-label') || '');
-        setIfChanged(languageBtn, 'textContent', languageToggle.textContent.trim());
+        if (!workspaceLanguage) {
+          languageBtn.setAttribute('aria-label', languageToggle.getAttribute('aria-label') || '');
+          setIfChanged(languageBtn, 'textContent', languageToggle.textContent.trim());
+        }
       };
       const mirrorSoon = () => window.setTimeout(mirror, 60);
       themeBtn.addEventListener('click', () => { themeToggle.click(); mirrorSoon(); });
-      languageBtn.addEventListener('click', () => { languageToggle.click(); mirrorSoon(); window.setTimeout(mirror, 400); });
       themeToggle.addEventListener('click', mirrorSoon);
-      languageToggle.addEventListener('click', mirrorSoon);
+      if (!workspaceLanguage) {
+        languageBtn.addEventListener('click', () => { languageToggle.click(); mirrorSoon(); window.setTimeout(mirror, 400); });
+        languageToggle.addEventListener('click', mirrorSoon);
+      }
       mirror();
       row.append(themeBtn, languageBtn);
       const account = sidebar.querySelector('.workspace-sidebar-account');
       sidebar.insertBefore(row, account || null);
+      if (workspaceLanguage) window.orionexLanguage.syncControls(row);
     }
 
 

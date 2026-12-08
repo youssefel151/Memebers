@@ -1,6 +1,6 @@
 {% load static %}
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if workspace_language %} data-workspace-language="{{ workspace_language }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Orionex">
-  <title>{% block title %}Orionex{% endblock %} · Orionex</title>
+  <title{% block title_attrs %}{% endblock %}>{% block title %}Orionex{% endblock %} · Orionex</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Michroma&display=swap">
@@ -19,15 +19,17 @@
   <link rel="stylesheet" href="{% static 'core/site.css' %}?v=glass-cards-1">
   <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=orbit-mobile-contrast-1">
   <script defer src="{% static 'core/polish.js' %}?v=workspace-forms-1"></script>
-  <script defer src="{% static 'core/language.js' %}?v=workspace-forms-1"></script>
+  <script defer src="{% static 'core/language.js' %}?v=workspace-language-1"></script>
   {% if workspace_shell or request.resolver_match.url_name == 'login' %}
   <script defer src="{% static 'core/workspace-requests.js' %}"></script>
   {% endif %}
   {% if workspace_shell %}
   <link rel="stylesheet" href="{% static 'core/mission-control.css' %}">
   <link rel="stylesheet" href="{% static 'core/workspace-navigation.css' %}">
+  <link rel="stylesheet" href="{% static 'core/workspace-motion.css' %}">
   <script defer src="{% static 'core/mission-control.js' %}"></script>
   <script defer nonce="{{ csp_nonce }}" src="{% static 'core/workspace-pages.js' %}"></script>
+  <script defer src="{% static 'core/workspace-motion.js' %}"></script>
   <script defer src="{% static 'core/workspace-forms.js' %}"></script>
   <script defer src="{% static 'core/workspace-navigation.js' %}"></script>
   {% endif %}
@@ -96,10 +98,10 @@
         <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 15.5A8.5 8.5 0 0 1 8.5 3.6 8.5 8.5 0 1 0 20.4 15.5Z"></path></svg>
       </button>
       {% if user.is_authenticated and capabilities.can_access_notifications %}<a class="notification-nav-button" href="/notifications/" aria-label="Notifications{% if notification_unread %}, {{ notification_unread }} unread{% endif %}" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{% if notification_unread %}<span class="notification-nav-count">{% if notification_unread > 9 %}9+{% else %}{{ notification_unread }}{% endif %}</span>{% endif %}</a>{% endif %}
-      <button type="button" class="language-quick-toggle" aria-label="Switch language" title="Switch language">EN</button>
+      <button type="button" class="language-quick-toggle" aria-label="Switch language" title="Switch language"{% if workspace_language %} data-workspace-language-toggle translate="no"{% endif %}>EN</button>
       {% if workspace_shell %}
       <details class="nav-menu workspace-profile-menu">
-        <summary>{{ user.first_name|default:user.username }}</summary>
+        <summary translate="no">{{ user.first_name|default:user.username }}</summary>
         <div class="nav-dropdown nav-dropdown-right"><a href="/profile/">My profile</a><a href="/settings/">Settings</a></div>
       </details>
       {% elif user.is_authenticated %}<span class="nav-user">{{ user.first_name|default:user.username }}</span>{% endif %}
@@ -125,7 +127,7 @@
       <span class="workspace-nav-label">ACCOUNT</span><a {% if request.path == '/profile/' %}class="active" aria-current="page"{% endif %} href="/profile/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>My profile</a><a {% if request.path == '/settings/' %}class="active" aria-current="page"{% endif %} href="/settings/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h10m4 0h2"/><circle cx="13" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></span>Settings</a>
       {% if capabilities.can_manage_events or capabilities.can_manage_guests or capabilities.can_scan or capabilities.can_manage_announcements or capabilities.can_manage_members or capabilities.can_manage_applications or capabilities.can_review_assigned_applications or capabilities.can_manage_permissions %}<span class="workspace-nav-label">ADMINISTRATION</span><a {% if request.path == '/manage/' %}class="active" aria-current="page"{% endif %} href="/manage/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.5 2.6-1.7-.6a8 8 0 0 1-1.5.9l-.3 1.8h-3l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.6-1.5-2.6 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.5-2.6 1.7.6a8 8 0 0 1 1.5-.9l.3-1.8h3l.3 1.8a8 8 0 0 1 1.5.9l1.7-.6 1.5 2.6-1.4 1.1a7 7 0 0 1-.1 1.7z" transform="translate(-2 -2)"/></svg></span>Management home</a>{% if capabilities.can_manage_events %}<a {% if request.path == '/events/' %}class="active" aria-current="page"{% endif %} href="/events/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>Manage events</a><a {% if request.path == '/event-feedback/' %}class="active" aria-current="page"{% endif %} href="/event-feedback/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></span>Feedback</a><a {% if request.path == '/analytics/' %}class="active" aria-current="page"{% endif %} href="/analytics/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l4-5 4 3 5-7"/></svg></span>Reports</a><a {% if request.path == '/budget/' %}class="active" aria-current="page"{% endif %} href="/budget/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18m-5 5h2M7 3h10"/></svg></span>Budget</a>{% endif %}{% if capabilities.can_scan %}<a {% if request.path == '/scan/' %}class="active" aria-current="page"{% endif %} href="/scan/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3M8 9h8v6H8z"/></svg></span>Check-in scanner</a>{% endif %}{% if capabilities.can_manage_guests %}<a {% if request.path == '/guests/' %}class="active" aria-current="page"{% endif %} href="/guests/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2zM17 8h5m-2.5-2.5v5"/></svg></span>Guest requests</a>{% endif %}{% if capabilities.can_manage_announcements %}<a class="{% if '/announcements/' in request.path %}active{% endif %}" href="/announcements/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h4l10 5V5L7 10zM7 14l2 6h4l-2-4m6-8a5 5 0 0 1 0 8"/></svg></span>Announcements</a>{% endif %}{% if capabilities.can_manage_members %}<a {% if request.path == '/members/' %}class="active" aria-current="page"{% endif %} href="/members/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2zM16 6h5m-2.5-2.5v5"/></svg></span>Member roster</a>{% endif %}{% if capabilities.can_manage_applications or capabilities.can_review_assigned_applications %}<a {% if request.path == '/applications/' %}class="active" aria-current="page"{% endif %} href="/applications/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg></span>Join applications{% if pending_application_count %}<span class="workspace-nav-badge">{{ pending_application_count }}</span>{% endif %}</a>{% endif %}{% if capabilities.can_manage_permissions %}<a class="{% if '/responsibilities/' in request.path %}active{% endif %}" href="/responsibilities/"><span class="workspace-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></span>Responsibilities</a>{% endif %}{% endif %}
     </nav>
-    <a class="workspace-sidebar-account" href="/profile/"><span class="workspace-avatar">{{ user.first_name|default:user.username|slice:':1'|upper }}</span><span><b>{{ user.first_name|default:user.username }}</b><small>View account</small></span></a>
+    <a class="workspace-sidebar-account" href="/profile/"><span class="workspace-avatar" translate="no">{{ user.first_name|default:user.username|slice:':1'|upper }}</span><span><b translate="no">{{ user.first_name|default:user.username }}</b><small>View account</small></span></a>
   </aside>
   <div class="workspace-backdrop" aria-hidden="true" data-workspace-close></div>
   <nav class="mobile-bottom-nav" aria-label="Quick navigation">
@@ -153,7 +155,7 @@
       <p>Orionex uses cookies and device storage for sign-in, preferences, and offline passes. <a href="{% url 'privacy_policy' %}">Learn how we use them</a>.</p>
       <button class="button button-outline button-small" type="button" data-dismiss-device-notice>Dismiss</button>
     </section>
-    {% if workspace_shell %}<div data-workspace-progress hidden></div><div id="workspace-content">{% endif %}
+    {% if workspace_shell %}<div data-workspace-progress aria-hidden="true" hidden><span></span></div><div id="workspace-content">{% endif %}
     {% block body %}{% endblock %}
     {% if workspace_shell %}</div>{% endif %}
   </div>
@@ -217,6 +219,14 @@
     const drawer = document.getElementById('workspace-sidebar');
     const publicNav = document.getElementById('public-navigation');
     const mobileLayout = window.matchMedia('(max-width: 760px)');
+    const syncDrawerAccess = () => {
+      if (!document.body.dataset.workspaceShell) return;
+      drawer.inert = mobileLayout.matches
+        ? !document.body.classList.contains('workspace-sidebar-open')
+        : document.body.classList.contains('workspace-sidebar-collapsed');
+    };
+    syncDrawerAccess();
+    workspaceSidebarToggle?.addEventListener('click', syncDrawerAccess);
     const disclosures = [...document.querySelectorAll('#public-navigation details.nav-menu, .workspace-profile-menu')];
     let mobileMenuTrigger;
 
@@ -227,6 +237,7 @@
     const setMobileMenuOpen = (isOpen) => {
       navWrap.classList.toggle('mobile-nav-open', isOpen && !workspaceApp);
       document.body.classList.toggle('workspace-sidebar-open', isOpen && workspaceApp);
+      syncDrawerAccess();
       mobileMenuToggle.setAttribute('aria-expanded', String(isOpen));
       if (mobileBottomMore) {
         mobileBottomMore.setAttribute('aria-expanded', String(isOpen));
@@ -271,6 +282,7 @@
     });
 
     document.addEventListener('click', (event) => {
+      {% if workspace_shell %}if (event.target.closest('[data-workspace-language-toggle], .language-picker')) return;{% endif %}
       if (mobileMenuIsOpen() && !event.target.closest('.mobile-menu-toggle, .mobile-bottom-more, .workspace-sidebar, #public-navigation')) {
         const focusInMenu = (workspaceApp ? drawer : publicNav).contains(document.activeElement);
         closeMobileMenu(focusInMenu);
@@ -281,6 +293,7 @@
     });
 
     document.addEventListener('focusin', (event) => {
+      {% if workspace_shell %}if (event.target.closest('[data-workspace-language-toggle], .language-picker')) return;{% endif %}
       if (mobileMenuIsOpen() && !event.target.closest('.mobile-menu-toggle, .mobile-bottom-more, .workspace-sidebar, #public-navigation')) {
         closeMobileMenu(false);
       }
@@ -322,6 +335,7 @@
       if (animate) document.startViewTransition(toggleTheme);
       else toggleTheme();
     });
+    {% if not workspace_language %}
     const languageToggle = document.querySelector('.language-quick-toggle');
     const languagePicker = document.getElementById('site-language');
     const syncLanguageToggle = () => {
@@ -339,13 +353,15 @@
       languagePicker.value = languagePicker.value === 'fr' ? 'en' : 'fr';
       languagePicker.dispatchEvent(new Event('change', { bubbles: true }));
     });
+    {% endif %}
     document.addEventListener('click', (event) => {
       const button = event.target.closest('.toast-close');
       if (!button) return;
       const toast = button.closest('.toast');
       const next = toast.nextElementSibling || toast.previousElementSibling;
       (next?.querySelector('.toast-close') || document.getElementById('main-content')).focus({ preventScroll: true });
-      toast.remove();
+      if (window.orionexMotion) window.orionexMotion.dismissToast(toast);
+      else toast.remove();
     });
   </script>
 </body>

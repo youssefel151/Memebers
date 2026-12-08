@@ -30,7 +30,7 @@ body[data-workspace-hidden] {
 @media (prefers-reduced-motion: no-preference) {
   [data-workspace-progress]::before {
     transform-origin: left;
-    animation: workspace-progress 650ms ease-out both;
+    animation: workspace-progress var(--workspace-load, 650ms) var(--workspace-ease, ease-out) both;
   }
 
   @keyframes workspace-progress {

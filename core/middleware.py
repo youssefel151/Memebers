@@ -8,6 +8,7 @@ from django.utils.cache import add_never_cache_headers, patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from .context_processors import WORKSPACE_ACTIONS, WORKSPACE_ROUTES
+from .workspace_i18n import workspace_language_scope
 
 
 logger = logging.getLogger("core.security")
@@ -52,7 +53,11 @@ class SecurityResponseMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        response = self.get_response(request)
+        language_scope = workspace_language_scope.set(False)
+        try:
+            response = self.get_response(request)
+        finally:
+            workspace_language_scope.reset(language_scope)
         route = request.resolver_match.route if request.resolver_match else None
         workspace = route in WORKSPACE_ROUTES or route in WORKSPACE_ACTIONS or route == 'login/'
         if workspace and request.headers.get('X-Orionex-Request') == 'workspace':
@@ -88,4 +93,7 @@ class SecurityResponseMiddleware:
     def process_view(self, request, view, args, kwargs):
         if request.method not in {"GET", "HEAD", "POST", "OPTIONS"}:
             return HttpResponseNotAllowed(["GET", "HEAD", "POST", "OPTIONS"])
+        route = request.resolver_match.route
+        if route == 'login/' or (route in WORKSPACE_ROUTES and request.user.is_authenticated):
+            workspace_language_scope.set(True)
         return None

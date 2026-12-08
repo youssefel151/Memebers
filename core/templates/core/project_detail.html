@@ -1,13 +1,14 @@
 {% extends 'core/base.html' %}
 {% block title %}{{ project.title }}{% endblock %}
+{% block title_attrs %} translate="no"{% endblock %}
 {% block body %}
 <main class="page">
   <a class="meta action-link" href="{% url 'projects' %}">← All projects</a>
   <header class="section-head">
     <div>
       <span class="eyebrow">{{ project.get_status_display }}</span>
-      <h1>{{ project.title }}</h1>
-      {% if project.description %}<p class="lede">{{ project.description|linebreaksbr }}</p>{% endif %}
+      <h1><span translate="no">{{ project.title }}</span></h1>
+      {% if project.description %}<p class="lede"><span translate="no">{{ project.description|linebreaksbr }}</span></p>{% endif %}
     </div>
     {% if can_edit %}<a class="button button-outline" href="{% url 'project_edit' project.id %}">Edit project</a>{% endif %}
   </header>
@@ -20,11 +21,11 @@
   </section>
   {% endif %}
 
-  {% if project.objectives %}<section class="card"><h2>Goals and objectives</h2><p>{{ project.objectives|linebreaksbr }}</p></section>{% endif %}
+  {% if project.objectives %}<section class="card"><h2>Goals and objectives</h2><p><span translate="no">{{ project.objectives|linebreaksbr }}</span></p></section>{% endif %}
   <section>
     <div class="section-head"><h2>Project team</h2></div>
-    <p class="meta"><span>Lead:</span> {% if project.leader %}{{ project.leader.user.get_full_name|default:project.leader.user.username }}{% else %}<span>Not assigned</span>{% endif %}</p>
-    <p class="meta">{% for member in project.members.all %}{{ member.user.get_full_name|default:member.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}No members assigned{% endfor %}</p>
+    <p class="meta"><span>Lead:</span> {% if project.leader %}<span translate="no">{{ project.leader.user.get_full_name|default:project.leader.user.username }}</span>{% else %}<span>Not assigned</span>{% endif %}</p>
+    <p class="meta">{% for member in project.members.all %}<span translate="no">{{ member.user.get_full_name|default:member.user.username }}</span>{% if not forloop.last %}, {% endif %}{% empty %}No members assigned{% endfor %}</p>
   </section>
 
   <section>
@@ -39,8 +40,8 @@
           <div class="task-card-heading">
             <span class="badge{% if task.status == 'done' %} badge-approved{% endif %}">{{ task.get_status_display }}</span>
             <span class="badge">{{ task.get_priority_display }} priority</span>
-            <h3 id="task-title-{{ task.id }}">{{ task.title }}</h3>
-            {% if task.description %}<p>{{ task.description|linebreaksbr }}</p>{% endif %}
+            <h3 id="task-title-{{ task.id }}"><span translate="no">{{ task.title }}</span></h3>
+            {% if task.description %}<p><span translate="no">{{ task.description|linebreaksbr }}</span></p>{% endif %}
             <p class="meta">Assigned: {% for member in task.assignees.all %}{{ member.user.get_full_name|default:member.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}Unassigned{% endfor %}{% if task.due_date %} · Due {{ task.due_date|date:'d M Y' }}{% endif %}</p>
           </div>
           {% if can_edit or member in task.assignees.all %}

@@ -9,7 +9,7 @@
     <p class="muted">Create an account and Orionex member pass.</p>
     {% if created %}
       <div class="notice notice-success">
-        <strong>{{ created.name }}</strong> has been added.<br>
+        <strong><span translate="no">{{ created.name }}</span></strong> has been added.<br>
         Login email: {{ created.email }}<br>
         {% if created.sent and created.console_email %}
           The welcome email was written to the local console, not delivered. Share the one-time password setup link below with {{ created.email }}.

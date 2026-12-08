@@ -24,10 +24,10 @@
       <article class="card application-card">
         <div class="application-info">
           <span class="badge">{{ item.get_status_display }}</span>
-          <h2>{{ item.first_name }} {{ item.last_name }}</h2>
-          <p class="application-contact"><a href="mailto:{{ item.email }}">{{ item.email }}</a>{% if item.phone %}<span>{{ item.phone }}</span>{% endif %}</p>
-          <p class="meta application-meta">{{ item.department|default:'Department not provided' }} <span aria-hidden="true">·</span> Applied {{ item.created_at|date:'d M Y' }}</p>
-          {% if item.motivation %}<p class="application-motivation">{{ item.motivation|linebreaksbr }}</p>{% endif %}
+          <h2 translate="no">{{ item.first_name }} {{ item.last_name }}</h2>
+          <p class="application-contact"><a href="mailto:{{ item.email }}"><span translate="no">{{ item.email }}</span></a>{% if item.phone %}<span><span translate="no">{{ item.phone }}</span></span>{% endif %}</p>
+          <p class="meta application-meta">{% if item.department %}<span translate="no">{{ item.department }}</span>{% else %}Department not provided{% endif %} <span aria-hidden="true">·</span> Applied {{ item.created_at|date:'d M Y' }}</p>
+          {% if item.motivation %}<p class="application-motivation"><span translate="no">{{ item.motivation|linebreaksbr }}</span></p>{% endif %}
           <p class="meta">Assigned to: {% if item.assigned_to %}{{ item.assigned_to.user.get_full_name|default:item.assigned_to.user.username }}{% else %}Unassigned{% endif %}</p>
           {% if item.member %}<p><a class="admin-link" href="/members/?q={{ item.member.user.email|default:item.member.user.username|urlencode }}#member-{{ item.member_id }}">On the member roster</a></p>{% endif %}
         </div>

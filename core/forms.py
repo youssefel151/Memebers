@@ -79,7 +79,7 @@ class AnnouncementForm(forms.ModelForm):
         from .models import Announcement
         model = Announcement
         fields = ("title", "message", "event", "published")
-        widgets = {"message": forms.Textarea(attrs={"rows": 5})}
+        widgets = {"message": forms.Textarea(attrs={"rows": 5}), "event": forms.Select(attrs={"translate": "no"})}
 
 
 class MemberPermissionsForm(forms.ModelForm):
@@ -120,12 +120,16 @@ class MemberPermissionsForm(forms.ModelForm):
             "can_access_notifications": "View notifications",
         }
 
+class MemberChoices(forms.CheckboxSelectMultiple):
+    template_name = 'core/forms/member_choices.html'
+
+
 class ResponsibilityForm(forms.ModelForm):
     members = forms.ModelMultipleChoiceField(
         queryset=Member.objects.none(),
         required=False,
         label="Assigned members",
-        widget=forms.CheckboxSelectMultiple,
+        widget=MemberChoices,
     )
 
     class Meta:
@@ -144,7 +148,10 @@ class ProjectForm(forms.ModelForm):
     class Meta:
         model = Project
         fields = ("title", "description", "objectives", "leader", "members", "status", "start_date", "due_date", "public")
-        widgets = {"start_date": forms.DateInput(attrs={"type": "date"}), "due_date": forms.DateInput(attrs={"type": "date"}), "members": forms.CheckboxSelectMultiple}
+        widgets = {
+            "start_date": forms.DateInput(attrs={"type": "date"}), "due_date": forms.DateInput(attrs={"type": "date"}),
+            "members": MemberChoices, "leader": forms.Select(attrs={"translate": "no"}),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -157,7 +164,7 @@ class TaskForm(forms.ModelForm):
     class Meta:
         model = Task
         fields = ("title", "description", "assignees", "priority", "status", "due_date")
-        widgets = {"due_date": forms.DateInput(attrs={"type": "date"}), "assignees": forms.CheckboxSelectMultiple}
+        widgets = {"due_date": forms.DateInput(attrs={"type": "date"}), "assignees": MemberChoices}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

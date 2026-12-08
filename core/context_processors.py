@@ -1,6 +1,7 @@
 from .permissions import CAPABILITIES, has_capability
 from .models import Notification, Message
 from .application_access import pending_applications_count
+from .emailing import request_language
 
 
 # Workspace GET pages. Public pages, downloads, POST-only actions, Live Q&A,
@@ -52,6 +53,8 @@ def member_capabilities(request):
         "pending_application_count": pending_applications_count(request.user),
     }
     route = request.resolver_match and request.resolver_match.route
+    if route == 'login/' or (request.user.is_authenticated and route in WORKSPACE_ROUTES):
+        context['workspace_language'] = request_language(request)
     if request.user.is_authenticated and route in WORKSPACE_ROUTES:
         context['workspace_routes'] = WORKSPACE_ROUTES
         context['workspace_actions'] = WORKSPACE_ACTIONS
