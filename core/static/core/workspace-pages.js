@@ -90,9 +90,11 @@
       };
       toggle.addEventListener('click', () => setOpen(compose.hidden), { signal });
       root.querySelector('#new-message-cancel').addEventListener('click', () => setOpen(false), { signal });
-      root.querySelectorAll('[data-open-new-message]').forEach((link) => {
-        link.addEventListener('click', (event) => { event.preventDefault(); setOpen(true); }, { signal });
-      });
+      root.addEventListener('click', (event) => {
+        if (!event.target.closest('[data-open-new-message]')) return;
+        event.preventDefault();
+        setOpen(true);
+      }, { signal });
     }
 
     root.querySelectorAll('.roster-public-team-form input[type="checkbox"]').forEach((checkbox) => {

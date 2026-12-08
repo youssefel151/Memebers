@@ -1,0 +1,29 @@
+.workspace-notification-menu { position: relative; }
+.workspace-notification-menu > summary::after { display: none; }
+.workspace-notification-menu > summary { list-style: none; cursor: pointer; }
+.workspace-notification-menu > summary::-webkit-details-marker { display: none; }
+
+.workspace-notification-panel { width: min(21rem, calc(100vw - 2rem)); }
+.workspace-notification-panel [data-sync-region] { max-height: min(45vh, 20rem); overflow: auto; }
+.workspace-notification-panel [data-sync-key] { padding: .35rem .5rem; overflow-wrap: anywhere; }
+.workspace-notification-panel [data-sync-key].is-unread { border-inline-start: 2px solid var(--amethyst); }
+.workspace-notification-panel a { display: block; }
+
+.workspace-connection {
+  position: fixed;
+  inset: 4.75rem 1rem auto auto;
+  z-index: 24;
+  padding: .25rem .7rem;
+  border-radius: .5rem;
+  background: #fff4df;
+  color: #694915;
+  font-size: .75rem;
+  pointer-events: none;
+}
+
+[data-sync-new-messages]:not([hidden]) { position: sticky; bottom: 5.5rem; z-index: 2; }
+
+@media (max-width: 760px) {
+  .workspace-app .nav-wrap > .workspace-notification-menu { order: 3; }
+  .workspace-notification-menu .nav-dropdown-right { inset-inline-end: -2.5rem; }
+}

@@ -28,21 +28,8 @@
     <div class="toolbar"><button class="button button-glow" type="submit">Send message</button><button class="button button-outline" type="button" id="new-message-cancel">Cancel</button></div>
   </form>
 
-  <div class="stack" style="margin-top:24px">
-    {% for c in conversations %}
-      <article class="card row-card inbox-conversation">
-        <a class="inbox-conversation-link" href="/messages/{{ c.user.id }}/">
-          <div class="person"><div class="avatar"><span translate="no">{{ c.user.first_name|default:c.user.username|slice:":1"|upper }}</span></div><div class="inbox-conversation-copy"><h3><span translate="no">{{ c.user.get_full_name|default:c.user.username }}</span>{% if c.unread %} <span class="badge">{{ c.unread }} new</span>{% endif %}</h3><p><span translate="no">{{ c.last.body|truncatechars:70 }}</span></p></div></div>
-          <span class="meta inbox-conversation-time">{{ c.last.created_at|date:"d M · H:i" }}</span>
-        </a>
-        <form method="post" class="inbox-conversation-remove" data-confirm="Remove this entire conversation for both participants? This permanently deletes all messages in it.">
-          {% csrf_token %}<input type="hidden" name="action" value="delete_conversation"><input type="hidden" name="recipient_id" value="{{ c.user.id }}">
-          <button class="button button-outline button-small" type="submit" aria-label="Remove conversation with {{ c.user.get_full_name|default:c.user.username|escape }}">Remove</button>
-        </form>
-      </article>
-    {% empty %}
-      <div class="empty">No conversations yet. <a href="#new-message-form" class="conversation-empty-link" data-open-new-message>Start one with New message</a>.<br><a href="/directory/" class="conversation-empty-link">Browse the member directory</a></div>
-    {% endfor %}
+  <div class="stack" data-sync-region="inbox" style="margin-top:24px">
+    {% include 'core/sync_inbox_rows.html' %}
   </div>
 </main>
 {% endblock %}

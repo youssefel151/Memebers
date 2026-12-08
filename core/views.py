@@ -27,6 +27,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from live_qa.access import can_open_dashboard as can_open_live_dashboard
 from .models import Member, Event, Attendance, Announcement, Message, Guest, EventRegistration, Responsibility, Project, Task, EventFeedback, LearningResource, JoinApplication, Notification, Partner, BudgetEntry
+from .workspace_data import counts_for, grants_for, inbox_rows, thread_for
 from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm, ProfileSettingsForm, SubmissionAgreementForm
 from .privacy import submission_acceptance
 from .permissions import CAPABILITIES, capability_required, has_capability
@@ -174,10 +175,7 @@ def member_qr(request, token):
         passes = passes.filter(user=request.user)
     if not passes.exists():
         raise Http404
-    response = _qr_png(token)
-    if passes.filter(user=request.user).exists():
-        response["X-Orionex-Offline-Pass"] = "1"
-    return response
+    return _qr_png(token)
 
 
 @never_cache
@@ -648,15 +646,20 @@ def event_delete(request, event_id):
 def event_detail(request, event_id):
     if request.user.is_authenticated and not has_capability(request.user, "can_access_events"):
         raise PermissionDenied
+    return render(request, "core/event_detail.html", event_snapshot(request.user, event_id))
+
+
+def event_snapshot(user, event_id):
     event = get_object_or_404(Event, id=event_id)
-    member = Member.objects.filter(user=request.user).first() if request.user.is_authenticated else None
+    member = getattr(user, "member", None) if user.is_authenticated else None
     registered = bool(member and EventRegistration.objects.filter(member=member, event=event).exists())
-    rsvp_count = event.member_registrations.count()
-    guest_count = event.guests.filter(status="approved").count()
-    full = bool(event.capacity and rsvp_count + guest_count >= event.capacity)
-    can_feedback = bool(member and timezone.localtime(event.date).date() <= timezone.localdate() and Attendance.objects.filter(event=event, member=member).exists())
-    has_feedback = bool(member and EventFeedback.objects.filter(event=event, member=member).exists())
-    return render(request, "core/event_detail.html", {"event": event, "member": member, "registered": registered, "is_open": event.registration_open and event.date >= timezone.now(), "full": full, "rsvp_count": rsvp_count, "guest_count": guest_count, "can_feedback": can_feedback, "has_feedback": has_feedback})
+    full = bool(event.capacity and _event_is_full(event))
+    can_feedback = bool(member and timezone.localtime(event.date).date() <= timezone.localdate()
+                        and Attendance.objects.filter(event=event, member=member).exists())
+    has_feedback = bool(can_feedback and EventFeedback.objects.filter(event=event, member=member).exists())
+    return {"event": event, "member": member, "registered": registered,
+            "is_open": event.registration_open and event.date >= timezone.now(), "full": full,
+            "can_feedback": can_feedback, "has_feedback": has_feedback}
 
 
 @capability_required("can_access_events")
@@ -818,7 +821,7 @@ def profile(request):
 
 @login_required
 def profile_settings(request):
-    member = Member.objects.filter(user=request.user).first()
+    member = getattr(request.user, "member", None)
     form = ProfileSettingsForm(
         request.POST if request.method == "POST" else None,
         auto_id="%s",
@@ -858,7 +861,7 @@ def home(request):
     next_event = upcoming[0] if upcoming else None
     other_events = upcoming[1:]
     announcements = Announcement.objects.filter(published=True)[:3]
-    member = Member.objects.filter(user=request.user).first()
+    member = getattr(request.user, "member", None)
     tasks = Task.objects.none()
     projects = Project.objects.none()
     can_manage_projects = _can_manage_projects(request.user)
@@ -872,7 +875,7 @@ def home(request):
     if has_capability(request.user, "can_manage_guests"):
         admin_summary["pending_guests"] = Guest.objects.filter(status="pending").count()
     if has_capability(request.user, "can_manage_applications") or has_capability(request.user, "can_review_assigned_applications"):
-        admin_summary["pending_applications"] = pending_applications_count(request.user)
+        admin_summary["pending_applications"] = counts_for(request, grants_for(request.user))["applications"]
     return render(
         request,
         "core/home.html",
@@ -904,7 +907,7 @@ def manage_home(request):
         "can_open_live_dashboard": can_open_live_dashboard(request.user),
         "upcoming_event_count": Event.objects.filter(date__gte=timezone.now()).count() if has_capability(request.user, "can_manage_events") else 0,
         "pending_guest_count": Guest.objects.filter(status="pending").count() if has_capability(request.user, "can_manage_guests") else 0,
-        "pending_application_count": pending_applications_count(request.user),
+        "pending_application_count": counts_for(request, grants_for(request.user))["applications"],
         "member_count": Member.objects.count() if has_capability(request.user, "can_manage_members") else 0,
     })
 
@@ -982,20 +985,8 @@ def inbox(request):
             )
             return redirect(f"/messages/{recipient.pk}/")
 
-    msgs = (
-        Message.objects.filter(Q(sender=request.user) | Q(recipient=request.user))
-        .select_related("sender", "recipient")
-        .order_by("-created_at")
-    )
-    seen = {}
-    for m in msgs:
-        other = m.recipient if m.sender_id == request.user.id else m.sender
-        if other.id not in seen:
-            seen[other.id] = {"user": other, "last": m, "unread": 0}
-        if m.recipient_id == request.user.id and not m.is_read:
-            seen[other.id]["unread"] += 1
     return render(request, "core/inbox.html", {
-        "conversations": list(seen.values()),
+        "conversations": inbox_rows(request.user),
         "available_members": active_members,
         "compose_open": compose_open,
         "compose_body": compose_body,
@@ -1012,7 +1003,10 @@ def conversation(request, user_id):
     body, error = "", ""
     if request.method == "POST":
         if request.POST.get("action") == "mark_read":
-            Message.objects.filter(sender=other, recipient=request.user, is_read=False).update(is_read=True)
+            unread = Message.objects.filter(sender=other, recipient=request.user, is_read=False)
+            if "through" in request.POST:
+                unread = unread.filter(pk__lte=_parse_id(request.POST.get("through")) or 0)
+            unread.update(is_read=True)
             return HttpResponse(status=204)
         if not other.is_active:
             messages.error(request, "You cannot send a message to a disabled member.")
@@ -1028,15 +1022,12 @@ def conversation(request, user_id):
             messages.success(request, "Message sent.")
             return redirect(f"/messages/{other.id}/")
 
-    thread = Message.objects.filter(
-        Q(sender=request.user, recipient=other) | Q(sender=other, recipient=request.user)
-    ).order_by("created_at")
-    unread = thread.filter(sender=other, recipient=request.user, is_read=False).exists()
+    thread = list(thread_for(request.user, other).order_by("created_at", "pk"))
+    thread_unread = any(item.recipient_id == request.user.pk and not item.is_read for item in thread)
     return render(request, "core/conversation.html", {
-        "other": other, "thread": thread, "unread": unread, "body": body, "error": error,
+        "other": other, "thread": thread, "thread_unread": thread_unread, "body": body, "error": error,
     })
 
-    
 
 @capability_required("can_manage_members")
 @sensitive_post_parameters("initial_password", "password_confirmation")
@@ -1354,7 +1345,7 @@ def notifications(request):
         if updated:
             messages.success(request, "Notifications marked as read.")
         return redirect("notifications")
-    return render(request, "core/notifications.html", {"notifications": Notification.objects.filter(recipient=request.user)[:100]})
+    return render(request, "core/notifications.html", {"notifications": Notification.objects.filter(recipient=request.user).order_by("-created_at", "-pk")[:100]})
 
 
 @capability_required("can_access_events")

@@ -1,6 +1,7 @@
 window.orionexRequests = (() => {
   const expired = 'workspace:expired';
   const signOutKey = 'orionex-sign-out';
+  let foreground = 0;
   const t = (english, french) => window.orionexLanguage?.copy(english, french) || english;
 
   function localURL(value) {
@@ -12,12 +13,18 @@ window.orionexRequests = (() => {
   async function request(destination, options = {}) {
     const headers = new Headers(options.headers);
     headers.set('X-Orionex-Request', 'workspace');
-    const response = await fetch(localURL(destination), {
-      ...options, headers, mode: 'same-origin', credentials: 'same-origin', cache: 'no-store',
-      redirect: options.method === 'POST' ? 'error' : 'follow',
-    });
-    if (response.status === 401 && !options.signal?.aborted) document.dispatchEvent(new Event(expired));
-    return response;
+    const { background = false, ...init } = options;
+    if (!background && foreground++ === 0) document.dispatchEvent(new Event('workspace:foreground-start'));
+    try {
+      const response = await fetch(localURL(destination), {
+        ...init, headers, mode: 'same-origin', credentials: 'same-origin', cache: 'no-store',
+        redirect: init.method === 'POST' ? 'error' : 'follow',
+      });
+      if (response.status === 401 && !init.signal?.aborted) document.dispatchEvent(new Event(expired));
+      return response;
+    } finally {
+      if (!background && --foreground === 0) document.dispatchEvent(new Event('workspace:foreground-end'));
+    }
   }
 
   async function redirectFrom(response) {

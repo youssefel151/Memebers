@@ -14,12 +14,12 @@
   {% endif %}
   <div class="manage-groups">
     {% if capabilities.can_manage_events or capabilities.can_manage_guests %}<section class="card manage-group"><span class="eyebrow">Events</span><h2>Run club activities</h2><div class="manage-link-list">
-      {% if capabilities.can_manage_events %}<a href="/events/">Manage events <span>{{ upcoming_event_count }} upcoming</span></a><a href="/analytics/">View reports</a><a href="/event-feedback/">Review event feedback</a><a href="/budget/">Track the budget</a>{% endif %}
-      {% if capabilities.can_manage_guests %}<a href="/guests/">Review guest requests <span>{{ pending_guest_count }} pending</span></a>{% endif %}
+      {% if capabilities.can_manage_events %}<a href="/events/">Manage events <span data-sync-count="upcoming" data-sync-suffix="upcoming">{{ upcoming_event_count }} upcoming</span></a><a href="/analytics/">View reports</a><a href="/event-feedback/">Review event feedback</a><a href="/budget/">Track the budget</a>{% endif %}
+      {% if capabilities.can_manage_guests %}<a href="/guests/">Review guest requests <span data-sync-count="guests" data-sync-suffix="pending">{{ pending_guest_count }} pending</span></a>{% endif %}
     </div></section>{% endif %}
     {% if capabilities.can_manage_members or capabilities.can_manage_applications or capabilities.can_review_assigned_applications or capabilities.can_manage_permissions %}<section class="card manage-group"><span class="eyebrow">Membership</span><h2>Support your members</h2><div class="manage-link-list">
-      {% if capabilities.can_manage_members %}<a href="/members/">Member roster <span>{{ member_count }} members</span></a>{% endif %}
-      {% if capabilities.can_manage_applications or capabilities.can_review_assigned_applications %}<a href="/applications/">Join applications <span>{{ pending_application_count }} pending</span></a>{% endif %}
+      {% if capabilities.can_manage_members %}<a href="/members/">Member roster <span data-sync-count="members" data-sync-suffix="members">{{ member_count }} members</span></a>{% endif %}
+      {% if capabilities.can_manage_applications or capabilities.can_review_assigned_applications %}<a href="/applications/">Join applications <span data-sync-count="applications" data-sync-suffix="pending">{{ pending_application_count }} pending</span></a>{% endif %}
       {% if capabilities.can_manage_permissions %}<a href="/responsibilities/">Manage team responsibilities</a>{% endif %}
     </div></section>{% endif %}
     {% if capabilities.can_manage_announcements %}<section class="card manage-group"><span class="eyebrow">Communication</span><h2>Keep everyone informed</h2><div class="manage-link-list"><a href="/announcements/">Manage announcements</a>{% if capabilities.can_access_notifications %}<a href="/notifications/">View notifications</a>{% endif %}</div></section>{% endif %}

@@ -78,6 +78,7 @@ window.bindWorkspaceForms = (root, navigation) => {
           throw new Error('Unexpected submission response');
         }
       }
+      if (destination && !logout) document.dispatchEvent(new CustomEvent('workspace:mutated', { detail: url.pathname }));
     } catch {
       if (visible()) requests.notice(form, requests.t(
         'The request could not be confirmed. Check the result before trying again.',

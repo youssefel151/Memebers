@@ -1,4 +1,4 @@
-/* Orionex mobile polish: PWA registration, offline pass, and progressive interactions. */
+/* Orionex mobile polish: PWA registration and progressive interactions. */
 (() => {
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const lang = () => (document.documentElement.lang === 'fr' ? 'fr' : 'en');
@@ -80,15 +80,8 @@
       }
     }
 
-    /* Remember the member pass on this device so it still opens with no signal. */
     const qrImage = root.querySelector('.profile-qr-panel .qr-frame img');
     if (qrImage) {
-      try {
-        const src = new URL(qrImage.getAttribute('src'), location.href).pathname;
-        const nameNode = root.querySelector('.membership-card-details h2');
-        localStorage.setItem('orionex-pass', JSON.stringify({ name: nameNode ? nameNode.textContent.trim() : '', qr: src }));
-      } catch (e) {}
-
       /* Tap the QR to enlarge it. */
       const frame = qrImage.closest('.qr-frame');
       if (frame) {
@@ -201,7 +194,8 @@
   };
   document.addEventListener('workspace:mount', ({ detail: { root, signal } }) => mountPage(root, signal));
 
-  /* Service worker (installable app + offline pass). */
+  /* Service worker (installable app and public offline fallback). */
+  try { localStorage.removeItem('orionex-pass'); } catch { /* Storage disabled. */ }
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});

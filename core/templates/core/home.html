@@ -40,7 +40,7 @@
       {% if capabilities.can_access_events %}
       <a class="mc-stat mc-event" href="{% url 'activity_list' %}" data-mc-reveal>
         <span class="mc-stat-top"><span class="mc-icon">{% include 'core/mission_icon.html' with icon='event' only %}</span><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='arrow' only %}</span></span>
-        <strong><span class="sr-only">{{ upcoming_event_count }}</span><span aria-hidden="true" translate="no" data-mc-count>{{ upcoming_event_count|unlocalize }}</span></strong>
+        <strong><span class="sr-only" data-sync-count="upcoming">{{ upcoming_event_count }}</span><span aria-hidden="true" translate="no" data-mc-count data-sync-count="upcoming">{{ upcoming_event_count|unlocalize }}</span></strong>
         <span>Upcoming events</span>
       </a>
       {% endif %}
@@ -54,7 +54,7 @@
       {% if capabilities.can_access_messages %}
       <a class="mc-stat mc-message" href="/messages/" data-mc-reveal>
         <span class="mc-stat-top"><span class="mc-icon">{% include 'core/mission_icon.html' with icon='message' only %}</span><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='arrow' only %}</span></span>
-        <strong><span class="sr-only">{{ unread }}</span><span aria-hidden="true" translate="no" data-mc-count>{{ unread|unlocalize }}</span></strong>
+        <strong><span class="sr-only" data-sync-count="messages">{{ unread }}</span><span aria-hidden="true" translate="no" data-mc-count data-sync-count="messages">{{ unread|unlocalize }}</span></strong>
         <span>Unread messages</span>
       </a>
       {% endif %}
@@ -164,7 +164,7 @@
       </ol>
       {% else %}<p class="mc-empty">No announcements yet. Check back soon.</p>{% endif %}
       {% if capabilities.can_access_notifications %}
-      <a class="mc-pulse-link" href="{% url 'notifications' %}"><span>Notifications</span>{% if notification_unread %}<span class="mc-unread"><i aria-hidden="true"></i><span>{{ notification_unread }} unread</span></span>{% endif %}<span class="mc-arrow">{% include 'core/mission_icon.html' with icon='chevron' only %}</span></a>
+      <a class="mc-pulse-link" href="{% url 'notifications' %}"><span>Notifications</span><span class="mc-unread" data-sync-notification-pulse{% if not notification_unread %} hidden{% endif %}><i aria-hidden="true"></i><span>{{ notification_unread }} unread</span></span><span class="mc-arrow">{% include 'core/mission_icon.html' with icon='chevron' only %}</span></a>
       {% endif %}
     </section>
   </div>
@@ -173,12 +173,12 @@
   <section class="mc-panel mc-admin" aria-labelledby="mc-admin-title" data-mc-reveal>
     <header class="mc-panel-head"><span class="mc-icon mc-task">{% include 'core/mission_icon.html' with icon='bolt' only %}</span><h2 id="mc-admin-title">Manage Orionex</h2><a class="mc-link" href="{% url 'manage_home' %}"><span>Management</span>{% include 'core/mission_icon.html' with icon='arrow' only %}</a></header>
     <div class="mc-admin-links">
-      {% if capabilities.can_manage_events %}<a href="{% url 'events' %}"><span>Manage events</span><small>{{ admin_summary.upcoming_events }} upcoming</small></a><a href="{% url 'analytics' %}">View reports</a><a href="{% url 'budget_tracker' %}">Track budget</a><a href="{% url 'feedback_report' %}">Review feedback</a>{% endif %}
+      {% if capabilities.can_manage_events %}<a href="{% url 'events' %}"><span>Manage events</span><small data-sync-count="upcoming" data-sync-suffix="upcoming">{{ admin_summary.upcoming_events }} upcoming</small></a><a href="{% url 'analytics' %}">View reports</a><a href="{% url 'budget_tracker' %}">Track budget</a><a href="{% url 'feedback_report' %}">Review feedback</a>{% endif %}
       {% if capabilities.can_scan %}<a href="/scan/">Check in attendees</a>{% endif %}
-      {% if capabilities.can_manage_guests %}<a href="{% url 'guests' %}"><span>Guest requests</span><small>{{ admin_summary.pending_guests }} pending</small></a>{% endif %}
+      {% if capabilities.can_manage_guests %}<a href="{% url 'guests' %}"><span>Guest requests</span><small data-sync-count="guests" data-sync-suffix="pending">{{ admin_summary.pending_guests }} pending</small></a>{% endif %}
       {% if capabilities.can_manage_announcements %}<a href="{% url 'announcements' %}">Announcements</a>{% endif %}
       {% if capabilities.can_manage_members %}<a href="{% url 'members' %}">Manage members</a>{% endif %}
-      {% if capabilities.can_manage_applications or capabilities.can_review_assigned_applications %}<a href="{% url 'applications' %}"><span>Join applications</span><small>{{ admin_summary.pending_applications }} pending</small></a>{% endif %}
+      {% if capabilities.can_manage_applications or capabilities.can_review_assigned_applications %}<a href="{% url 'applications' %}"><span>Join applications</span><small data-sync-count="applications" data-sync-suffix="pending">{{ admin_summary.pending_applications }} pending</small></a>{% endif %}
       {% if capabilities.can_manage_permissions %}<a href="{% url 'responsibilities' %}">Team responsibilities</a>{% endif %}
     </div>
   </section>
