@@ -7,7 +7,7 @@ from django.http import HttpResponseNotAllowed, JsonResponse
 from django.utils.cache import add_never_cache_headers, patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from .context_processors import WORKSPACE_ACTIONS, WORKSPACE_ROUTES
+from .context_processors import WORKSPACE_ACTIONS, WORKSPACE_ROUTES, WORKSPACE_SYNC
 from .workspace_i18n import workspace_language_scope
 
 
@@ -59,11 +59,13 @@ class SecurityResponseMiddleware:
         finally:
             workspace_language_scope.reset(language_scope)
         route = request.resolver_match.route if request.resolver_match else None
-        workspace = route in WORKSPACE_ROUTES or route in WORKSPACE_ACTIONS or route == 'login/'
+        workspace = route in WORKSPACE_ROUTES or route in WORKSPACE_ACTIONS or route in {'login/', WORKSPACE_SYNC}
         if workspace and request.headers.get('X-Orionex-Request') == 'workspace':
             response = self.workspace_response(request, response, route)
         if workspace:
             patch_vary_headers(response, ('X-Orionex-Request',))
+        if route in WORKSPACE_ROUTES:
+            patch_vary_headers(response, ('X-Orionex-Fragment',))
         response.setdefault(
             "Permissions-Policy",
             "camera=(self), microphone=(), geolocation=(), accelerometer=(self), gyroscope=(self)",

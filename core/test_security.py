@@ -53,7 +53,7 @@ class SecurityRegressionTests(TestCase):
         response = self.client.get(f"/qr/{self.first_member.qr_token}/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("no-store", response.headers["Cache-Control"])
-        self.assertEqual(response.headers["X-Orionex-Offline-Pass"], "1")
+        self.assertNotIn("X-Orionex-Offline-Pass", response.headers)
         self.assertEqual(self.client.get(f"/qr/{self.second_member.qr_token}/").status_code, 404)
         self.client.force_login(self.staff)
         response = self.client.get(f"/qr/{self.second_member.qr_token}/")

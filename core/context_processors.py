@@ -1,7 +1,5 @@
-from .permissions import CAPABILITIES, has_capability
-from .models import Notification, Message
-from .application_access import pending_applications_count
 from .emailing import request_language
+from .workspace_data import counts_for, grants_for, shell_for
 
 
 # Workspace GET pages. Public pages, downloads, POST-only actions, Live Q&A,
@@ -35,22 +33,17 @@ WORKSPACE_ACTIONS = (
     'logout/', 'members/<int:member_id>/toggle-access/',
     'members/<int:member_id>/resend-welcome/', 'events/<int:event_id>/rsvp/', 'scan/mark/',
 )
+WORKSPACE_SYNC = 'workspace/sync/'
 
 
 def member_capabilities(request):
-    unread_notifications = Notification.objects.filter(
-        recipient=request.user, read_at__isnull=True
-    ).count() if request.user.is_authenticated else 0
-    unread_messages = Message.objects.filter(recipient=request.user, is_read=False).count() if request.user.is_authenticated else 0
-    capabilities = {
-        capability: has_capability(request.user, capability)
-        for capability in CAPABILITIES
-    }
+    capabilities = grants_for(request.user)
+    counts = counts_for(request, capabilities)
     context = {
         "capabilities": capabilities,
-        "notification_unread": unread_notifications,
-        "unread": unread_messages,
-        "pending_application_count": pending_applications_count(request.user),
+        "notification_unread": counts['notifications'],
+        "unread": counts['messages'],
+        "pending_application_count": counts['applications'],
     }
     route = request.resolver_match and request.resolver_match.route
     if route == 'login/' or (request.user.is_authenticated and route in WORKSPACE_ROUTES):
@@ -58,6 +51,7 @@ def member_capabilities(request):
     if request.user.is_authenticated and route in WORKSPACE_ROUTES:
         context['workspace_routes'] = WORKSPACE_ROUTES
         context['workspace_actions'] = WORKSPACE_ACTIONS
-        grants = ''.join('1' if granted else '0' for granted in capabilities.values())
-        context['workspace_shell'] = f'{request.user.pk}:{grants}'
+        context['workspace_shell'] = shell_for(request.user, capabilities)
+        context['workspace_fragment'] = request.method == 'GET' and request.headers.get('X-Orionex-Fragment') == '1'
+        context['workspace_snapshot'] = {'counts': counts, 'name': request.user.first_name or request.user.username}
     return context

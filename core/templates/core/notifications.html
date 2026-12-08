@@ -7,38 +7,18 @@
       <h1>Notifications</h1>
       <p class="lede">Event announcements, RSVP confirmations, and tasks assigned to you.</p>
     </div>
-    {% if notification_unread %}
-    <form method="post">
+    <form method="post" data-sync-mark-all{% if not notification_unread %} hidden{% endif %}>
       {% csrf_token %}
       <input type="hidden" name="action" value="read_all">
       <button class="button button-outline">Mark all as read</button>
     </form>
-    {% endif %}
   </header>
   <form method="post" hidden data-background-post>
     {% csrf_token %}
     <input type="hidden" name="action" value="refresh_reminders">
   </form>
-  <div class="stack">
-    {% for item in notifications %}
-    <article class="card notification-card{% if not item.read_at %} is-unread{% endif %}">
-      <div class="toolbar task-card-row">
-        <div class="task-card-heading">
-          <h2>{% if item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h2>
-          {% if item.message %}<p{% if item.url == '/home/' %} translate="no"{% endif %}>{{ item.message }}</p>{% endif %}
-          <time class="meta" datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:'d M Y · H:i' }}</time>
-          {% if not item.read_at %}<span class="badge">Unread</span>{% endif %}
-        </div>
-        {% if not item.read_at %}
-        <form method="post">
-          {% csrf_token %}
-          <input type="hidden" name="notification_id" value="{{ item.id }}">
-          <button class="button button-small button-outline">Mark read</button>
-        </form>
-        {% endif %}
-      </div>
-    </article>
-    {% empty %}<div class="empty">You're all caught up.</div>{% endfor %}
+  <div class="stack" data-sync-region="notifications">
+    {% include 'core/sync_notification_rows.html' %}
   </div>
 </main>
 {% endblock %}

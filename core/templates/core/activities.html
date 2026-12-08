@@ -3,10 +3,6 @@
 {% block body %}
 <main class="page{% if not user.is_authenticated %} public-page{% endif %}">
   <header class="page-intro"><span class="eyebrow">Orionex in action</span><h1>Activities &amp; events</h1><p class="lede">Explore upcoming events and look back at what the community has done.</p></header>
-  <div class="grid" data-stagger>
-    {% for event in events %}<a class="card event-card" href="/events/{{ event.id }}/"><div class="event-date">{{ event.date|date:'D, d M Y · H:i' }}</div><h2{% if workspace_shell %} translate="no" data-workspace-shared="event-{{ event.id }}"{% endif %}>{{ event.title }}</h2>{% if event.place %}<p class="meta">{% if workspace_shell %}<span translate="no">{{ event.place }}</span>{% else %}{{ event.place }}{% endif %}</p>{% endif %}<p>{% if workspace_shell %}<span translate="no">{{ event.description|truncatewords:24 }}</span>{% else %}{{ event.description|truncatewords:24 }}{% endif %}</p>{% if event.date >= today %}{% if event.registration_open %}<span class="badge badge-approved">Registration open</span>{% else %}<span class="badge">Coming up</span>{% endif %}{% else %}<span class="badge">Past event</span>{% endif %}</a>
-    {% empty %}<div class="empty">Events and activities will be listed here.</div>{% endfor %}
-  </div>
-  {% if events.has_other_pages %}<div class="toolbar" style="justify-content:center;margin-top:28px">{% if events.has_previous %}<a class="button button-outline" href="?page={{ events.previous_page_number }}">Previous</a>{% endif %}<span class="meta">Page {{ events.number }} of {{ events.paginator.num_pages }}</span>{% if events.has_next %}<a class="button button-outline" href="?page={{ events.next_page_number }}">Next</a>{% endif %}</div>{% endif %}
+  {% if workspace_shell %}<div data-sync-region="activities">{% endif %}{% include 'core/sync_activities.html' %}{% if workspace_shell %}</div>{% endif %}
 </main>
 {% endblock %}

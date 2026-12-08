@@ -10,13 +10,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const actions = JSON.parse(document.getElementById('workspace-actions').textContent).map((route) => route.split('/'));
   const links = document.querySelectorAll(':is(#public-navigation, .workspace-sidebar, .mobile-bottom-nav, .workspace-profile-menu) a[href]');
   const menus = document.querySelectorAll('#public-navigation details, .workspace-profile-menu');
-  const badgeSelector = '.badge, .workspace-nav-badge, .mobile-nav-badge, .notification-nav-count';
   const motion = window.orionexMotion;
   const positions = new Map();
   let current = new URL(location.href);
   let nextEntry = 0;
   let entry = nextEntry++;
   let pending;
+  let pendingDestination;
   let page;
   let revision = 0;
   let logoutPending = false;
@@ -51,33 +51,20 @@ document.addEventListener('DOMContentLoaded', () => {
     motion.moveIndicator();
   }
 
-  function syncBadges(incoming) {
-    for (const selector of [
-      '#public-navigation a[href="/messages/"], .workspace-sidebar a[href="/messages/"], .mobile-bottom-nav a[href="/messages/"]',
-      '#public-navigation a[href="/notifications/"], .workspace-sidebar a[href="/notifications/"], .notification-nav-button',
-      '#public-navigation a[href="/applications/"], .workspace-sidebar a[href="/applications/"]',
-    ]) {
-      const copies = incoming.querySelectorAll(selector);
-      document.querySelectorAll(selector).forEach((link, index) => {
-        const before = link.querySelector(badgeSelector);
-        const after = copies[index]?.querySelector(badgeSelector);
-        if (after) {
-          if (before) before.textContent = after.textContent;
-          else {
-            const parent = link.closest('.mobile-bottom-nav') ? link.querySelector(':scope > span:last-child') : link;
-            parent.append(after);
-          }
-        } else before?.remove();
-        if (link.matches('.notification-nav-button') && copies[index]) {
-          link.setAttribute('aria-label', copies[index].getAttribute('aria-label'));
-        }
-      });
+  function syncShell(incoming) {
+    const state = JSON.parse(incoming.getElementById('workspace-snapshot').textContent);
+    window.orionexSync.applyCounts(state.counts);
+    for (const label of document.querySelectorAll('.workspace-profile-menu summary, .workspace-sidebar-account b')) {
+      if (label.textContent !== state.name) label.textContent = state.name;
     }
-    for (const selector of ['.workspace-profile-menu summary', '.workspace-sidebar-account b', '.workspace-avatar']) {
-      const label = document.querySelector(selector);
-      const text = incoming.querySelector(selector)?.textContent;
-      if (label && text !== undefined && label.textContent !== text) label.textContent = text;
-    }
+    const avatar = document.querySelector('.workspace-avatar');
+    if (avatar) avatar.textContent = Array.from(state.name)[0]?.toUpperCase() || '';
+  }
+
+  function savePosition() {
+    positions.delete(entry);
+    positions.set(entry, { top: window.scrollY, left: window.scrollX });
+    if (positions.size > 100) positions.delete(positions.keys().next().value);
   }
 
   function restoreScroll(url, saved) {
@@ -141,7 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const newToast = incoming.querySelector('.toast-region');
     if (newToast) main.before(newToast);
     root.replaceChildren(...content.childNodes);
-    syncBadges(incoming);
+    syncShell(incoming);
     activate(url);
     document.title = incoming.title;
     document.dispatchEvent(new CustomEvent('workspace:title', {
@@ -157,14 +144,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function navigate(destination, mode, { popEntry, form, source } = {}) {
-    if (terminated || logoutPending) return;
+    if (terminated || logoutPending || (mode === 'push' && pendingDestination === destination.href)) return;
     if (['push', 'pop', 'search'].includes(mode)) revision++;
     pending?.abort();
     motion.stop();
     const request = new AbortController();
     pending = request;
+    pendingDestination = destination.href;
+    document.dispatchEvent(new Event('workspace:route-start'));
     if (mode !== 'refresh' && mode !== 'form') {
-      positions.set(entry, { top: window.scrollY, left: window.scrollX });
+      savePosition();
       activate(destination);
       document.dispatchEvent(new Event('workspace:navigate'));
     }
@@ -173,7 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let fallback = destination;
 
     try {
-      const response = await requests.request(destination, { signal: request.signal });
+      const response = await requests.request(destination, { signal: request.signal, headers: { 'X-Orionex-Fragment': '1' } });
       if (request.signal.aborted) return;
       if (!response.ok && form) {
         requests.notice(form, requests.responseError(response));
@@ -204,7 +193,9 @@ document.addEventListener('DOMContentLoaded', () => {
       window.clearTimeout(slow);
       if (pending === request) {
         pending = undefined;
+        pendingDestination = undefined;
         setLoading(false);
+        document.dispatchEvent(new Event('workspace:route-end'));
       }
     }
   }
@@ -217,11 +208,14 @@ document.addEventListener('DOMContentLoaded', () => {
   function cancelNavigation() {
     pending?.abort();
     pending = undefined;
+    pendingDestination = undefined;
     motion.stop();
+    document.dispatchEvent(new Event('workspace:route-end'));
     setLoading(false);
   }
 
   function suspend() {
+    document.dispatchEvent(new Event('workspace:suspend'));
     document.body.dataset.workspaceHidden = '';
     cancelNavigation();
     abortForms();
@@ -254,6 +248,15 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.addEventListener('workspace:expired', () => finishSession('/login/?expired=1', true));
+  document.addEventListener('workspace:identity-changed', () => {
+    if (terminated) return;
+    terminated = true;
+    suspend();
+    positions.clear();
+    document.body.replaceChildren();
+    requests.clearPass();
+    location.reload();
+  });
   window.addEventListener('storage', (event) => {
     if (event.key === requests.signOutKey) finishSession('/login/', false);
   });
@@ -275,7 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (destination.pathname === current.pathname && destination.search === current.search) {
       cancelNavigation();
       activate(destination);
-      positions.set(entry, { top: window.scrollY, left: window.scrollX });
+      savePosition();
       if (event.state?.orionexEntry !== popEntry) history.replaceState({ orionexEntry: popEntry }, '', destination);
       entry = popEntry;
       current = destination;

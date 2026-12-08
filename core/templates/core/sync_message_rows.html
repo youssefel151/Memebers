@@ -1,0 +1,5 @@
+{% for m in items %}
+  <div data-sync-key="{{ m.pk }}" class="message-bubble {% if m.sender_id == viewer_id %}message-mine{% else %}message-other{% endif %}"><span translate="no">{{ m.body|linebreaksbr }}</span><span class="message-time">{{ m.created_at|date:"d M Y · H:i" }}</span></div>
+{% empty %}
+  <div data-sync-key="empty" class="muted" style="text-align:center;padding:16px">No messages yet. Say hello and start the conversation.</div>
+{% endfor %}

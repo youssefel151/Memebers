@@ -37,4 +37,4 @@ class MaintenanceTests(SimpleTestCase):
     @override_settings(ORIONEX_MAINTENANCE_MODE=False)
     def test_reopening_restores_normal_routes_and_worker(self):
         self.assertContains(self.client.get("/login/"), "Sign in")
-        self.assertContains(self.client.get("/sw.js"), "orionex-v2")
+        self.assertContains(self.client.get("/sw.js"), "orionex-v3-static")

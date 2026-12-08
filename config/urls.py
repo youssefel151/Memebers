@@ -2,6 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import include, path
 from django.views.generic import RedirectView
 from core import privacy, pwa, views
+from core.workspace_sync import workspace_sync
 from core.auth_views import OrionexLoginView, OrionexPasswordChangeView, OrionexPasswordResetView
 from core.admin_site import admin_site
 from core.forms import OrionexAuthenticationForm
@@ -70,6 +71,7 @@ urlpatterns = [
     path('tasks/', views.task_list, name='tasks'),
     path('calendar/', views.calendar, name='calendar'),
     path('notifications/', views.notifications, name='notifications'),
+    path('workspace/sync/', workspace_sync, name='workspace_sync'),
     path('events/<int:event_id>/feedback/', views.submit_feedback, name='submit_feedback'),
     path('event-feedback/', views.feedback_report, name='feedback_report'),
     path('resources/', views.resources, name='resources'),

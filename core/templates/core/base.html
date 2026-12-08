@@ -2,6 +2,7 @@
 <!doctype html>
 <html lang="en"{% if workspace_language %} data-workspace-language="{{ workspace_language }}"{% endif %}>
 <head>
+  {% if not workspace_fragment %}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f6f7fb" id="theme-color-meta">
@@ -11,14 +12,16 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Orionex">
+  {% endif %}
   <title{% block title_attrs %}{% endblock %}>{% block title %}Orionex{% endblock %} · Orionex</title>
+  {% if not workspace_fragment %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Michroma&display=swap">
   <script nonce="{{ csp_nonce }}">try{var s=localStorage.getItem('orionex-theme');if(s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.dataset.theme='dark';document.getElementById('theme-color-meta').content='#0b1026'}}catch(e){}</script>
   <link rel="stylesheet" href="{% static 'core/site.css' %}?v=glass-cards-1">
   <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=orbit-mobile-contrast-1">
-  <script defer src="{% static 'core/polish.js' %}?v=workspace-forms-1"></script>
+  <script defer src="{% static 'core/polish.js' %}?v=workspace-sync-1"></script>
   <script defer src="{% static 'core/language.js' %}?v=workspace-language-1"></script>
   {% if workspace_shell or request.resolver_match.url_name == 'login' %}
   <script defer src="{% static 'core/workspace-requests.js' %}"></script>
@@ -31,11 +34,15 @@
   <script defer nonce="{{ csp_nonce }}" src="{% static 'core/workspace-pages.js' %}"></script>
   <script defer src="{% static 'core/workspace-motion.js' %}"></script>
   <script defer src="{% static 'core/workspace-forms.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'core/workspace-sync.css' %}">
+  <script defer src="{% static 'core/workspace-sync.js' %}"></script>
   <script defer src="{% static 'core/workspace-navigation.js' %}"></script>
   {% endif %}
   {% block head %}{% endblock %}
+  {% endif %}
 </head>
 <body{% if user.is_authenticated %} class="workspace-app{% block workspace_class %}{% endblock %}"{% endif %}{% if workspace_shell %} data-workspace-shell="{{ workspace_shell }}"{% endif %}>
+  {% if not workspace_fragment %}
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header{% if user.is_authenticated %} workspace-topbar{% endif %}">
     <div class="nav-wrap">
@@ -97,7 +104,17 @@
         <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
         <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 15.5A8.5 8.5 0 0 1 8.5 3.6 8.5 8.5 0 1 0 20.4 15.5Z"></path></svg>
       </button>
+      {% if workspace_shell and capabilities.can_access_notifications %}
+      <details class="nav-menu workspace-notification-menu" data-sync-menu>
+        <summary class="notification-nav-button" aria-label="Notifications{% if notification_unread %}, {{ notification_unread }} unread{% endif %}" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{% if notification_unread %}<span class="notification-nav-count">{% if notification_unread > 9 %}9+{% else %}{{ notification_unread }}{% endif %}</span>{% endif %}</summary>
+        <div class="nav-dropdown nav-dropdown-right workspace-notification-panel">
+          <div data-sync-region="notification-menu"></div>
+          <a href="/notifications/">View all notifications</a>
+        </div>
+      </details>
+      {% else %}
       {% if user.is_authenticated and capabilities.can_access_notifications %}<a class="notification-nav-button" href="/notifications/" aria-label="Notifications{% if notification_unread %}, {{ notification_unread }} unread{% endif %}" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{% if notification_unread %}<span class="notification-nav-count">{% if notification_unread > 9 %}9+{% else %}{{ notification_unread }}{% endif %}</span>{% endif %}</a>{% endif %}
+      {% endif %}
       <button type="button" class="language-quick-toggle" aria-label="Switch language" title="Switch language"{% if workspace_language %} data-workspace-language-toggle translate="no"{% endif %}>EN</button>
       {% if workspace_shell %}
       <details class="nav-menu workspace-profile-menu">
@@ -115,6 +132,7 @@
     </div>
   </div>
   <span id="page-loading-status" class="sr-only" role="status"></span>
+  {% if workspace_shell %}<span class="workspace-connection" data-sync-connection role="status" hidden></span>{% endif %}
   <span id="form-feedback" class="sr-only" role="status"></span>
   {% if user.is_authenticated %}
   <aside class="workspace-sidebar" id="workspace-sidebar" tabindex="-1" aria-label="Workspace navigation">
@@ -139,6 +157,7 @@
   </nav>
   <div class="workspace-main">
   {% endif %}
+  {% endif %}
   {% if messages %}
   <div class="toast-region" aria-label="Notifications">
     {% for message in messages %}
@@ -151,14 +170,19 @@
   </div>
   {% endif %}
   <div id="main-content" tabindex="-1">
+    {% if not workspace_fragment %}
     <section class="device-notice" aria-label="Cookies and device storage" data-device-notice hidden>
-      <p>Orionex uses cookies and device storage for sign-in, preferences, and offline passes. <a href="{% url 'privacy_policy' %}">Learn how we use them</a>.</p>
+      <p>Orionex uses cookies and device storage for sign-in and preferences. <a href="{% url 'privacy_policy' %}">Learn how we use them</a>.</p>
       <button class="button button-outline button-small" type="button" data-dismiss-device-notice>Dismiss</button>
     </section>
-    {% if workspace_shell %}<div data-workspace-progress aria-hidden="true" hidden><span></span></div><div id="workspace-content">{% endif %}
+    {% if workspace_shell %}<div data-workspace-progress aria-hidden="true" hidden><span></span></div>{% endif %}
+    {% endif %}
+    {% if workspace_shell %}<div id="workspace-content">{% endif %}
     {% block body %}{% endblock %}
     {% if workspace_shell %}</div>{% endif %}
   </div>
+  {% if workspace_shell %}{{ workspace_snapshot|json_script:"workspace-snapshot" }}{% endif %}
+  {% if not workspace_fragment %}
   <footer class="footer">
     <span><b>ORIONEX</b> &nbsp;Beyond theory, building the future.</span>
     <nav class="footer-legal" aria-label="Site information">
@@ -227,7 +251,7 @@
     };
     syncDrawerAccess();
     workspaceSidebarToggle?.addEventListener('click', syncDrawerAccess);
-    const disclosures = [...document.querySelectorAll('#public-navigation details.nav-menu, .workspace-profile-menu')];
+    const disclosures = [...document.querySelectorAll('#public-navigation details.nav-menu, .workspace-profile-menu, [data-sync-menu]')];
     let mobileMenuTrigger;
 
     const mobileMenuIsOpen = () => workspaceApp
@@ -364,5 +388,6 @@
       else toast.remove();
     });
   </script>
+  {% endif %}
 </body>
 </html>

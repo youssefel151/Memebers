@@ -71,33 +71,24 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;back
 main{width:min(100%,420px)}
 h1{margin:0 0 8px;font-size:26px;letter-spacing:-.02em}
 p{margin:0 0 18px;color:#aeb7d2}
-.pass{display:none;margin:22px auto;padding:18px;border-radius:22px;background:#18204a;border:1px solid #303a63}
-.pass img{display:block;width:min(100%,260px);margin:12px auto 0;border-radius:14px;background:#fff;padding:12px}
-.pass strong{font-size:18px}
 button{min-height:46px;padding:11px 22px;border:0;border-radius:999px;background:#8c78f2;color:#0b1026;font:700 15px system-ui,sans-serif}
 </style>
 </head>
 <body>
 <main>
 <h1 data-t="title">You're offline</h1>
-<p data-t="text">No connection right now. Your member pass still works at the entrance.</p>
-<section class="pass" id="pass"><strong id="pass-name"></strong><img id="pass-qr" alt="Member QR code"></section>
+<p data-t="text">Reconnect to open your workspace and member pass.</p>
 <button type="button" id="retry" data-t="retry">Try again</button>
 </main>
 <script>
 (function(){
-  var fr={title:"Vous êtes hors ligne",text:"Pas de connexion pour le moment. Votre pass membre reste utilisable à l’entrée.",retry:"Réessayer"};
+  var fr={title:"Vous êtes hors ligne",text:"Reconnectez-vous pour ouvrir votre espace et votre badge membre.",retry:"Réessayer"};
   try{
     if(localStorage.getItem('orionex-language')==='fr'){
       document.documentElement.lang='fr';
       document.querySelectorAll('[data-t]').forEach(function(n){n.textContent=fr[n.dataset.t]});
     }
-    var pass=JSON.parse(localStorage.getItem('orionex-pass')||'null');
-    if(pass&&pass.qr&&/^\\/qr\\/[0-9a-f-]+\\/?$/i.test(pass.qr)){
-      document.getElementById('pass-name').textContent=pass.name||'';
-      document.getElementById('pass-qr').src=pass.qr;
-      document.getElementById('pass').style.display='block';
-    }
+    localStorage.removeItem('orionex-pass');
   }catch(e){}
   document.getElementById('retry').addEventListener('click',function(){location.reload()});
 })();
