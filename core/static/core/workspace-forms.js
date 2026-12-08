@@ -1,7 +1,9 @@
 window.bindWorkspaceForms = (root, navigation) => {
   const requests = window.orionexRequests;
+  requests.bindValidation(root);
   const searches = new WeakSet();
   let active;
+  let confirming = false;
 
   root.addEventListener('submit', async (event) => {
     if (event.defaultPrevented) return;
@@ -10,7 +12,7 @@ window.bindWorkspaceForms = (root, navigation) => {
     const { form, button, method, url } = submission;
     if (!navigation.supports(url, method)) return;
     event.preventDefault();
-    if (navigation.leaving() || searches.has(form)) return;
+    if (navigation.leaving() || searches.has(form) || confirming) return;
 
     const logout = method === 'POST' && url.pathname === '/logout/';
     if (method === 'POST' && active && !logout) {
@@ -19,7 +21,15 @@ window.bindWorkspaceForms = (root, navigation) => {
       ));
       return;
     }
-    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) return;
+    if (form.dataset.confirm) {
+      const revision = navigation.revision();
+      const message = window.orionexLanguage.originalAttribute(form, 'data-confirm');
+      confirming = true;
+      try {
+        if (!await window.orionexMotion.confirm(message, form.dataset.confirm, navigation.pageSignal(), button)) return;
+        if (!root.contains(form) || navigation.revision() !== revision || navigation.leaving()) return;
+      } finally { confirming = false; }
+    }
     form.querySelector('[data-request-notice]')?.remove();
     const data = new FormData(form, button || undefined);
     const hasFiles = Array.from(data.values()).some((value) => value instanceof File && value.size > 0);
@@ -63,7 +73,7 @@ window.bindWorkspaceForms = (root, navigation) => {
           await navigation.follow(destination, form);
         } else if (response.headers.get('Content-Type')?.includes('text/html')) {
           const html = await response.text();
-          if (visible()) navigation.render(html, url, form);
+          if (visible()) await navigation.render(html, url, form);
         } else {
           throw new Error('Unexpected submission response');
         }

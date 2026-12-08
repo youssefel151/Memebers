@@ -1,7 +1,7 @@
 window.orionexRequests = (() => {
   const expired = 'workspace:expired';
   const signOutKey = 'orionex-sign-out';
-  const t = (english, french) => document.documentElement.lang === 'fr' ? french : english;
+  const t = (english, french) => window.orionexLanguage?.copy(english, french) || english;
 
   function localURL(value) {
     const url = new URL(value, location.href);
@@ -45,12 +45,13 @@ window.orionexRequests = (() => {
     form.setAttribute('aria-busy', 'true');
     button?.setAttribute('aria-disabled', 'true');
     button?.classList.add('is-submitting');
-    status.textContent = text;
+    const label = document.createTextNode(text);
+    status.replaceChildren(label);
     return () => {
       form.removeAttribute('aria-busy');
       button?.removeAttribute('aria-disabled');
       button?.classList.remove('is-submitting');
-      if (status.textContent === text) status.textContent = '';
+      if (status.firstChild === label) status.replaceChildren();
     };
   }
 
@@ -64,6 +65,51 @@ window.orionexRequests = (() => {
     element.textContent = message;
     container.prepend(element);
     element.focus({ preventScroll: true });
+  }
+
+  function bindValidation(root) {
+    const errors = new WeakMap();
+    let errorId = 0;
+    let focusScheduled = false;
+    root.addEventListener('invalid', (event) => {
+      const field = event.target;
+      const validity = field.validity;
+      const email = field.type === 'email' && validity.typeMismatch;
+      const message = validity.valueMissing ? t('This field is required.', 'Ce champ est obligatoire.')
+        : email ? t('Enter a valid email address.', 'Saisissez une adresse e-mail valide.')
+        : t('Check the value in this field.', 'Vérifiez la valeur saisie dans ce champ.');
+      event.preventDefault();
+      let entry = errors.get(field);
+      if (!entry) {
+        const error = document.createElement('span');
+        error.className = 'workspace-field-error';
+        error.id = `workspace-field-error-${++errorId}`;
+        error.setAttribute('role', 'alert');
+        const description = field.getAttribute('aria-describedby');
+        entry = { error, description, invalid: field.getAttribute('aria-invalid') };
+        errors.set(field, entry);
+        field.setAttribute('aria-describedby', [description, error.id].filter(Boolean).join(' '));
+        field.setAttribute('aria-invalid', 'true');
+        field.after(error);
+      }
+      entry.error.textContent = message;
+      if (!focusScheduled) {
+        focusScheduled = true;
+        queueMicrotask(() => { focusScheduled = false; field.focus(); });
+      }
+    }, true);
+    function clear({ target: field }) {
+      const entry = errors.get(field);
+      if (!entry || !field.validity.valid) return;
+      for (const [name, value] of [['aria-describedby', entry.description], ['aria-invalid', entry.invalid]]) {
+        if (value === null) field.removeAttribute(name);
+        else field.setAttribute(name, value);
+      }
+      errors.delete(field);
+      entry.error.remove();
+    }
+    root.addEventListener('input', clear);
+    root.addEventListener('change', clear);
   }
 
   function responseError(response) {
@@ -88,5 +134,5 @@ window.orionexRequests = (() => {
     try { localStorage.setItem(signOutKey, Date.now().toString()); } catch { /* Storage disabled. */ }
   }
 
-  return { busy, clearPass, notice, notifySignOut, redirectFrom, request, responseError, signOutKey, submission, t };
+  return { bindValidation, busy, clearPass, notice, notifySignOut, redirectFrom, request, responseError, signOutKey, submission, t };
 })();

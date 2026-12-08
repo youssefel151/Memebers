@@ -345,7 +345,6 @@ def members_list(request):
         "status_filter": status_filter,
         "member_counts": counts,
         "setup_link": setup_link,
-        "language": request_language(request),
     })
 
 

@@ -8,7 +8,7 @@
   <form method="get" class="toolbar guest-search" role="search" style="margin-top:24px">
     <label class="hp" for="guest-query">Search guest requests</label>
     <input id="guest-query" type="search" name="q" value="{{ query }}" placeholder="Search name, email, phone">
-    <select name="event" aria-label="Filter by event"><option value="">All events</option>{% for e in events %}<option value="{{ e.id }}" {% if event_filter == e.id|stringformat:"s" %}selected{% endif %}>{{ e.title }}</option>{% endfor %}</select>
+    <select name="event" aria-label="Filter by event"><option value="">All events</option>{% for e in events %}<option value="{{ e.id }}" {% if event_filter == e.id|stringformat:"s" %}selected{% endif %} translate="no">{{ e.title }}</option>{% endfor %}</select>
     <select name="status" aria-label="Filter by status"><option value="">All statuses</option><option value="pending" {% if status_filter == "pending" %}selected{% endif %}>Pending</option><option value="approved" {% if status_filter == "approved" %}selected{% endif %}>Approved</option><option value="rejected" {% if status_filter == "rejected" %}selected{% endif %}>Declined</option></select>
     <button class="button button-outline" type="submit">Filter</button><a class="button button-outline search-clear" href="/guests/">Clear</a>
   </form>
@@ -16,14 +16,14 @@
     {% for group in event_groups %}
       <section class="guest-event-group">
         <header class="card guest-event-heading">
-          <div><span class="eyebrow">{{ group.event.date|date:"d M Y · H:i" }}</span><h2>{{ group.event.title }}</h2>{% if group.event.place %}<p class="meta">{{ group.event.place }}</p>{% endif %}</div>
+          <div><span class="eyebrow">{{ group.event.date|date:"d M Y · H:i" }}</span><h2><span translate="no">{{ group.event.title }}</span></h2>{% if group.event.place %}<p class="meta"><span translate="no">{{ group.event.place }}</span></p>{% endif %}</div>
           <div class="guest-event-counts"><span class="badge">{{ group.total }} request{{ group.total|pluralize }}</span><span class="badge badge-approved">{{ group.approved }} approved</span><span class="badge badge-approved">{{ group.checked_in }} checked in</span></div>
         </header>
         <div class="stack guest-event-list">
           {% for row in group.rows %}
             <article class="card guest-card">
               <div class="row-card">
-                <div class="person"><div class="avatar">{{ row.guest.name|slice:":1"|upper }}</div><div><h3>{{ row.guest.name }}</h3><p>{{ row.guest.email|default:"No email" }}{% if row.guest.phone %} · {{ row.guest.phone }}{% endif %}</p></div></div>
+                <div class="person"><div class="avatar"><span translate="no">{{ row.guest.name|slice:":1"|upper }}</span></div><div><h3><span translate="no">{{ row.guest.name }}</span></h3><p>{{ row.guest.email|default:"No email" }}{% if row.guest.phone %} · {{ row.guest.phone }}{% endif %}</p></div></div>
                 <div class="guest-status"><span class="badge badge-{{ row.guest.status }}">{{ row.guest.get_status_display }}</span>{% if row.guest.checked_in_at %}<span class="badge badge-approved">Checked in · {{ row.guest.checked_in_at|date:"H:i" }}</span>{% elif row.guest.status == "approved" %}<span class="badge">Not checked in</span>{% endif %}</div>
               </div>
               <div class="guest-actions">

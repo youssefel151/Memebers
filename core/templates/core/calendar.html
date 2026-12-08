@@ -11,7 +11,7 @@
     </div>
   </div>
   <div class="stack">
-    {% for item in entries %}<article class="card calendar-entry"><div class="calendar-entry-date"><span class="eyebrow">{{ item.date|date:'D' }}</span><h2>{{ item.date|date:'d' }}</h2><span class="meta">{{ item.date|date:'M' }}</span></div><div class="calendar-entry-content"><span class="badge">{{ item.kind }}</span><h3><a href="{{ item.url }}">{{ item.title }}</a></h3>{% if item.time or item.place %}<p class="meta">{% if item.time %}{{ item.time }}{% endif %}{% if item.place %}{% if item.time %} · {% endif %}{{ item.place }}{% endif %}</p>{% endif %}</div></article>
+    {% for item in entries %}<article class="card calendar-entry"><div class="calendar-entry-date"><span class="eyebrow">{{ item.date|date:'D' }}</span><h2>{{ item.date|date:'d' }}</h2><span class="meta">{{ item.date|date:'M' }}</span></div><div class="calendar-entry-content"><span class="badge">{{ item.kind }}</span><h3><a href="{{ item.url }}"><span translate="no">{{ item.title }}</span></a></h3>{% if item.time or item.place %}<p class="meta">{% if item.time %}{{ item.time }}{% endif %}{% if item.place %}{% if item.time %} · {% endif %}{{ item.place }}{% endif %}</p>{% endif %}</div></article>
     {% empty %}<div class="empty">Nothing scheduled for this {{ view }}.</div>{% endfor %}
   </div>
 </main>

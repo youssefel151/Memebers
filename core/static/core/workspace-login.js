@@ -2,6 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const form = document.querySelector('[data-workspace-login]');
   const feedback = document.querySelector('[data-login-feedback]');
   const requests = window.orionexRequests;
+  requests.bindValidation(form);
   let pending;
 
   form.addEventListener('submit', async (event) => {

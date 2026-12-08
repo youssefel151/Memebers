@@ -1,0 +1,179 @@
+:root {
+  --workspace-shared: 290ms;
+  --workspace-ease: cubic-bezier(.2, .75, .25, 1);
+}
+
+body[data-workspace-shell] {
+  --workspace-press: 100ms;
+  --workspace-interaction: 135ms;
+  --workspace-menu: 175ms;
+  --workspace-navigation: 185ms;
+  --workspace-modal: 240ms;
+  --workspace-load: 650ms;
+}
+
+[data-workspace-shell] .workspace-sidebar {
+  transition: transform var(--workspace-navigation) var(--workspace-ease);
+}
+
+[data-workspace-shell] .workspace-nav {
+  position: relative;
+}
+
+[data-workspace-shell] .workspace-nav[data-indicator-visible]::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto auto 0;
+  height: var(--indicator-height, 0px);
+  width: 3px;
+  border-radius: 3px;
+  background: var(--amethyst);
+  pointer-events: none;
+  transform: translateY(var(--indicator-y, 0px));
+  transition: transform var(--workspace-navigation) var(--workspace-ease);
+}
+
+[data-workspace-shell] .workspace-nav[data-indicator-visible] a.active {
+  box-shadow: none;
+}
+
+[data-workspace-shell] .workspace-confirm {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  background: var(--surface, white);
+  color: var(--ink);
+}
+
+html[data-theme='dark'] [data-workspace-shell] .workspace-confirm {
+  background: #15192f;
+  color: #f2f4fc;
+}
+
+[data-workspace-shell] .workspace-confirm .toolbar {
+  justify-content: flex-end;
+}
+
+.workspace-field-error {
+  display: block;
+  margin-block-start: .35rem;
+  color: #a42c45;
+  font-size: .85em;
+}
+
+html[data-theme='dark'] .workspace-field-error { color: #ffafbe; }
+
+[data-workspace-shell] dialog::backdrop {
+  background: rgb(10 15 37 / .54);
+}
+
+[data-workspace-progress] > span {
+  display: none;
+}
+
+[data-workspace-progress][data-workspace-slow] > span {
+  display: block;
+  position: absolute;
+  inset: 12px clamp(13px, 3vw, 38px) auto auto;
+  width: 88px;
+  height: 18px;
+  border-radius: 4px;
+  opacity: .52;
+  background:
+    linear-gradient(90deg, var(--amethyst), var(--glacier)) left top / 100% 4px no-repeat,
+    linear-gradient(90deg, var(--amethyst), var(--glacier)) left 10px / 70% 4px no-repeat;
+}
+
+@media (max-width: 760px) {
+  [data-workspace-shell] .workspace-backdrop {
+    display: block;
+    transition: opacity var(--workspace-menu) var(--workspace-ease);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-workspace-shell] :is(.button, .toast-close, .mobile-bottom-more, .workspace-sidebar-toggle) {
+    transition: transform var(--workspace-press) var(--workspace-ease),
+      background-color var(--workspace-interaction), color var(--workspace-interaction);
+  }
+
+  [data-workspace-shell] :is(.button, .toast-close, .mobile-bottom-more, .workspace-sidebar-toggle):active {
+    transform: scale(.97);
+  }
+
+  [data-workspace-shell] :is(input[type='checkbox'], input[type='search']) {
+    transition: transform var(--workspace-interaction), border-color var(--workspace-interaction);
+  }
+
+  [data-workspace-shell] input[type='checkbox']:active {
+    transform: scale(.9);
+  }
+
+  [data-workspace-shell] :is(details[open] > .nav-dropdown, details[open]:not(.nav-menu) > :not(summary)) {
+    animation: workspace-enter var(--workspace-menu) var(--workspace-ease) both;
+  }
+
+  [data-workspace-shell] :is(.toast, .errorlist, .workspace-field-error, [data-request-notice], [data-workspace-progress][data-workspace-slow] > span) {
+    animation: workspace-enter var(--workspace-menu) var(--workspace-ease) both;
+  }
+
+  [data-workspace-shell] .toast-success .toast-icon {
+    animation: workspace-check var(--workspace-modal) var(--workspace-ease) both;
+  }
+
+  [data-workspace-shell] .mc-enter [data-mc-count],
+  [data-workspace-shell] #workspace-content progress {
+    animation: workspace-enter var(--workspace-navigation) var(--workspace-ease) both;
+  }
+
+  [data-workspace-shell].mission-control .mission-page .mc-enter {
+    animation-duration: var(--workspace-navigation);
+    animation-timing-function: var(--workspace-ease);
+  }
+
+  [data-workspace-shell] dialog[open]::backdrop {
+    animation: workspace-backdrop var(--workspace-modal) var(--workspace-ease) both;
+  }
+
+  [data-workspace-shell] dialog[data-workspace-closing]::backdrop {
+    animation-name: workspace-backdrop-out;
+  }
+
+  @keyframes workspace-enter {
+    from { opacity: .55; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes workspace-check {
+    from { opacity: 0; transform: scale(.65); }
+    75% { transform: scale(1.08); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes workspace-backdrop {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes workspace-backdrop-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+}
+
+:root:has([data-workspace-transition]) { view-transition-name: none; }
+[data-workspace-transition] #workspace-content { view-transition-name: workspace-content; }
+
+::view-transition-group(workspace-content),
+::view-transition-group(workspace-shared) {
+  animation-duration: var(--workspace-shared);
+  animation-timing-function: var(--workspace-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-workspace-shell] *, [data-workspace-shell] *::before, [data-workspace-shell] *::after {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

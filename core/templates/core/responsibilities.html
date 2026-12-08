@@ -16,7 +16,7 @@
   <section class="responsibility-list" aria-label="Responsibilities">
     {% for row in responsibility_rows %}
       <article class="card responsibility-card">
-        <div class="responsibility-card-head"><div><span class="eyebrow">Responsibility</span><h3>{{ row.responsibility.name }}</h3></div><a class="roster-remove" href="/responsibilities/{{ row.responsibility.id }}/delete/">Delete</a></div>
+        <div class="responsibility-card-head"><div><span class="eyebrow">Responsibility</span><h3><span translate="no">{{ row.responsibility.name }}</span></h3></div><a class="roster-remove" href="/responsibilities/{{ row.responsibility.id }}/delete/">Delete</a></div>
         <form method="post" class="responsibility-form">{% csrf_token %}<input type="hidden" name="action" value="update"><input type="hidden" name="responsibility_id" value="{{ row.responsibility.id }}">
           <div class="field"><label for="{{ row.form.name.id_for_label }}">{{ row.form.name.label }}</label>{{ row.form.name }}{% for error in row.form.name.errors %}<div class="notice notice-error">{{ error }}</div>{% endfor %}</div>
           <div class="field"><label for="{{ row.form.description.id_for_label }}">{{ row.form.description.label }}</label>{{ row.form.description }}{% for error in row.form.description.errors %}<div class="notice notice-error">{{ error }}</div>{% endfor %}</div>

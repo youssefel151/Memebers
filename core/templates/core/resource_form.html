@@ -7,7 +7,7 @@
     <span class="eyebrow">Library management</span>
     <h1>{{ title }}</h1>
     <p class="meta">Add a link or upload a file. You only need to provide one.</p>
-    {% if resource and resource.file %}<p class="meta">Current file: <a href="{% url 'resource_file' resource.id %}">{{ resource.file.name }}</a></p>{% endif %}
+    {% if resource and resource.file %}<p class="meta">Current file: <a href="{% url 'resource_file' resource.id %}"><span translate="no">{{ resource.file.name }}</span></a></p>{% endif %}
     <form method="post" enctype="multipart/form-data">
       {% csrf_token %}
       {{ form.as_p }}
