@@ -1,5 +1,5 @@
-(() => {
-  const page = document.querySelector('.mission-page');
+document.addEventListener('workspace:mount', ({ detail: { root, signal } }) => {
+  const page = root.querySelector('.mission-page');
   if (!page) return;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -10,6 +10,7 @@
 
     const started = performance.now();
     const frame = (now) => {
+      if (signal.aborted) return;
       if (reducedMotion.matches || document.hidden || now - started >= 600) {
         digits.nodeValue = String(total);
         return;
@@ -33,6 +34,7 @@
         if (count) animateCount(count);
       });
     });
+    signal.addEventListener('abort', () => observer.disconnect(), { once: true });
     page.querySelectorAll('[data-mc-reveal]').forEach((section) => observer.observe(section));
   }
 
@@ -70,6 +72,7 @@
 
   updateCountdown();
   countdown.hidden = false;
-  document.addEventListener('visibilitychange', updateCountdown);
-  window.addEventListener('pageshow', updateCountdown);
-})();
+  document.addEventListener('visibilitychange', updateCountdown, { signal });
+  window.addEventListener('pageshow', updateCountdown, { signal });
+  signal.addEventListener('abort', () => window.clearTimeout(nextTick), { once: true });
+});

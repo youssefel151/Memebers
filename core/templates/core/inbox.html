@@ -46,19 +46,3 @@
   </div>
 </main>
 {% endblock %}
-{% block scripts %}
-<script nonce="{{ csp_nonce }}">
-  const composeForm = document.getElementById('new-message-form');
-  const composeToggle = document.getElementById('new-message-toggle');
-  const setComposeOpen = (open) => {
-    composeForm.hidden = !open;
-    composeToggle.setAttribute('aria-expanded', String(open));
-    if (open) document.getElementById('recipient-id').focus();
-  };
-  composeToggle.addEventListener('click', () => setComposeOpen(composeForm.hidden));
-  document.getElementById('new-message-cancel').addEventListener('click', () => setComposeOpen(false));
-  document.querySelectorAll('[data-open-new-message]').forEach((link) => {
-    link.addEventListener('click', (event) => { event.preventDefault(); setComposeOpen(true); });
-  });
-</script>
-{% endblock %}

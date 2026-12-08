@@ -1,0 +1,40 @@
+.workspace-profile-menu > summary {
+  max-width: 165px;
+  overflow-wrap: anywhere;
+}
+
+.workspace-profile-menu .nav-dropdown {
+  min-width: 12rem;
+}
+
+[data-workspace-progress] {
+  position: sticky;
+  top: var(--workspace-topbar-height, 60px);
+  z-index: 2;
+  height: 0;
+  pointer-events: none;
+}
+
+[data-workspace-progress]::before {
+  content: '';
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--amethyst), var(--glacier));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-workspace-progress]::before {
+    transform-origin: left;
+    animation: workspace-progress 650ms ease-out both;
+  }
+
+  @keyframes workspace-progress {
+    from { transform: scaleX(.04); }
+    to { transform: scaleX(.82); }
+  }
+}
+
+@media (max-width: 760px) {
+  .workspace-profile-menu { display: none; }
+}

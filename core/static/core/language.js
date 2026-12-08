@@ -549,6 +549,10 @@
     try { preferred = localStorage.getItem("orionex-language") || "en"; } catch (error) {}
     applyLanguage(preferred);
     persistLanguageForServer(activeLanguage);
+    document.addEventListener('workspace:title', (event) => {
+      originalDocumentTitle = event.detail;
+      applyLanguage(activeLanguage);
+    });
     const observer = new MutationObserver((records) => {
       let needsRefresh = false;
       records.forEach((record) => {

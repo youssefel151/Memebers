@@ -18,11 +18,18 @@
   <script nonce="{{ csp_nonce }}">try{var s=localStorage.getItem('orionex-theme');if(s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.dataset.theme='dark';document.getElementById('theme-color-meta').content='#0b1026'}}catch(e){}</script>
   <link rel="stylesheet" href="{% static 'core/site.css' %}?v=glass-cards-1">
   <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=orbit-mobile-contrast-1">
-  <script defer src="{% static 'core/polish.js' %}?v=main-ux-1"></script>
-  <script defer src="{% static 'core/language.js' %}?v=team-visibility-1"></script>
+  <script defer src="{% static 'core/polish.js' %}?v=workspace-navigation-1"></script>
+  <script defer src="{% static 'core/language.js' %}?v=workspace-navigation-1"></script>
+  {% if workspace_shell %}
+  <link rel="stylesheet" href="{% static 'core/mission-control.css' %}">
+  <link rel="stylesheet" href="{% static 'core/workspace-navigation.css' %}">
+  <script defer src="{% static 'core/mission-control.js' %}"></script>
+  <script defer nonce="{{ csp_nonce }}" src="{% static 'core/workspace-pages.js' %}"></script>
+  <script defer src="{% static 'core/workspace-navigation.js' %}"></script>
+  {% endif %}
   {% block head %}{% endblock %}
 </head>
-<body{% if user.is_authenticated %} class="workspace-app{% block workspace_class %}{% endblock %}"{% endif %}>
+<body{% if user.is_authenticated %} class="workspace-app{% block workspace_class %}{% endblock %}"{% endif %}{% if workspace_shell %} data-workspace-shell="{{ workspace_shell }}"{% endif %}>
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header{% if user.is_authenticated %} workspace-topbar{% endif %}">
     <div class="nav-wrap">
@@ -86,7 +93,12 @@
       </button>
       {% if user.is_authenticated and capabilities.can_access_notifications %}<a class="notification-nav-button" href="/notifications/" aria-label="Notifications{% if notification_unread %}, {{ notification_unread }} unread{% endif %}" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{% if notification_unread %}<span class="notification-nav-count">{% if notification_unread > 9 %}9+{% else %}{{ notification_unread }}{% endif %}</span>{% endif %}</a>{% endif %}
       <button type="button" class="language-quick-toggle" aria-label="Switch language" title="Switch language">EN</button>
-      {% if user.is_authenticated %}<span class="nav-user">{{ user.first_name|default:user.username }}</span>{% endif %}
+      {% if workspace_shell %}
+      <details class="nav-menu workspace-profile-menu">
+        <summary>{{ user.first_name|default:user.username }}</summary>
+        <div class="nav-dropdown nav-dropdown-right"><a href="/profile/">My profile</a><a href="/settings/">Settings</a></div>
+      </details>
+      {% elif user.is_authenticated %}<span class="nav-user">{{ user.first_name|default:user.username }}</span>{% endif %}
     </div>
   </header>
   <div class="navigation-skeleton" aria-hidden="true">
@@ -137,7 +149,9 @@
       <p>Orionex uses cookies and device storage for sign-in, preferences, and offline passes. <a href="{% url 'privacy_policy' %}">Learn how we use them</a>.</p>
       <button class="button button-outline button-small" type="button" data-dismiss-device-notice>Dismiss</button>
     </section>
+    {% if workspace_shell %}<div data-workspace-progress hidden></div><div id="workspace-content">{% endif %}
     {% block body %}{% endblock %}
+    {% if workspace_shell %}</div>{% endif %}
   </div>
   <footer class="footer">
     <span><b>ORIONEX</b> &nbsp;Beyond theory, building the future.</span>
@@ -149,6 +163,7 @@
     <label class="language-picker" for="site-language"><span>Language</span><select id="site-language" aria-label="Language"><option value="en">English</option><option value="fr">Français</option></select></label>
   </footer>
   {% if user.is_authenticated %}</div>{% endif %}
+  {% if workspace_shell %}{{ workspace_routes|json_script:"workspace-routes" }}{% endif %}
   {% block scripts %}{% endblock %}
   <script nonce="{{ csp_nonce }}">
     const navWrap = document.querySelector('.nav-wrap');
@@ -164,7 +179,7 @@
       pageLoadingStatus.textContent = '';
     };
     document.addEventListener('click', (event) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (document.body.dataset.workspaceShell || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target.closest('a[href]');
       if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
       const destination = new URL(link.href, window.location.href);
@@ -198,7 +213,7 @@
     const drawer = document.getElementById('workspace-sidebar');
     const publicNav = document.getElementById('public-navigation');
     const mobileLayout = window.matchMedia('(max-width: 760px)');
-    const disclosures = [...publicNav.querySelectorAll('details.nav-menu')];
+    const disclosures = [...document.querySelectorAll('#public-navigation details.nav-menu, .workspace-profile-menu')];
     let mobileMenuTrigger;
 
     const mobileMenuIsOpen = () => workspaceApp
@@ -223,6 +238,11 @@
       if (restoreFocus) mobileMenuTrigger?.focus();
       setMobileMenuOpen(false);
     };
+
+    document.addEventListener('workspace:navigate', () => {
+      closeMobileMenu(false);
+      disclosures.forEach((disclosure) => { disclosure.open = false; });
+    });
 
     const toggleMobileMenu = (event) => {
       mobileMenuTrigger = event.currentTarget;
@@ -315,13 +335,13 @@
       languagePicker.value = languagePicker.value === 'fr' ? 'en' : 'fr';
       languagePicker.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    document.querySelectorAll('.toast-close').forEach((button) => {
-      button.addEventListener('click', () => {
-        const toast = button.closest('.toast');
-        const next = toast.nextElementSibling || toast.previousElementSibling;
-        (next?.querySelector('.toast-close') || document.getElementById('main-content')).focus({ preventScroll: true });
-        toast.remove();
-      });
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('.toast-close');
+      if (!button) return;
+      const toast = button.closest('.toast');
+      const next = toast.nextElementSibling || toast.previousElementSibling;
+      (next?.querySelector('.toast-close') || document.getElementById('main-content')).focus({ preventScroll: true });
+      toast.remove();
     });
   </script>
 </body>

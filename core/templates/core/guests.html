@@ -42,13 +42,3 @@
   </div>
 </main>
 {% endblock %}
-{% block scripts %}<script nonce="{{ csp_nonce }}">
-document.querySelectorAll('[data-copy-invitation]').forEach((button) => {
-  button.addEventListener('click', async () => {
-    const link = button.dataset.copyInvitation;
-    try { await navigator.clipboard.writeText(link); }
-    catch { const field = document.createElement('textarea'); field.value = link; document.body.appendChild(field); field.select(); document.execCommand('copy'); field.remove(); }
-    button.textContent = 'Link copied';
-  });
-});
-</script>{% endblock %}

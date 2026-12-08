@@ -45,15 +45,3 @@
   </section>
 </main>
 {% endblock %}
-{% block scripts %}
-{% if created and created.setup_url and not created.sent or created.console_email %}
-<script nonce="{{ csp_nonce }}">
-document.getElementById('copy-setup-link')?.addEventListener('click', async () => {
-  const field = document.getElementById('member-setup-link');
-  const status = document.getElementById('copy-setup-status');
-  try { await navigator.clipboard.writeText(field.value); status.textContent = 'Link copied.'; }
-  catch { field.select(); document.execCommand('copy'); status.textContent = 'Link copied.'; }
-});
-</script>
-{% endif %}
-{% endblock %}
