@@ -3,8 +3,11 @@ import logging
 from django.contrib.auth import SESSION_KEY, get_user_model, logout
 from django.contrib.auth.signals import user_logged_in, user_login_failed
 from django.dispatch import receiver
-from django.http import HttpResponseNotAllowed
-from django.utils.cache import add_never_cache_headers
+from django.http import HttpResponseNotAllowed, JsonResponse
+from django.utils.cache import add_never_cache_headers, patch_vary_headers
+from django.utils.http import url_has_allowed_host_and_scheme
+
+from .context_processors import WORKSPACE_ACTIONS, WORKSPACE_ROUTES
 
 
 logger = logging.getLogger("core.security")
@@ -50,6 +53,12 @@ class SecurityResponseMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
+        route = request.resolver_match.route if request.resolver_match else None
+        workspace = route in WORKSPACE_ROUTES or route in WORKSPACE_ACTIONS or route == 'login/'
+        if workspace and request.headers.get('X-Orionex-Request') == 'workspace':
+            response = self.workspace_response(request, response, route)
+        if workspace:
+            patch_vary_headers(response, ('X-Orionex-Request',))
         response.setdefault(
             "Permissions-Policy",
             "camera=(self), microphone=(), geolocation=(), accelerometer=(self), gyroscope=(self)",
@@ -59,6 +68,21 @@ class SecurityResponseMiddleware:
                 add_never_cache_headers(response)
         if response.status_code == 403 and request.resolver_match:
             logger.warning("Request denied route=%s", request.resolver_match.route)
+        return response
+
+    @staticmethod
+    def workspace_response(request, response, route):
+        if route not in {'login/', 'logout/'} and not request.user.is_authenticated:
+            response = JsonResponse({'code': 'session_expired'}, status=401)
+        elif request.method == 'POST' and response.status_code in {302, 303}:
+            destination = response['Location']
+            if url_has_allowed_host_and_scheme(destination, {request.get_host()}, require_https=request.is_secure()):
+                headers = {key: value for key, value in response.headers.items()
+                           if key.lower() not in {'content-type', 'content-length', 'location'}}
+                redirect = JsonResponse({'location': destination}, headers=headers)
+                redirect.cookies.update(response.cookies)
+                response = redirect
+        add_never_cache_headers(response)
         return response
 
     def process_view(self, request, view, args, kwargs):

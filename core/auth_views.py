@@ -1,4 +1,5 @@
 from django.contrib.auth import views as auth_views
+from django.contrib import messages
 from django.conf import settings
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, resolve_url
@@ -28,6 +29,18 @@ class OrionexLoginView(auth_views.LoginView):
             if is_safe and (parts.path == "/admin" or parts.path.startswith("/admin/")):
                 return redirect_to
         return resolve_url(settings.LOGIN_REDIRECT_URL)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['session_expired'] = self.request.GET.get('expired') == '1'
+        return context
+
+
+class OrionexPasswordChangeView(auth_views.PasswordChangeView):
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, 'Password changed.')
+        return response
 
 
 class OrionexPasswordResetView(auth_views.PasswordResetView):

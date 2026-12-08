@@ -2,7 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import include, path
 from django.views.generic import RedirectView
 from core import privacy, pwa, views
-from core.auth_views import OrionexLoginView, OrionexPasswordResetView
+from core.auth_views import OrionexLoginView, OrionexPasswordChangeView, OrionexPasswordResetView
 from core.admin_site import admin_site
 from core.forms import OrionexAuthenticationForm
 
@@ -22,7 +22,7 @@ urlpatterns = [
     path('logout/', auth_views.LogoutView.as_view()),
     path(
         'password/',
-        auth_views.PasswordChangeView.as_view(
+        OrionexPasswordChangeView.as_view(
             template_name='core/password_change.html',
             success_url='/profile/',
         ),

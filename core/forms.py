@@ -10,9 +10,12 @@ from .emailing import request_language
 
 
 class ProfileSettingsForm(forms.Form):
-    first_name = forms.CharField(max_length=150, required=False)
-    last_name = forms.CharField(max_length=150, required=False)
-    phone = forms.CharField(max_length=30, required=False)
+    first_name = forms.CharField(max_length=150, required=False,
+                                 widget=forms.TextInput(attrs={'autocomplete': 'given-name'}))
+    last_name = forms.CharField(max_length=150, required=False,
+                                widget=forms.TextInput(attrs={'autocomplete': 'family-name'}))
+    phone = forms.CharField(max_length=30, required=False,
+                            widget=forms.TextInput(attrs={'autocomplete': 'tel'}))
     directory_visible = forms.BooleanField(required=False)
     public_profile = forms.BooleanField(required=False)
 

@@ -822,7 +822,10 @@ def profile_settings(request):
     member = Member.objects.filter(user=request.user).first()
     form = ProfileSettingsForm(
         request.POST if request.method == "POST" else None,
-        initial={"public_profile": bool(member and member.public_profile_consent_at)},
+        auto_id="%s",
+        initial={"first_name": request.user.first_name, "last_name": request.user.last_name,
+                 "phone": member.phone if member else "", "directory_visible": bool(member and member.directory_visible),
+                 "public_profile": bool(member and member.public_profile_consent_at)},
     )
     if request.method == "POST" and member:
         if form.is_valid():
@@ -836,6 +839,7 @@ def profile_settings(request):
                     )
                 else:
                     Member.objects.filter(pk=member.pk).update(public_profile_consent_at=None)
+            messages.success(request, "Settings saved.")
             return redirect("/settings/")
     return render(request, "core/profile_settings.html", {"member": member, "form": form})
 
@@ -1006,6 +1010,7 @@ def conversation(request, user_id):
     if other == request.user:
         return redirect("/messages/")
 
+    body, error = "", ""
     if request.method == "POST":
         if request.POST.get("action") == "mark_read":
             Message.objects.filter(sender=other, recipient=request.user, is_read=False).update(is_read=True)
@@ -1015,16 +1020,22 @@ def conversation(request, user_id):
             return redirect("/messages/")
         body = request.POST.get("body", "").strip()
         if "\x00" in body:
-            messages.error(request, "Remove unsupported characters and try again.")
-        elif body:
+            error = "Remove unsupported characters and try again."
+            body = body.replace("\x00", "")
+        elif not body:
+            error = "Write a message before sending it."
+        else:
             Message.objects.create(sender=request.user, recipient=other, body=body[:2000])
-        return redirect(f"/messages/{other.id}/")
+            messages.success(request, "Message sent.")
+            return redirect(f"/messages/{other.id}/")
 
     thread = Message.objects.filter(
         Q(sender=request.user, recipient=other) | Q(sender=other, recipient=request.user)
     ).order_by("created_at")
     unread = thread.filter(sender=other, recipient=request.user, is_read=False).exists()
-    return render(request, "core/conversation.html", {"other": other, "thread": thread, "unread": unread})
+    return render(request, "core/conversation.html", {
+        "other": other, "thread": thread, "unread": unread, "body": body, "error": error,
+    })
 
     
 
@@ -1338,9 +1349,11 @@ def notifications(request):
             return HttpResponse(status=200 if _refresh_reminders(request) else 204)
         qs = Notification.objects.filter(recipient=request.user)
         if action == "read_all":
-            qs.filter(read_at__isnull=True).update(read_at=timezone.now())
+            updated = qs.filter(read_at__isnull=True).update(read_at=timezone.now())
         else:
-            qs.filter(pk=_parse_id(request.POST.get("notification_id")), read_at__isnull=True).update(read_at=timezone.now())
+            updated = qs.filter(pk=_parse_id(request.POST.get("notification_id")), read_at__isnull=True).update(read_at=timezone.now())
+        if updated:
+            messages.success(request, "Notifications marked as read.")
         return redirect("notifications")
     return render(request, "core/notifications.html", {"notifications": Notification.objects.filter(recipient=request.user)[:100]})
 
