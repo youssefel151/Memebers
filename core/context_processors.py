@@ -12,6 +12,7 @@ WORKSPACE_ROUTES = {
     'activities/': 'activities/', 'events/': 'events/',
     'events/new/': 'events/', 'events/<int:event_id>/edit/': 'events/',
     'events/<int:event_id>/delete/': 'events/', 'events/<int:event_id>/': 'activities/',
+    'events/<int:event_id>/feedback/': 'activities/',
     'events/<int:event_id>/report/': 'events/', 'event-feedback/': 'event-feedback/',
     'members/': 'members/', 'members/add/': 'members/',
     'members/<int:member_id>/remove/': 'members/',
@@ -28,6 +29,11 @@ WORKSPACE_ROUTES = {
     'resources/<int:resource_id>/delete/': 'resources/', 'applications/': 'applications/',
     'analytics/': 'analytics/', 'budget/': 'budget/', 'manage/': 'manage/',
 }
+
+WORKSPACE_ACTIONS = (
+    'logout/', 'members/<int:member_id>/toggle-access/',
+    'members/<int:member_id>/resend-welcome/', 'events/<int:event_id>/rsvp/', 'scan/mark/',
+)
 
 
 def member_capabilities(request):
@@ -48,6 +54,7 @@ def member_capabilities(request):
     route = request.resolver_match and request.resolver_match.route
     if request.user.is_authenticated and route in WORKSPACE_ROUTES:
         context['workspace_routes'] = WORKSPACE_ROUTES
+        context['workspace_actions'] = WORKSPACE_ACTIONS
         grants = ''.join('1' if granted else '0' for granted in capabilities.values())
         context['workspace_shell'] = f'{request.user.pk}:{grants}'
     return context

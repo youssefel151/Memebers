@@ -9,12 +9,12 @@
   <section class="card form-card" style="margin-top:25px">
     <form method="post">
       {% csrf_token %}
-      {% if form.errors %}<div class="notice notice-error" role="alert">{{ form.errors }}</div>{% endif %}
-      <div class="field"><label for="first_name">First name</label><input id="first_name" name="first_name" maxlength="150" value="{% if form.is_bound %}{{ form.first_name.value|default_if_none:'' }}{% else %}{{ user.first_name }}{% endif %}" autocomplete="given-name"></div>
-      <div class="field"><label for="last_name">Last name</label><input id="last_name" name="last_name" maxlength="150" value="{% if form.is_bound %}{{ form.last_name.value|default_if_none:'' }}{% else %}{{ user.last_name }}{% endif %}" autocomplete="family-name"></div>
+      {{ form.non_field_errors }}
+      <div class="field">{{ form.first_name.label_tag }}{{ form.first_name }}{{ form.first_name.errors }}</div>
+      <div class="field">{{ form.last_name.label_tag }}{{ form.last_name }}{{ form.last_name.errors }}</div>
       <div class="field"><label for="id_email">Email</label><input id="id_email" value="{{ user.email }}" disabled><small>Email address changes must be handled by an administrator.</small></div>
-      <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" maxlength="30" value="{% if form.is_bound %}{{ form.phone.value|default_if_none:'' }}{% else %}{{ member.phone }}{% endif %}" autocomplete="tel"></div>
-      <label class="checkbox-field"><input type="checkbox" name="directory_visible" {% if form.is_bound %}{% if form.directory_visible.value %}checked{% endif %}{% elif member.directory_visible %}checked{% endif %}><span>Show me in the member directory</span></label>
+      <div class="field">{{ form.phone.label_tag }}{{ form.phone }}{{ form.phone.errors }}</div>
+      <label class="checkbox-field">{{ form.directory_visible }}<span>Show me in the member directory</span></label>
       <label class="checkbox-field" for="{{ form.public_profile.id_for_label }}">{{ form.public_profile }}<span>Show my name on the public team page and project showcase</span></label>
       <p class="meta">Your name appears publicly when you opt in and an administrator allows your listing.</p>
       <button class="button" type="submit">Save changes</button>

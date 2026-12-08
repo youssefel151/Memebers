@@ -4,8 +4,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const status = document.getElementById('page-loading-status');
   const progress = main.querySelector('[data-workspace-progress]');
   const shell = document.body.dataset.workspaceShell;
+  const requests = window.orionexRequests;
   const routes = Object.entries(JSON.parse(document.getElementById('workspace-routes').textContent))
     .map(([route, section]) => [route.split('/'), `/${section}`]);
+  const actions = JSON.parse(document.getElementById('workspace-actions').textContent).map((route) => route.split('/'));
   const links = document.querySelectorAll(':is(#public-navigation, .workspace-sidebar, .mobile-bottom-nav, .workspace-profile-menu) a[href]');
   const menus = document.querySelectorAll('#public-navigation details, .workspace-profile-menu');
   const badgeSelector = '.badge, .workspace-nav-badge, .mobile-nav-badge, .notification-nav-count';
@@ -17,6 +19,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let pending;
   let page;
   let animation;
+  let revision = 0;
+  let logoutPending = false;
+  let terminated = false;
 
   function mount() {
     page = new AbortController();
@@ -25,10 +30,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function sectionFor(url) {
     if (url.origin !== location.origin) return;
+    return routes.find(([pattern]) => matchesRoute(pattern, url))?.[1];
+  }
+
+  function matchesRoute(pattern, url) {
     const parts = url.pathname.slice(1).split('/');
-    return routes.find(([pattern]) => pattern.length === parts.length && pattern.every((part, index) =>
+    return pattern.length === parts.length && pattern.every((part, index) =>
       part.startsWith('<int:') ? /^\d+$/.test(parts[index]) : part === parts[index]
-    ))?.[1];
+    );
   }
 
   function activate(url) {
@@ -64,6 +73,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
     }
+    for (const selector of ['.workspace-profile-menu summary', '.workspace-sidebar-account b', '.workspace-avatar']) {
+      const label = document.querySelector(selector);
+      const text = incoming.querySelector(selector)?.textContent;
+      if (label && text !== undefined && label.textContent !== text) label.textContent = text;
+    }
   }
 
   function restoreScroll(url, saved) {
@@ -83,11 +97,68 @@ document.addEventListener('DOMContentLoaded', () => {
     status.textContent = loading ? (document.documentElement.lang === 'fr' ? 'Chargement…' : 'Loading page') : '';
   }
 
-  async function navigate(destination, mode, popEntry) {
+  function renderDocument(html, url, mode, { popEntry, form } = {}) {
+    const incoming = new DOMParser().parseFromString(html, 'text/html');
+    const content = incoming.getElementById(root.id);
+    if (incoming.body.dataset.workspaceShell !== shell || !content || content.querySelector('script')) {
+      throw new Error('Workspace shell changed');
+    }
+
+    const scroll = mode === 'form' && url.pathname === current.pathname ? { top: window.scrollY, left: window.scrollX } : undefined;
+    const addEntry = ['push', 'form', 'search'].includes(mode) && url.href !== current.href;
+    const newEntry = mode === 'pop' ? popEntry : addEntry ? nextEntry++ : entry;
+    if (addEntry || url.href !== location.href || history.state?.orionexEntry !== newEntry) {
+      history[addEntry ? 'pushState' : 'replaceState']({ orionexEntry: newEntry }, '', url);
+    }
+    entry = newEntry;
+    current = url;
+
+    animation?.cancel();
+    page.abort();
+    // The browser alone owns selected files. Keep a valid selection on bound upload forms.
+    if (form?.enctype === 'multipart/form-data') {
+      const nextForm = content.querySelector('form[enctype="multipart/form-data"]');
+      for (const field of form.querySelectorAll('input[type="file"]')) {
+        const next = nextForm?.elements.namedItem(field.name);
+        if (!field.files.length || !next || next.getAttribute('aria-invalid') === 'true') continue;
+        for (const name of ['aria-describedby', 'aria-invalid']) {
+          field.removeAttribute(name);
+          if (next.hasAttribute(name)) field.setAttribute(name, next.getAttribute(name));
+        }
+        next.replaceWith(field);
+      }
+    }
+    document.body.classList.toggle('mission-control', incoming.body.classList.contains('mission-control'));
+    const toast = main.previousElementSibling;
+    if (toast?.matches('.toast-region')) toast.remove();
+    const newToast = incoming.querySelector('.toast-region');
+    if (newToast) main.before(newToast);
+    root.replaceChildren(...content.childNodes);
+    syncBadges(incoming);
+    activate(url);
+    document.title = incoming.title;
+    document.dispatchEvent(new CustomEvent('workspace:title', { detail: incoming.title }));
+    mount();
+
+    if (!motion.matches && ['push', 'pop', 'search'].includes(mode)) {
+      animation = root.animate([{ opacity: .78, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 180, easing: 'ease-out' });
+    }
+    if (mode !== 'refresh') {
+      const error = mode === 'form' && root.querySelector('[aria-invalid="true"], .form-error-summary');
+      (error || main).focus({ preventScroll: true });
+      restoreScroll(url, mode === 'pop' ? positions.get(entry) : scroll);
+      error?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+    }
+  }
+
+  async function navigate(destination, mode, { popEntry, form } = {}) {
+    if (terminated || logoutPending) return;
+    if (['push', 'pop', 'search'].includes(mode)) revision++;
     pending?.abort();
     const request = new AbortController();
     pending = request;
-    if (mode !== 'refresh') {
+    if (mode !== 'refresh' && mode !== 'form') {
       positions.set(entry, { top: window.scrollY, left: window.scrollX });
       activate(destination);
       document.dispatchEvent(new Event('workspace:navigate'));
@@ -96,8 +167,13 @@ document.addEventListener('DOMContentLoaded', () => {
     let fallback = destination;
 
     try {
-      const response = await fetch(destination, { signal: request.signal, cache: 'no-store', mode: 'same-origin' });
+      const response = await requests.request(destination, { signal: request.signal });
       if (request.signal.aborted) return;
+      if (!response.ok && form) {
+        requests.notice(form, requests.responseError(response));
+        activate(current);
+        return;
+      }
       const url = new URL(response.url);
       url.hash = destination.hash;
       fallback = url;
@@ -106,45 +182,16 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const html = await response.text();
       if (request.signal.aborted) return;
-      const incoming = new DOMParser().parseFromString(html, 'text/html');
-      const content = incoming.getElementById(root.id);
-      if (incoming.body.dataset.workspaceShell !== shell || !content || content.querySelector('script')) {
-        throw new Error('Workspace shell changed');
-      }
-
-      const sameEntry = mode !== 'push' || url.href === current.href;
-      const newEntry = mode === 'pop' ? popEntry : sameEntry ? entry : nextEntry++;
-      if (!sameEntry || url.href !== location.href || history.state?.orionexEntry !== newEntry) {
-        history[sameEntry ? 'replaceState' : 'pushState']({ orionexEntry: newEntry }, '', url);
-      }
-      entry = newEntry;
-      current = url;
-
-      animation?.cancel();
-      page.abort();
-      document.body.classList.toggle('mission-control', incoming.body.classList.contains('mission-control'));
-      const toast = main.previousElementSibling;
-      if (toast?.matches('.toast-region')) toast.remove();
-      const newToast = incoming.querySelector('.toast-region');
-      if (newToast) main.before(newToast);
-      root.replaceChildren(...content.childNodes);
-      syncBadges(incoming);
-      activate(url);
-      document.title = incoming.title;
-      document.dispatchEvent(new CustomEvent('workspace:title', { detail: incoming.title }));
-      mount();
-
-      if (!motion.matches && mode !== 'refresh') {
-        animation = root.animate([{ opacity: .78, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
-          { duration: 180, easing: 'ease-out' });
-      }
-      if (mode !== 'refresh') {
-        main.focus({ preventScroll: true });
-        restoreScroll(url, mode === 'pop' ? positions.get(entry) : undefined);
-      }
+      renderDocument(html, url, mode, { popEntry, form });
     } catch {
       if (request.signal.aborted) return;
-      if (mode === 'pop' || mode === 'refresh') location.replace(fallback);
+      if (form) {
+        activate(current);
+        requests.notice(form, requests.t(
+          'The updated page could not be loaded. Check your connection and refresh this page.',
+          'La page actualisée n’a pas pu être chargée. Vérifiez votre connexion puis actualisez cette page.'
+        ));
+      } else if (mode === 'pop' || mode === 'refresh') location.replace(fallback);
       else location.assign(fallback);
     } finally {
       window.clearTimeout(timer);
@@ -159,6 +206,48 @@ document.addEventListener('DOMContentLoaded', () => {
   history.replaceState({ orionexEntry: entry }, '', current);
   activate(current);
   mount();
+
+  function cancelNavigation() {
+    pending?.abort();
+    pending = undefined;
+    setLoading(false);
+  }
+
+  function suspend() {
+    document.body.dataset.workspaceHidden = '';
+    cancelNavigation();
+    abortForms();
+    animation?.cancel();
+    page.abort();
+  }
+
+  function finishSession(destination, broadcast) {
+    if (terminated) return;
+    terminated = true;
+    suspend();
+    positions.clear();
+    document.body.replaceChildren();
+    requests.clearPass();
+    if (broadcast) requests.notifySignOut();
+    location.replace(destination);
+  }
+
+  const abortForms = window.bindWorkspaceForms(root, {
+    supports: (url, method) => Boolean(sectionFor(url)) || (method === 'POST' && actions.some((route) => matchesRoute(route, url))),
+    revision: () => revision,
+    leaving: () => terminated || logoutPending,
+    search: (url, form) => navigate(url, 'search', { form }),
+    follow: (url, form) => navigate(url, 'form', { form }),
+    render: (html, url, form) => renderDocument(html, url, 'form', { form }),
+    beginLogout: () => { logoutPending = true; cancelNavigation(); },
+    endLogout: () => { logoutPending = false; },
+    signOut: (url) => finishSession(url, true),
+  });
+
+  document.addEventListener('workspace:expired', () => finishSession('/login/?expired=1', true));
+  window.addEventListener('storage', (event) => {
+    if (event.key === requests.signOutKey) finishSession('/login/', false);
+  });
 
   document.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -175,9 +264,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const destination = new URL(location.href);
     const popEntry = event.state?.orionexEntry ?? nextEntry++;
     if (destination.pathname === current.pathname && destination.search === current.search) {
-      pending?.abort();
-      pending = undefined;
-      setLoading(false);
+      cancelNavigation();
       activate(destination);
       positions.set(entry, { top: window.scrollY, left: window.scrollX });
       if (event.state?.orionexEntry !== popEntry) history.replaceState({ orionexEntry: popEntry }, '', destination);
@@ -186,19 +273,15 @@ document.addEventListener('DOMContentLoaded', () => {
       restoreScroll(destination, positions.get(entry));
       return;
     }
-    navigate(destination, 'pop', popEntry);
+    navigate(destination, 'pop', { popEntry });
   });
 
   document.addEventListener('workspace:refresh', () => {
     if (!pending) navigate(current, 'refresh');
   });
 
-  // Cancel in-flight swaps when leaving via a native form, external link, or reload.
-  window.addEventListener('pagehide', () => {
-    pending?.abort();
-    pending = undefined;
-    setLoading(false);
-  });
+  // Mask the document before it can enter the back/forward cache.
+  window.addEventListener('pagehide', suspend);
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) location.reload();
   });

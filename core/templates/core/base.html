@@ -18,13 +18,17 @@
   <script nonce="{{ csp_nonce }}">try{var s=localStorage.getItem('orionex-theme');if(s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.dataset.theme='dark';document.getElementById('theme-color-meta').content='#0b1026'}}catch(e){}</script>
   <link rel="stylesheet" href="{% static 'core/site.css' %}?v=glass-cards-1">
   <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=orbit-mobile-contrast-1">
-  <script defer src="{% static 'core/polish.js' %}?v=workspace-navigation-1"></script>
-  <script defer src="{% static 'core/language.js' %}?v=workspace-navigation-1"></script>
+  <script defer src="{% static 'core/polish.js' %}?v=workspace-forms-1"></script>
+  <script defer src="{% static 'core/language.js' %}?v=workspace-forms-1"></script>
+  {% if workspace_shell or request.resolver_match.url_name == 'login' %}
+  <script defer src="{% static 'core/workspace-requests.js' %}"></script>
+  {% endif %}
   {% if workspace_shell %}
   <link rel="stylesheet" href="{% static 'core/mission-control.css' %}">
   <link rel="stylesheet" href="{% static 'core/workspace-navigation.css' %}">
   <script defer src="{% static 'core/mission-control.js' %}"></script>
   <script defer nonce="{{ csp_nonce }}" src="{% static 'core/workspace-pages.js' %}"></script>
+  <script defer src="{% static 'core/workspace-forms.js' %}"></script>
   <script defer src="{% static 'core/workspace-navigation.js' %}"></script>
   {% endif %}
   {% block head %}{% endblock %}
@@ -163,7 +167,7 @@
     <label class="language-picker" for="site-language"><span>Language</span><select id="site-language" aria-label="Language"><option value="en">English</option><option value="fr">Français</option></select></label>
   </footer>
   {% if user.is_authenticated %}</div>{% endif %}
-  {% if workspace_shell %}{{ workspace_routes|json_script:"workspace-routes" }}{% endif %}
+  {% if workspace_shell %}{{ workspace_routes|json_script:"workspace-routes" }}{{ workspace_actions|json_script:"workspace-actions" }}{% endif %}
   {% block scripts %}{% endblock %}
   <script nonce="{{ csp_nonce }}">
     const navWrap = document.querySelector('.nav-wrap');

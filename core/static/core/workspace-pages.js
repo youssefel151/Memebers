@@ -45,7 +45,7 @@
         if (busy || signal.aborted) return;
         busy = true;
         try {
-          const response = await fetch('/scan/mark/', {
+          const response = await window.orionexRequests.request('/scan/mark/', {
             method: 'POST', signal,
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf.value },
             body: JSON.stringify({ token, event: event.value }),

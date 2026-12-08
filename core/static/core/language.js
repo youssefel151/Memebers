@@ -82,6 +82,12 @@
 
   // Keep UI phrases that were absent from the earlier mobile language pass.
   Object.assign(translations, {
+    "Your session expired. Sign in again to continue.":"Votre session a expiré. Reconnectez-vous pour continuer.",
+    "Please enter a correct username and password. Note that both fields may be case-sensitive.":"Saisissez un identifiant et un mot de passe valides. La casse peut être prise en compte dans les deux champs.",
+    "Settings saved.":"Paramètres enregistrés.",
+    "Password changed.":"Mot de passe modifié.",
+    "Message sent.":"Message envoyé.",
+    "Notifications marked as read.":"Notifications marquées comme lues.",
     "About the club":"À propos du club","Curious people.":"Des esprits curieux.","Practical impact.":"Un impact concret.",
     "Orionex brings students together to learn, collaborate, and turn ideas into useful projects. We make space for members to build skills, share knowledge, and create things that matter.":"Orionex réunit des étudiants pour apprendre, collaborer et transformer leurs idées en projets utiles. Les membres peuvent développer leurs compétences, partager leurs connaissances et créer des choses qui comptent.",
     "Become a member":"Devenir membre","See our projects":"Voir nos projets","Our mission":"Notre mission","Learn by building together":"Apprendre en construisant ensemble","Connect people with shared curiosity, support collaborative work, and help members grow their skills through real activities and projects.":"Réunir des personnes curieuses, soutenir le travail collaboratif et aider les membres à développer leurs compétences grâce à des activités et des projets concrets.",
@@ -373,6 +379,8 @@
     [/^You are registered for (.+)\.$/, "Vous êtes inscrit à « $1 »."],
     [/^Announcement '(.+)' saved\.$/, "L’annonce « $1 » a été enregistrée."],
     [/^Announcement '(.+)' was deleted\.$/, "L’annonce « $1 » a été supprimée."],
+    [/^Resource '(.+)' updated\.$/, "La ressource « $1 » a été mise à jour."],
+    [/^Resource '(.+)' deleted\.$/, "La ressource « $1 » a été supprimée."],
     [/^Application status for (.+)$/, "Statut de la candidature de $1"],
     [/^Application decision for (.+)$/, "Décision concernant la candidature de $1"],
     [/^Send a fresh password setup email to (.+)\?$/, "Envoyer un nouvel e-mail de création de mot de passe à $1 ?"],

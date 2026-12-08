@@ -16,7 +16,8 @@
   };
   const submitBackgroundForm = (form, signal) => {
     const destination = form.getAttribute('action') || window.location.href;
-    fetch(destination, { method: 'POST', body: new FormData(form), redirect: 'error' })
+    const request = signal ? window.orionexRequests.request : fetch;
+    request(destination, { method: 'POST', body: new FormData(form), redirect: 'error', signal })
       .then((response) => {
         if (response.status !== 200 || signal?.aborted) return;
         if (signal) document.dispatchEvent(new CustomEvent('workspace:refresh'));
@@ -261,8 +262,13 @@
       if (event.defaultPrevented) return;
       const form = event.target;
       if (form && form.getAttribute && /\/logout\/?$/.test(form.getAttribute('action') || '')) {
-        try { localStorage.removeItem('orionex-pass'); } catch (e) {}
-        if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('clear-pass');
+        if (window.orionexRequests) {
+          window.orionexRequests.clearPass();
+          window.orionexRequests.notifySignOut();
+        } else {
+          try { localStorage.removeItem('orionex-pass'); } catch (e) {}
+          navigator.serviceWorker?.controller?.postMessage('clear-pass');
+        }
       }
     });
 

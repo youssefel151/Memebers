@@ -73,7 +73,7 @@ self.addEventListener('fetch', (event) => {
       if (generation === passCacheGeneration && response.ok && response.headers.get('X-Orionex-Offline-Pass') === '1') {
         const otherPasses = (await cache.keys()).filter((entry) => entry.url !== request.url);
         await Promise.all(otherPasses.map((entry) => cache.delete(entry)));
-        await cache.put(request, response.clone());
+        if (generation === passCacheGeneration) await cache.put(request, response.clone());
       } else {
         await cache.delete(request);
       }

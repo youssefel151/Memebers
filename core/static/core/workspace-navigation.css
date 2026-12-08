@@ -3,6 +3,10 @@
   overflow-wrap: anywhere;
 }
 
+body[data-workspace-hidden] {
+  visibility: hidden !important;
+}
+
 .workspace-profile-menu .nav-dropdown {
   min-width: 12rem;
 }
