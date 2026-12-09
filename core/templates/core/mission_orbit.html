@@ -1,46 +1,8 @@
-<div class="mc-orbit" aria-hidden="true">
-  <svg viewBox="0 0 560 380" focusable="false">
-    <defs>
-      <radialGradient id="mc-planet" cx="32%" cy="24%" r="78%">
-        <stop stop-color="#d7cbff"/><stop offset=".32" stop-color="#8968f2"/><stop offset=".7" stop-color="#46308a"/><stop offset="1" stop-color="#151435"/>
-      </radialGradient>
-      <radialGradient id="mc-halo">
-        <stop stop-color="#8760fa" stop-opacity=".62"/><stop offset="1" stop-color="#7854e8" stop-opacity="0"/>
-      </radialGradient>
-      <linearGradient id="mc-ring" x2="1" y2="1" gradientUnits="objectBoundingBox">
-        <stop stop-color="#7c70f2" stop-opacity=".18"/><stop offset=".49" stop-color="#dfd3ff"/><stop offset="1" stop-color="#69dcef" stop-opacity=".32"/>
-      </linearGradient>
-      <pattern id="mc-grid" width="32" height="32" patternUnits="userSpaceOnUse">
-        <path d="M0 32V0h32" fill="none" stroke="#bcaafa" stroke-opacity=".12"/>
-      </pattern>
-      <radialGradient id="mc-grid-fade"><stop stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient>
-      <mask id="mc-grid-mask"><ellipse cx="317" cy="188" rx="242" ry="188" fill="url(#mc-grid-fade)"/></mask>
-      <clipPath id="mc-planet-clip"><circle cx="310" cy="186" r="79"/></clipPath>
-    </defs>
-    <rect width="560" height="380" fill="url(#mc-grid)" mask="url(#mc-grid-mask)"/>
-    <circle cx="310" cy="186" r="152" fill="url(#mc-halo)"/>
-    <g fill="none" stroke="#cbbdff" stroke-opacity=".24">
-      <circle cx="310" cy="186" r="144" stroke-dasharray="2 7"/>
-      <circle cx="310" cy="186" r="120"/>
-      <path d="M310 28v32m0 252v32M152 186h29m259 0h28"/>
-      <ellipse cx="310" cy="186" rx="182" ry="58" transform="rotate(24 310 186)"/>
-    </g>
-    <ellipse cx="310" cy="186" rx="198" ry="66" transform="rotate(-24 310 186)" fill="none" stroke="url(#mc-ring)" stroke-opacity=".7"/>
-    <circle cx="310" cy="186" r="79" fill="url(#mc-planet)" stroke="#c1aaff" stroke-opacity=".72"/>
-    <g clip-path="url(#mc-planet-clip)" fill="none" stroke="#e5d8ff" stroke-opacity=".28">
-      <path d="M214 173c46-32 113-44 178-32m-175 51c53-39 115-46 185-30m-184 48c55-36 119-41 178-27m-173 42c54-30 124-34 178-15m-157 34c47-20 97-23 147-10"/>
-      <ellipse cx="310" cy="186" rx="44" ry="82" transform="rotate(-24 310 186)"/>
-    </g>
-    <path d="M112 186a198 66 0 0 0 396 0" transform="rotate(-24 310 186)" fill="none" stroke="url(#mc-ring)" stroke-width="1.5"/>
-    <g class="mc-satellite" fill="#bbfbff">
-      <circle cx="454" cy="186" r="10" opacity=".15"/><circle cx="454" cy="186" r="4"/>
-    </g>
-    <g class="mc-satellite mc-satellite-secondary" fill="#e0c9ff">
-      <circle cx="190" cy="186" r="7" opacity=".18"/><circle cx="190" cy="186" r="2.5"/>
-    </g>
-    <g fill="#c4c9ff">
-      <circle cx="153" cy="89" r="2"/><circle cx="465" cy="68" r="1.5"/><circle cx="495" cy="232" r="2"/><circle cx="160" cy="260" r="1.5"/><circle cx="413" cy="311" r="1.5"/><circle cx="211" cy="59" r="1"/>
-    </g>
-    <path d="M441 102v14m-7-7h14M204 286v12m-6-6h12" stroke="#a7e7ff" stroke-opacity=".78"/>
-  </svg>
+<div class="mc-orbit" aria-hidden="true" data-mc-orbit data-mc-tasks="{{ open_task_count|default:0 }}" data-mc-events="{{ upcoming_event_count|default:0 }}" data-mc-projects="{{ active_project_count|default:0 }}" data-mc-messages="{{ unread|default:0 }}">
+  <div class="mc-orbit-grid"></div>
+  <div class="mc-orbit-halo"></div>
+  <canvas class="mc-orbit-canvas"></canvas>
+  <div class="mc-orbit-reticle">
+    <span></span><span></span><span></span><span></span>
+  </div>
 </div>
