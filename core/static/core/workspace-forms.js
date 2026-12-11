@@ -65,6 +65,7 @@ window.bindWorkspaceForms = (root, navigation) => {
       }
       const destination = await requests.redirectFrom(response);
       if (controller.signal.aborted) return;
+      if (destination && !logout) navigation.submitted(form, data);
       if (logout) {
         if (!destination || destination.pathname !== '/login/') throw new Error('Missing sign-out response');
         navigation.signOut(destination);

@@ -25,10 +25,10 @@ def manifest(request):
         "name": "Orionex Members",
         "short_name": "Orionex",
         "description": "Orionex community: events, member pass, projects and messages.",
+        "id": "/home/",
         "start_url": "/home/",
         "scope": "/",
         "display": "standalone",
-        "orientation": "portrait",
         "background_color": "#0b1026",
         "theme_color": "#0b1026",
         "lang": "en",
@@ -61,13 +61,13 @@ OFFLINE_HTML = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b1026">
 <title>Offline · Orionex</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#0b1026;color:#f6f7fb;font:16px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:center}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));background:#0b1026;color:#f6f7fb;font:16px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:center}
 main{width:min(100%,420px)}
 h1{margin:0 0 8px;font-size:26px;letter-spacing:-.02em}
 p{margin:0 0 18px;color:#aeb7d2}

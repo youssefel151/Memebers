@@ -63,7 +63,8 @@ class SecurityResponseMiddleware:
         if workspace and request.headers.get('X-Orionex-Request') == 'workspace':
             response = self.workspace_response(request, response, route)
         if workspace:
-            patch_vary_headers(response, ('X-Orionex-Request',))
+            patch_vary_headers(response, ('Cookie', 'X-Orionex-Request'))
+            add_never_cache_headers(response)
         if route in WORKSPACE_ROUTES:
             patch_vary_headers(response, ('X-Orionex-Fragment',))
         response.setdefault(
@@ -89,7 +90,6 @@ class SecurityResponseMiddleware:
                 redirect = JsonResponse({'location': destination}, headers=headers)
                 redirect.cookies.update(response.cookies)
                 response = redirect
-        add_never_cache_headers(response)
         return response
 
     def process_view(self, request, view, args, kwargs):

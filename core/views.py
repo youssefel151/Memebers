@@ -1461,6 +1461,7 @@ def resource_delete(request, resource_id):
     })
 
 
+@never_cache
 @capability_required("can_access_resources")
 def resource_file(request, resource_id):
     resource = get_object_or_404(LearningResource, pk=resource_id)

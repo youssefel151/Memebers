@@ -62,8 +62,7 @@ window.orionexSync = (() => {
     if (typeof html !== 'string') throw new Error('Missing synchronization content');
     const template = document.createElement('template');
     template.innerHTML = html;
-    if (template.content.querySelector('script')) throw new Error('Invalid synchronization content');
-    return template.content;
+    return requests.validateMarkup(template.content);
   }
 
   function addCsrf(fragment, root) {
@@ -118,7 +117,10 @@ window.orionexSync = (() => {
 
     const allowed = () => !stopped && !foreground && !navigating && !document.hidden && navigator.onLine !== false;
     const networkFactor = () => navigator.connection?.saveData || ['slow-2g', '2g'].includes(navigator.connection?.effectiveType) ? 2 : 1;
-    const delay = (job) => intervals[job.topic] * networkFactor() * (.9 + Math.random() * .2);
+    const delay = (job) => {
+      const interval = job.topic === 'conversation' && job.unchanged >= 3 ? 9000 : intervals[job.topic];
+      return interval * networkFactor() * (.9 + Math.random() * .2);
+    };
     const now = () => performance.now();
 
     function connection() {
@@ -145,7 +147,7 @@ window.orionexSync = (() => {
     }
 
     function subscribe(topic, region, immediate = false) {
-      const job = { topic, region, due: 0, etag: '', unread: 0 };
+      const job = { topic, region, due: 0, etag: '', unchanged: 0 };
       job.due = immediate ? now() : now() + delay(job);
       jobs.set(topic, job);
     }
@@ -202,7 +204,11 @@ window.orionexSync = (() => {
       const fragment = parse(data.html);
       if (job.topic === 'conversation') {
         if (!data.html && !unreadThrough) return true;
-        const nearEnd = region.getBoundingClientRect().bottom < innerHeight + 60;
+        const viewport = window.visualViewport;
+        const visibleBottom = viewport ? viewport.height + viewport.offsetTop : innerHeight;
+        const nearEnd = region.getBoundingClientRect().bottom < visibleBottom + 60;
+        const wasAtComposer = root.querySelector('.conversation-composer')?.contains(document.activeElement);
+        const top = window.scrollY;
         if (data.reset) region.replaceChildren(fragment);
         else if (data.html) {
           region.querySelector('[data-sync-key="empty"]')?.remove();
@@ -210,6 +216,7 @@ window.orionexSync = (() => {
           for (const row of fragment.children) if (!keys.has(row.dataset.syncKey)) region.append(row.cloneNode(true));
         }
         if (data.reset) unreadThrough = 0;
+        if (!nearEnd && !wasAtComposer && window.scrollY !== top) window.scrollTo({ top, left: window.scrollX, behavior: 'instant' });
         if (Number.isSafeInteger(data.unread)) unreadThrough = Math.max(unreadThrough, data.unread);
         const indicator = root.querySelector('[data-sync-new-messages]');
         if (indicator) indicator.hidden = !unreadThrough || nearEnd;
@@ -239,7 +246,7 @@ window.orionexSync = (() => {
       if (!allowed() || active || receipt) return;
       const job = [...jobs.values()].sort((a, b) => a.due - b.due)[0];
       if (!job || Math.max(job.due, retryAt) > now()) { schedule(); return; }
-      job.due = now() + delay(job);
+      const scheduled = job.due = now() + delay(job);
       const controller = new AbortController();
       const request = { controller, job };
       active = request;
@@ -268,7 +275,11 @@ window.orionexSync = (() => {
           if (controller.signal.aborted || jobs.get(job.topic) !== job) return;
           if (payload.shell !== shell || payload.topic !== job.topic || !payload.data) throw new Error('Unexpected synchronization response');
           if (await apply(job, payload.data, controller.signal)) job.etag = response.headers.get('ETag') || '';
+          if (job.topic === 'conversation') job.unchanged = payload.data.html ? 0 : job.unchanged + 1;
+        } else if (job.topic === 'conversation') {
+          job.unchanged++;
         }
+        if (job.topic === 'conversation' && job.due === scheduled) job.due = now() + delay(job);
         failures = 0;
         retryAt = 0;
       } catch {
@@ -325,11 +336,21 @@ window.orionexSync = (() => {
       if (typeof detail !== 'string' || !/^\/(notifications|messages|events|guests|members|applications|announcements)\//.test(detail)) return;
       refresh('summary');
       if (menu?.open) refresh('notification-menu');
+      const conversation = jobs.get('conversation');
+      if (conversation && detail === location.pathname) {
+        conversation.unchanged = 0;
+        refresh('conversation');
+      }
     });
     function resume() {
       if (allowed()) {
         retryAt = 0;
-        for (const job of jobs.values()) job.due = now();
+        let spacing = 0;
+        for (const job of jobs.values()) {
+          job.unchanged = 0;
+          job.due = now() + spacing;
+          spacing += 600;
+        }
       } else cancel();
       connection();
       schedule();

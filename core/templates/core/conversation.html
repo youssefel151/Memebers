@@ -15,7 +15,7 @@
     {% if thread_unread %}
       <form method="post" hidden data-background-post>{% csrf_token %}<input type="hidden" name="action" value="mark_read"></form>
     {% endif %}
-    <form method="post" style="margin-top:22px">
+    <form method="post" class="conversation-composer" data-conversation-composer="{{ other.id }}">
       {% csrf_token %}
       <div class="field">
         <label for="body">Your message</label>

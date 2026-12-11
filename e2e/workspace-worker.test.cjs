@@ -6,7 +6,7 @@ const vm = require('node:vm');
 test('the worker caches public assets and removes old member-pass storage', async () => {
   const origin = 'https://orionex.test';
   const events = {};
-  const storage = new Map([['orionex-v2-pass', new Map()], ['orionex-v2-static', new Map()]]);
+  const storage = new Map([['orionex-v2-pass', new Map()], ['orionex-v3-static', new Map()], ['other-app', new Map()]]);
   let offline = false;
   const cache = (name) => {
     if (!storage.has(name)) storage.set(name, new Map());
@@ -21,7 +21,7 @@ test('the worker caches public assets and removes old member-pass storage', asyn
       keys: async () => [...storage.keys()], delete: async (name) => storage.delete(name),
       open: async (name) => ({ add: async (request) => cache(name).set(request.url, new Response('offline screen')),
         match: async (request) => cache(name).get(request.url), put: async (request, body) => cache(name).set(request.url, body) }),
-      match: async (path) => cache('orionex-v3-static').get(new URL(path, origin).href),
+      match: async (path) => cache('orionex-v4-static').get(new URL(path, origin).href),
     },
     fetch: async (request) => {
       if (offline) throw new Error('Offline');
@@ -36,14 +36,15 @@ test('the worker caches public assets and removes old member-pass storage', asyn
   }
   await fire('install');
   await fire('activate');
-  assert.deepEqual([...storage.keys()], ['orionex-v3-static']);
+  assert.deepEqual([...storage.keys()], ['other-app', 'orionex-v4-static']);
   const fetch = (path, mode = 'same-origin') => fire('fetch', { request: { url: origin + path, method: 'GET', mode } });
   await fetch('/static/app.abcdef123456.js');
-  await fetch('/static/private.js');
+  assert.equal(fetch('/static/unversioned.js'), undefined);
+  await fetch('/static/private.abcdef123456.js');
   assert.equal(fetch('/workspace/sync/?topic=summary'), undefined);
   assert.equal(fetch('/qr/1234/'), undefined);
   await fetch('/profile/', 'navigate');
-  assert.deepEqual([...cache('orionex-v3-static').keys()], [origin + '/offline/', origin + '/static/app.abcdef123456.js']);
+  assert.deepEqual([...cache('orionex-v4-static').keys()], [origin + '/offline/', origin + '/static/app.abcdef123456.js']);
   offline = true;
   assert.equal(await (await fetch('/profile/', 'navigate')).text(), 'offline screen');
   assert.equal(await (await fetch('/static/app.abcdef123456.js')).text(), 'network');
