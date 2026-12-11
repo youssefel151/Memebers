@@ -7,7 +7,6 @@ from django.http import Http404, HttpResponseNotModified, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.utils import timezone
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
@@ -28,10 +27,11 @@ def require(grants, key):
 
 def conversation_data(request):
     user = request.user
-    other = get_object_or_404(User.objects.filter(member__isnull=False).exclude(pk=user.pk), pk=number(request, 'id'))
+    other = get_object_or_404(User.objects.only('pk').filter(member__isnull=False).exclude(pk=user.pk), pk=number(request, 'id'))
     thread = thread_for(user, other)
     cursor = number(request, 'cursor')
-    reset = thread.filter(pk__lte=cursor).count() != number(request, 'count')
+    retained = thread.filter(pk__lte=cursor).count() if cursor else 0
+    reset = retained != number(request, 'count')
     items = list(thread.order_by('created_at', 'pk') if reset else thread.filter(pk__gt=cursor).order_by('pk')[:100])
     return {
         'reset': reset,
@@ -43,9 +43,6 @@ def conversation_data(request):
 def notification_data(request, menu):
     rows = list(Notification.objects.filter(recipient=request.user)
                 .only('pk', 'title', 'message', 'url', 'read_at', 'created_at').order_by('-created_at', '-pk')[:8 if menu else 100])
-    for row in rows:
-        if not row.url.startswith('/') or not url_has_allowed_host_and_scheme(row.url, allowed_hosts=set()):
-            row.url = ''
     template = 'core/sync_notification_menu.html' if menu else 'core/sync_notification_rows.html'
     return {'html': render_to_string(template, {'notifications': rows})}
 

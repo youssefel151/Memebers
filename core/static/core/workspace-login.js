@@ -44,8 +44,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (controller.signal.aborted) return;
       const page = new DOMParser().parseFromString(html, 'text/html');
       const error = page.querySelector('#sign-in-error');
-      if (!error || error.querySelector('script')) throw new Error('Missing sign-in response');
-      feedback.replaceChildren(error);
+      if (!error) throw new Error('Missing sign-in response');
+      feedback.replaceChildren(requests.validateMarkup(error));
       for (const field of fields) {
         const returned = page.getElementById(field.id);
         field.setAttribute('aria-describedby', error.id);

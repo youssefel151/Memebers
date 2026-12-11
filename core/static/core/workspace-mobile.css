@@ -1,0 +1,110 @@
+html:has([data-workspace-shell] dialog[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+[data-workspace-shell] dialog[open] {
+  overscroll-behavior: contain;
+}
+
+.conversation-composer { margin-block-start: 22px; }
+
+@media (max-width: 760px) {
+  html:has([data-workspace-shell].workspace-sidebar-open) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  [data-workspace-shell] {
+    --workspace-header: calc(60px + env(safe-area-inset-top, 0px));
+    --workspace-left: env(safe-area-inset-left, 0px);
+    --workspace-right: env(safe-area-inset-right, 0px);
+    --workspace-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  [data-workspace-shell] .site-header,
+  [data-workspace-shell] .nav-wrap { height: var(--workspace-header); }
+
+  [data-workspace-shell] .nav-wrap {
+    padding-block-start: env(safe-area-inset-top, 0px);
+    padding-inline: max(9px, var(--workspace-left)) max(9px, var(--workspace-right));
+  }
+
+  [data-workspace-shell] .workspace-sidebar {
+    inset-block-start: var(--workspace-header);
+    padding-inline-end: max(12px, var(--workspace-right));
+    overscroll-behavior: contain;
+  }
+
+  [data-workspace-shell] .workspace-backdrop { inset-block-start: var(--workspace-header); }
+
+  [data-workspace-shell] .workspace-notification-menu { position: static; }
+  [data-workspace-shell] .workspace-notification-menu .workspace-notification-panel {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: auto max(9px, var(--workspace-right));
+    width: min(21rem, calc(100% - max(9px, var(--workspace-left)) - max(9px, var(--workspace-right))));
+  }
+
+  [data-workspace-shell] .workspace-notification-panel [data-sync-region] {
+    max-height: min(45dvh, 20rem);
+    overscroll-behavior: contain;
+  }
+
+  [data-workspace-shell] .mobile-bottom-nav {
+    padding-inline: max(7px, var(--workspace-left)) max(7px, var(--workspace-right));
+  }
+
+  html:not([data-theme='dark']) [data-workspace-shell] .mobile-bottom-nav > :is(a, button) { color: #535a74; }
+  html:not([data-theme='dark']) [data-workspace-shell] .mobile-bottom-nav > :is(.active, [aria-expanded='true']) { color: #5438ae; }
+  [data-workspace-shell] .mobile-bottom-nav > :is(a, button):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+
+  [data-workspace-shell] .workspace-main {
+    min-height: calc(100dvh - var(--workspace-header));
+    padding-inline: var(--workspace-left) var(--workspace-right);
+  }
+
+  [data-workspace-shell] .page {
+    min-height: max(0px, calc(100dvh - var(--workspace-header) - 70px - var(--workspace-bottom)));
+  }
+
+  [data-workspace-shell] .site-header .nav-wrap > :is(.theme-toggle, .language-quick-toggle),
+  [data-workspace-shell] .workspace-notification-menu > .notification-nav-button {
+    min-width: 44px;
+    min-height: 44px;
+    flex-basis: 44px;
+  }
+
+  :is([data-workspace-shell], .login-wrap) :is(.button, .workspace-nav a, .workspace-sidebar-account a) {
+    min-height: 44px;
+  }
+
+  :is(#workspace-content, .login-wrap) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), textarea, select) {
+    font-size: max(16px, 1em);
+    scroll-margin-block: 12px;
+  }
+
+  [data-workspace-shell] dialog[open] {
+    inset-block: var(--workspace-keyboard-top, env(safe-area-inset-top, 0px)) var(--workspace-keyboard-bottom, var(--workspace-bottom));
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--workspace-bottom) - 24px);
+    max-height: calc(var(--workspace-visible-height, 100dvh) - 24px);
+    overflow-y: auto;
+  }
+
+  [data-workspace-shell][data-workspace-keyboard] .mobile-bottom-nav { visibility: hidden; }
+  [data-workspace-shell][data-workspace-keyboard] .workspace-main {
+    padding-bottom: max(12px, var(--workspace-keyboard-bottom, 0px));
+  }
+
+  .conversation-composer [type="submit"] { width: 100%; }
+
+  .login-wrap {
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+    scroll-margin-block: 12px;
+  }
+
+  [data-workspace-keyboard] .login-wrap { padding-block-end: max(24px, var(--workspace-keyboard-bottom)); }
+}

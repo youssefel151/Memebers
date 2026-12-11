@@ -25,6 +25,7 @@
   <script defer src="{% static 'core/language.js' %}?v=workspace-language-1"></script>
   {% if workspace_shell or request.resolver_match.url_name == 'login' %}
   <script defer src="{% static 'core/workspace-requests.js' %}"></script>
+  <script defer src="{% static 'core/workspace-mobile.js' %}"></script>
   {% endif %}
   {% if workspace_shell %}
   <link rel="stylesheet" href="{% static 'core/mission-control.css' %}">
@@ -37,6 +38,9 @@
   <link rel="stylesheet" href="{% static 'core/workspace-sync.css' %}">
   <script defer src="{% static 'core/workspace-sync.js' %}"></script>
   <script defer src="{% static 'core/workspace-navigation.js' %}"></script>
+  {% endif %}
+  {% if workspace_shell or request.resolver_match.url_name == 'login' %}
+  <link rel="stylesheet" href="{% static 'core/workspace-mobile.css' %}">
   {% endif %}
   {% block head %}{% endblock %}
   {% endif %}
@@ -118,7 +122,7 @@
       <button type="button" class="language-quick-toggle" aria-label="Switch language" title="Switch language"{% if workspace_language %} data-workspace-language-toggle translate="no"{% endif %}>EN</button>
       {% if workspace_shell %}
       <details class="nav-menu workspace-profile-menu">
-        <summary translate="no">{{ user.first_name|default:user.username }}</summary>
+        <summary translate="no"><span>{{ user.first_name|default:user.username }}</span></summary>
         <div class="nav-dropdown nav-dropdown-right"><a href="/profile/">My profile</a><a href="/settings/">Settings</a></div>
       </details>
       {% elif user.is_authenticated %}<span class="nav-user">{{ user.first_name|default:user.username }}</span>{% endif %}
@@ -241,10 +245,12 @@
       });
     }
     const drawer = document.getElementById('workspace-sidebar');
+    const workspaceMain = document.querySelector('.workspace-main');
     const publicNav = document.getElementById('public-navigation');
     const mobileLayout = window.matchMedia('(max-width: 760px)');
     const syncDrawerAccess = () => {
       if (!document.body.dataset.workspaceShell) return;
+      workspaceMain.inert = mobileLayout.matches && document.body.classList.contains('workspace-sidebar-open');
       drawer.inert = mobileLayout.matches
         ? !document.body.classList.contains('workspace-sidebar-open')
         : document.body.classList.contains('workspace-sidebar-collapsed');

@@ -2,7 +2,7 @@
     <article class="card notification-card{% if not item.read_at %} is-unread{% endif %}" data-sync-key="{{ item.id }}" data-sync-revision="{{ item.read_at|date:'c' }}">
       <div class="toolbar task-card-row">
         <div class="task-card-heading">
-          <h2>{% if item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h2>
+          {% with destination=item.workspace_url %}<h2>{% if destination %}<a href="{{ destination }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h2>{% endwith %}
           {% if item.message %}<p{% if item.url == '/home/' %} translate="no"{% endif %}>{{ item.message }}</p>{% endif %}
           <time class="meta" datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:'d M Y · H:i' }}</time>
           {% if not item.read_at %}<span class="badge">Unread</span>{% endif %}

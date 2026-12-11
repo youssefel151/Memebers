@@ -1,6 +1,6 @@
 {% for item in notifications %}
   <div data-sync-key="{{ item.pk }}" data-sync-revision="{{ item.read_at|date:'c' }}"{% if not item.read_at %} class="is-unread"{% endif %}>
-    {% if item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% else %}<span>{{ item.title }}</span>{% endif %}
+    {% with destination=item.workspace_url %}{% if destination %}<a href="{{ destination }}">{{ item.title }}</a>{% else %}<span>{{ item.title }}</span>{% endif %}{% endwith %}
   </div>
 {% empty %}
   <p data-sync-key="empty">You're all caught up.</p>

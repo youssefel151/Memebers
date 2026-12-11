@@ -6,8 +6,32 @@ window.orionexRequests = (() => {
 
   function localURL(value) {
     const url = new URL(value, location.href);
-    if (url.origin !== location.origin || url.username || url.password) throw new Error('Invalid destination');
+    if (url.protocol !== location.protocol || url.origin !== location.origin || url.username || url.password) {
+      throw new Error('Invalid destination');
+    }
     return url;
+  }
+
+  function validateMarkup(root) {
+    const blocked = 'script, iframe, object, embed, base, link, meta, template, foreignObject';
+    if (root.matches?.(blocked) || root.querySelector(blocked)) throw new Error('Unexpected workspace markup');
+    const elements = root.querySelectorAll('*');
+    const urls = new Set(['href', 'src', 'action', 'formaction', 'poster']);
+    for (const element of root.nodeType === Node.ELEMENT_NODE ? [root, ...elements] : elements) {
+      for (const attribute of element.attributes) {
+        const name = attribute.localName.toLowerCase();
+        if (name.startsWith('on') || name === 'srcdoc') throw new Error('Unexpected workspace attribute');
+        if (urls.has(name)) {
+          const url = new URL(attribute.value, location.href);
+          const anchor = name === 'href' && element.localName === 'a';
+          if (!['http:', 'https:'].includes(url.protocol) && !(anchor && ['mailto:', 'tel:'].includes(url.protocol))) {
+            throw new Error('Unexpected workspace URL');
+          }
+          if (name === 'action' || name === 'formaction') localURL(url);
+        }
+      }
+    }
+    return root;
   }
 
   async function request(destination, options = {}) {
@@ -141,5 +165,5 @@ window.orionexRequests = (() => {
     try { localStorage.setItem(signOutKey, Date.now().toString()); } catch { /* Storage disabled. */ }
   }
 
-  return { bindValidation, busy, clearPass, notice, notifySignOut, redirectFrom, request, responseError, signOutKey, submission, t };
+  return { bindValidation, busy, clearPass, notice, notifySignOut, redirectFrom, request, responseError, signOutKey, submission, t, validateMarkup };
 })();

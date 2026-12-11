@@ -3,6 +3,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
+from django.utils.http import url_has_allowed_host_and_scheme
 
 
 class RateLimitBucket(models.Model):
@@ -273,6 +274,12 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+    @property
+    def workspace_url(self):
+        if self.url.startswith("/") and url_has_allowed_host_and_scheme(self.url, allowed_hosts=set()):
+            return self.url
+        return ""
 
     def __str__(self):
         return f"{self.title} → {self.recipient}"

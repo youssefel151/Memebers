@@ -1,7 +1,12 @@
-.workspace-profile-menu > summary {
-  max-width: 165px;
-  overflow-wrap: anywhere;
+.workspace-profile-menu { min-width: 0; }
+
+.workspace-profile-menu > summary > span {
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+
+.workspace-profile-menu > summary::after { flex: none; }
 
 body[data-workspace-hidden] {
   visibility: hidden !important;

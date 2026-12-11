@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const menus = document.querySelectorAll('#public-navigation details, .workspace-profile-menu');
   const motion = window.orionexMotion;
   const positions = new Map();
+  const drafts = new Map();
   let current = new URL(location.href);
   let nextEntry = 0;
   let entry = nextEntry++;
@@ -23,6 +24,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let terminated = false;
 
   function mount(mode = 'initial') {
+    const composer = root.querySelector('[data-conversation-composer]');
+    if (composer && drafts.has(composer.dataset.conversationComposer)) {
+      composer.elements.body.value = drafts.get(composer.dataset.conversationComposer);
+    }
     page = new AbortController();
     document.dispatchEvent(new CustomEvent('workspace:mount', { detail: { root, signal: page.signal, mode } }));
   }
@@ -54,7 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function syncShell(incoming) {
     const state = JSON.parse(incoming.getElementById('workspace-snapshot').textContent);
     window.orionexSync.applyCounts(state.counts);
-    for (const label of document.querySelectorAll('.workspace-profile-menu summary, .workspace-sidebar-account b')) {
+    for (const label of document.querySelectorAll('.workspace-profile-menu summary > span, .workspace-sidebar-account b')) {
       if (label.textContent !== state.name) label.textContent = state.name;
     }
     const avatar = document.querySelector('.workspace-avatar');
@@ -88,9 +93,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderDocument(html, url, mode, { popEntry, form, source, signal } = {}) {
     const incoming = new DOMParser().parseFromString(html, 'text/html');
     const content = incoming.getElementById(root.id);
-    if (incoming.body.dataset.workspaceShell !== shell || !content || content.querySelector('script')) {
+    if (incoming.body.dataset.workspaceShell !== shell || !content) {
       throw new Error('Workspace shell changed');
     }
+    requests.validateMarkup(content);
+    const toast = incoming.querySelector('.toast-region');
+    if (toast) requests.validateMarkup(toast);
 
     const shared = source && content.querySelector(`[data-workspace-shared="${CSS.escape(source.dataset.workspaceShared)}"]`);
     return motion.replace(root, () => mountDocument(incoming, content, url, mode, { popEntry, form }), {
@@ -215,6 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function suspend() {
+    drafts.clear();
     document.dispatchEvent(new Event('workspace:suspend'));
     document.body.dataset.workspaceHidden = '';
     cancelNavigation();
@@ -241,6 +250,10 @@ document.addEventListener('DOMContentLoaded', () => {
     leaving: () => terminated || logoutPending,
     search: (url, form) => navigate(url, 'search', { form }),
     follow: (url, form) => navigate(url, 'form', { form }),
+    submitted: (form, data) => {
+      const key = form.dataset.conversationComposer;
+      if (key && drafts.get(key) === data.get('body')) drafts.delete(key);
+    },
     render: (html, url, form) => renderDocument(html, url, 'form', { form }),
     beginLogout: () => { logoutPending = true; cancelNavigation(); },
     endLogout: () => { logoutPending = false; },
@@ -248,6 +261,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.addEventListener('workspace:expired', () => finishSession('/login/?expired=1', true));
+  root.addEventListener('input', ({ target }) => {
+    const key = target.form?.dataset.conversationComposer;
+    if (!key || target.name !== 'body') return;
+    drafts.delete(key);
+    if (target.value) drafts.set(key, target.value);
+    if (drafts.size > 25) drafts.delete(drafts.keys().next().value);
+  });
   document.addEventListener('workspace:identity-changed', () => {
     if (terminated) return;
     terminated = true;
