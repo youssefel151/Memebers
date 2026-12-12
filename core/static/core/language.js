@@ -655,8 +655,9 @@
     for (const button of root.querySelectorAll('[data-workspace-language-toggle]')) {
       const short = activeLanguage.toUpperCase();
       if (button.textContent !== short) button.textContent = short;
-      if (button.getAttribute('aria-label') !== label) {
-        button.setAttribute('aria-label', label);
+      const accessibleLabel = button.closest('.orbital-header') ? short + ', ' + label : label;
+      if (button.getAttribute('aria-label') !== accessibleLabel) {
+        button.setAttribute('aria-label', accessibleLabel);
         button.title = label;
       }
     }

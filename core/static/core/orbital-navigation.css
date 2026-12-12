@@ -1,0 +1,406 @@
+:root:has(.orbital-header) {
+  --orbital-top: calc(18px + env(safe-area-inset-top));
+  --orbital-clearance: calc(var(--orbital-top) + 74px);
+  scroll-padding-block-start: calc(var(--orbital-clearance) + 8px);
+}
+
+.site-header.orbital-header {
+  --orbital-surface: 252 252 255;
+  --orbital-opacity: .8;
+  --orbital-text: #181d36;
+  --orbital-muted: #484e6b;
+  --orbital-line: rgb(42 39 91 / .12);
+  --orbital-track: rgb(87 74 143 / .055);
+  --orbital-hover: rgb(104 79 191 / .10);
+  --orbital-star: #6146c2;
+  --orbital-halo: rgb(113 83 224 / .28);
+  --orbital-rim: linear-gradient(108deg, #a88af187, transparent 33% 65%, #59bac475);
+  --orbital-shadow: 0 14px 34px rgb(30 26 66 / .10), 0 3px 8px rgb(30 26 66 / .045);
+  --orbital-inline: clamp(14px, 2vw, 26px);
+  --orbital-block: 10px;
+  --orbital-motion: var(--motion-component) var(--ease-out);
+  top: 0;
+  block-size: var(--orbital-clearance);
+  padding: var(--orbital-top) max(clamp(12px, 2.5vw, 36px), env(safe-area-inset-right))
+    0 max(clamp(12px, 2.5vw, 36px), env(safe-area-inset-left));
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+
+html[data-theme="dark"] .site-header.orbital-header {
+  --orbital-surface: 15 20 41;
+  --orbital-text: #f3f4ff;
+  --orbital-muted: #c3c9e1;
+  --orbital-line: rgb(167 169 231 / .17);
+  --orbital-track: rgb(152 144 223 / .075);
+  --orbital-hover: rgb(168 149 255 / .14);
+  --orbital-star: #dfd5ff;
+  --orbital-halo: rgb(166 138 255 / .42);
+  --orbital-rim: linear-gradient(108deg, #b39aff90, transparent 33% 65%, #7adae572);
+  --orbital-shadow: 0 16px 38px rgb(0 0 0 / .32), 0 2px 8px rgb(0 0 0 / .2);
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.site-header.orbital-header.orbital-compact {
+  --orbital-opacity: .95;
+  --orbital-inline: clamp(10px, 1.45vw, 19px);
+  --orbital-block: 4px;
+}
+
+.site-header.orbital-header .orbital-bar {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  align-items: center;
+  gap: clamp(8px, 1.2vw, 16px);
+  max-inline-size: 1280px;
+  min-height: 0;
+  margin-inline: auto;
+  padding: var(--orbital-block) var(--orbital-inline);
+  border-radius: 999px;
+  box-shadow: var(--orbital-shadow);
+  color: var(--orbital-text);
+  pointer-events: auto;
+  transition: padding var(--orbital-motion), box-shadow var(--orbital-motion);
+}
+
+.orbital-bar::before,
+.orbital-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.orbital-bar::before {
+  z-index: -1;
+  border: 1px solid var(--orbital-line);
+  background-color: rgb(var(--orbital-surface) / var(--orbital-opacity));
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  backdrop-filter: blur(20px) saturate(155%);
+  transition: background-color var(--orbital-motion);
+}
+
+@supports (mask-composite: exclude) {
+  .orbital-bar::after {
+    padding: 1px;
+    background: var(--orbital-rim);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+}
+
+.orbital-header .orbital-bar > .brand {
+  order: 0;
+  justify-self: start;
+  margin: 0;
+  gap: 8px;
+  min-block-size: var(--touch-target);
+  padding-inline: 3px;
+  border-radius: 999px;
+  color: var(--orbital-text);
+  font-size: 16px;
+}
+
+.orbital-header .orbital-bar > .brand img {
+  inline-size: 36px;
+  block-size: 36px;
+  flex: none;
+}
+
+.orbital-nav,
+.orbital-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.orbital-nav {
+  padding: 4px;
+  border: 1px solid var(--orbital-line);
+  border-radius: 999px;
+  background: var(--orbital-track);
+}
+
+.orbital-controls { justify-self: end; }
+
+.orbital-header .orbital-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: var(--touch-target);
+  padding-inline: 15px;
+  border-radius: 999px;
+  color: var(--orbital-muted);
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background-color var(--orbital-motion), color var(--orbital-motion), box-shadow var(--orbital-motion);
+}
+
+.orbital-header :is(.orbital-link:focus-visible, .orbital-link[aria-current], .orbital-link[data-orbit-current], .orbital-explore[open] > summary) {
+  background-color: var(--orbital-hover);
+  color: var(--orbital-text);
+}
+
+.orbital-header .orbital-signin {
+  margin-inline-end: 5px;
+  padding-inline: 12px;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.orbital-header .orbital-mobile-signin { display: none; }
+
+.orbital-header .orbital-link.orbital-join {
+  color: #10162e;
+  box-shadow: inset 0 1px rgb(255 255 255 / .32), 0 3px 9px rgb(97 78 192 / .17);
+}
+
+.orbital-join svg,
+.orbital-controls .mobile-menu-toggle svg {
+  inline-size: 15px;
+  block-size: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.orbital-join svg { transition: transform var(--orbital-motion); }
+.orbital-join:is(:focus-visible, :hover) svg { transform: translate(2px, -2px); }
+.orbital-join:dir(rtl) svg { scale: -1 1; }
+.orbital-join:dir(rtl):is(:focus-visible, :hover) svg { transform: translate(-2px, -2px); }
+
+.orbital-header .orbital-controls > button {
+  inline-size: var(--touch-target);
+  block-size: var(--touch-target);
+  flex: 0 0 var(--touch-target);
+  border: 1px solid transparent;
+  border-radius: 50%;
+  padding: 0;
+  background: var(--orbital-track);
+  color: var(--orbital-text);
+  transform: none;
+  transition: background-color var(--orbital-motion), border-color var(--orbital-motion);
+}
+
+.orbital-controls .language-quick-toggle { font-size: .75rem; letter-spacing: .045em; }
+.orbital-header .orbital-controls .mobile-menu-toggle { display: none; }
+.orbital-controls .mobile-menu-toggle svg { inline-size: 22px; block-size: 22px; }
+
+.orbital-header .orbital-controls > button:is(:focus-visible, [aria-expanded="true"]) {
+  background: var(--orbital-hover);
+  border-color: var(--orbital-line);
+}
+
+.orbital-header :is(a, summary, button):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.orbital-explore { position: relative; }
+.orbital-explore summary { list-style: none; cursor: pointer; }
+.orbital-explore summary::-webkit-details-marker { display: none; }
+
+.orbital-explore summary::after {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--orbital-motion);
+}
+
+.orbital-explore[open] summary::after { transform: translateY(1px) rotate(225deg); }
+.orbital-explore summary:dir(rtl)::after { scale: -1 1; }
+
+.orbital-dropdown {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(100% + var(--orbital-block) + 12px);
+  inset-inline-start: 0;
+  min-inline-size: 228px;
+  padding: 8px;
+  border: 1px solid var(--orbital-line);
+  border-radius: 19px;
+  background-color: rgb(var(--orbital-surface) / .97);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: var(--orbital-shadow);
+  transform-origin: top center;
+}
+
+.orbital-explore:not([open]) > .orbital-dropdown { display: none; }
+.orbital-explore[open] > .orbital-dropdown { animation: orbital-disclosure-in var(--orbital-motion) both; }
+
+@keyframes orbital-disclosure-in {
+  from { opacity: 0; transform: translateY(-6px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.orbital-dropdown-label {
+  display: block;
+  padding: 8px 12px 2px;
+  color: var(--orbital-muted);
+  font-size: .6875rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.orbital-dropdown a {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--touch-target);
+  padding: 7px 12px;
+  border-radius: 10px;
+  color: var(--orbital-text);
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  transition: background-color var(--orbital-motion);
+}
+
+.orbital-dropdown a:is(:focus-visible, [aria-current="page"]) { background-color: var(--orbital-hover); }
+
+.orbital-indicator {
+  position: absolute;
+  left: 0;
+  inset-block-end: calc(var(--orbital-block) + 1px);
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--orbital-star);
+  box-shadow: 0 0 0 3px var(--orbital-halo), 0 0 11px var(--orbital-halo);
+  opacity: 0;
+  transform: translateX(calc(var(--orbit-x, 0px) - 50%));
+  pointer-events: none;
+  transition: transform 300ms var(--ease-out), opacity var(--orbital-motion);
+}
+
+.orbital-indicator[data-visible] { opacity: 1; }
+
+@media (hover: hover) and (pointer: fine) {
+  .orbital-header .orbital-link:hover {
+    background-color: var(--orbital-hover);
+    color: var(--orbital-text);
+  }
+
+  .orbital-header .orbital-join:hover {
+    color: #10162e;
+    box-shadow: inset 0 1px rgb(255 255 255 / .45), 0 5px 13px var(--orbital-halo);
+  }
+  .orbital-header .orbital-controls > button:hover {
+    background: var(--orbital-hover);
+    border-color: var(--orbital-line);
+  }
+  .orbital-dropdown a:hover { background: var(--orbital-hover); }
+}
+
+@media (max-width: 920px) {
+  :root:has(.orbital-header) {
+    --orbital-top: calc(16px + env(safe-area-inset-top));
+    --orbital-clearance: calc(var(--orbital-top) + 60px);
+  }
+
+  .site-header.orbital-header {
+    --orbital-block: 8px;
+    --orbital-inline: 10px;
+  }
+
+  .site-header.orbital-header.orbital-compact {
+    --orbital-block: 4px;
+    --orbital-inline: 7px;
+  }
+
+  .site-header.orbital-header .orbital-bar { grid-template-columns: 1fr auto; }
+  .orbital-header .orbital-controls .mobile-menu-toggle { display: grid; }
+  .orbital-header .orbital-bar > .brand { font-size: clamp(12px, 3.7vw, 16px); gap: 6px; }
+  .orbital-header .orbital-bar > .brand img { inline-size: 32px; block-size: 32px; }
+  .orbital-header .orbital-signin, .orbital-indicator { display: none; }
+  .orbital-header .orbital-mobile-signin { display: flex; }
+
+  .orbital-nav {
+    position: absolute;
+    z-index: 1;
+    inset: calc(100% + 8px) 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px;
+    border-radius: 22px;
+    max-block-size: calc(100vh - var(--orbital-clearance) - env(safe-area-inset-bottom) - 16px);
+    max-block-size: calc(100dvh - var(--orbital-clearance) - env(safe-area-inset-bottom) - 16px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: rgb(var(--orbital-surface) / .97);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    box-shadow: var(--orbital-shadow);
+    visibility: hidden;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-6px) scale(.985);
+    transform-origin: top center;
+    transition: opacity var(--orbital-motion), transform var(--orbital-motion), visibility 0s var(--motion-component);
+  }
+
+  .mobile-nav-open > .orbital-nav {
+    visibility: visible;
+    pointer-events: auto;
+    opacity: 1;
+    transform: none;
+    transition-delay: 0s;
+  }
+
+  .orbital-header .orbital-link { justify-content: space-between; padding-inline: 18px 14px; }
+  .orbital-header .orbital-mobile-signin { justify-content: center; }
+  .orbital-dropdown {
+    position: static;
+    min-inline-size: 0;
+    margin-block-start: 4px;
+    margin-inline-start: 12px;
+    padding: 4px;
+    border-radius: 15px;
+    background: var(--orbital-track);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  .orbital-nav :is(.orbital-link[aria-current], summary[data-orbit-current])::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 7px;
+    inline-size: 5px;
+    block-size: 5px;
+    border-radius: 50%;
+    background: var(--orbital-star);
+    box-shadow: 0 0 0 2px var(--orbital-halo);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbital-bar::before,
+  .orbital-explore summary::after,
+  .orbital-explore[open] > .orbital-dropdown,
+  .site-header.orbital-header .orbital-bar,
+  .orbital-header :is(.orbital-link, .orbital-link svg, .orbital-dropdown,
+      .orbital-dropdown a, .orbital-nav, .orbital-indicator, .orbital-controls > button) {
+    animation: none;
+    transition: none;
+  }
+}
