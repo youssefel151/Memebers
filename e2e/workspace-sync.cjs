@@ -91,7 +91,24 @@ function syncResponse(page, topic) {
     await page.waitForFunction(() => Boolean(document.querySelector('.notification-nav-count')));
     const repeat = syncResponse(page, 'notification-menu');
     await pulse(page);
-    assert.equal((await repeat).status(), 304);
+    const conditional = await repeat;
+    const tag = await conditional.request().headerValue('If-None-Match');
+    assert.ok(tag, 'The browser should revalidate with an ETag');
+    // WebKit may surface a revalidated fetch as 200. An API request exposes
+    // the wire response without the browser cache layer.
+    assert.ok(conditional.status() === 304 || (engine === 'webkit' && conditional.status() === 200));
+    if (!bridge) {
+      const wireResponse = await viewer.context.request.get(conditional.url(), {
+        headers: {
+          'If-None-Match': tag,
+          'X-Orionex-Request': 'workspace',
+          'X-Orionex-Shell': await conditional.request().headerValue('X-Orionex-Shell'),
+        },
+      });
+      assert.equal(wireResponse.status(), 304);
+      assert.match(wireResponse.headers()['cache-control'], /no-store/);
+      assert.equal((await wireResponse.body()).length, 0);
+    }
     assert.equal(await item.count(), 1);
     assert.equal(await page.locator('#first_name').inputValue(), 'Unsaved fixture');
 
@@ -151,6 +168,7 @@ function syncResponse(page, topic) {
     await viewer.context.close();
     await author.context.close();
     console.log(JSON.stringify({ engine, automaticMessages: true, notificationMenu: true, conditional304: true,
+      browserConditionalStatus: conditional.status(),
       unsavedFields: true, frenchUpdates: true, hiddenAndOffline: true, reconnection: true,
       navigationDuringHeldRequest: true, expiredSession: true, workspaceDocuments: 0 }, null, 2));
   } finally {

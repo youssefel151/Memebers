@@ -1,7 +1,8 @@
 // Run with Playwright against a dedicated local database with member and admin fixtures.
 // Required environment variables: ORIONEX_TEST_MEMBER, ORIONEX_TEST_ADMIN, ORIONEX_TEST_PASSWORD.
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
+const playwright = require('playwright');
+const engine = process.env.ORIONEX_BROWSER_ENGINE || 'chromium';
 
 const origin = new URL(process.env.ORIONEX_TEST_URL || 'http://127.0.0.1:8000');
 assert.ok(['127.0.0.1', 'localhost'].includes(origin.hostname), 'Use an isolated local test instance.');
@@ -11,7 +12,8 @@ const bridge = process.env.ORIONEX_BROWSER_BRIDGE && require(process.env.ORIONEX
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 async function newPage(browser, options) {
-  const context = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', ...options });
+  const context = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', ...options,
+    ...(engine === 'firefox' && { isMobile: false }) });
   const network = { delay: 0, failSettings: false, loginPosts: 0, writes: [] };
   await context.route('**/*', async (route) => {
     const request = route.request();
@@ -162,6 +164,14 @@ async function administratorFlow(browser) {
   await page.locator('button.is-submitting').waitFor();
   await page.getByText('Resource added to the library.', { exact: true }).waitFor();
   const resource = page.locator('article').filter({ hasText: title });
+  const download = await resource.getByRole('link', { name: 'Download file' }).getAttribute('href');
+  if (!bridge) {
+    const fileResponse = await context.request.get(new URL(download, origin).href);
+    assert.equal(fileResponse.status(), 200);
+    assert.match(fileResponse.headers()['content-disposition'], /^attachment;/);
+    assert.match(fileResponse.headers()['cache-control'], /no-store/);
+    assert.equal((await fileResponse.body()).toString(), '%PDF-1.7\n%%EOF');
+  }
   const deletion = await resource.locator('a[href$="/delete/"]').getAttribute('href');
   await resource.locator(`a[href="${deletion}"]`).click();
   await page.waitForURL(`**${deletion}`);
@@ -183,13 +193,13 @@ async function administratorFlow(browser) {
   assert.equal(await page.locator('#workspace-content').count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
-  return { multipartValidation: true, confirmation: true, mobile: true, latencyMilliseconds: 500, expiredSession: true };
+  return { multipartValidation: true, privateDownload: !bridge, confirmation: true, mobile: true, latencyMilliseconds: 500, expiredSession: true };
 }
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.ORIONEX_CHROMIUM_PATH });
+  const browser = await playwright[engine].launch({ executablePath: process.env.ORIONEX_BROWSER_EXECUTABLE || process.env.ORIONEX_CHROMIUM_PATH });
   try {
-    const result = { member: await memberFlow(browser), admin: await administratorFlow(browser) };
+    const result = { engine, version: browser.version(), member: await memberFlow(browser), admin: await administratorFlow(browser) };
     console.log(JSON.stringify(result, null, 2));
   } finally {
     await browser.close();

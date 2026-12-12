@@ -153,7 +153,7 @@ async function memberFlow(browser) {
 
 async function adminFlow(browser) {
   const { context, network } = await contextFor(browser, {
-    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+    viewport: { width: 390, height: 844 }, isMobile: engine !== 'firefox', hasTouch: true, reducedMotion: 'reduce',
   });
   const page = await context.newPage();
   const errors = [];

@@ -3,6 +3,9 @@
 Django application for member profiles, event registration, guest invitations,
 attendance, announcements, and community messaging.
 
+See the [release runbook](RELEASE_RUNBOOK.md) for workspace architecture,
+reproducible QA, protected preview preparation, and rollback.
+
 ## Project layout
 
 - `config/` contains Django settings, URL routing, and ASGI/WSGI entry points.
@@ -57,9 +60,11 @@ On Vercel, enable **System Environment Variables** to use the exact hostnames
 provided for the deployment. An explicit `SITE_URL` takes precedence for email
 and password reset links. Add any extra custom domains to `DJANGO_ALLOWED_HOSTS`
 as comma-separated hostnames without schemes or paths.
-Run `python manage.py migrate` and `python manage.py collectstatic --noinput`
-as part of deployment. Schedule `python manage.py clearratelimits` and
-`python manage.py clearsessions` for daily maintenance.
+Apply `python manage.py migrate` to the verified target database. Vercel's
+Django build collects static assets from source. For a local build, run
+`python manage.py collectstatic --noinput` with a fresh static root. Schedule
+`python manage.py clearratelimits` and `python manage.py clearsessions` for
+daily maintenance.
 
 To import a workbook, run `python manage.py import_members <path-to-workbook>`.
 Newly imported members can use the password reset form to set their password.

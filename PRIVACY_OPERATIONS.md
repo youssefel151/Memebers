@@ -1,5 +1,14 @@
 # Orionex privacy and publication operations
 
+## Release privacy checklist
+
+- [ ] **Data and purpose.** Record identity and contact data for member accounts, applications and guest entry, attendance and RSVPs for event operations, messages and tasks for collaboration, publication preferences and permissions, uploaded documents for the library, and audit and abuse-prevention records. Verify required fields and who can access each category.
+- [ ] **Retention and deletion.** Name the person responsible for privacy requests and identity verification. Approve retention by category, holds, account and related-record removal or de-identification, and a verified removal procedure. Test it with a synthetic account. Include exports, photos, the private Blob store, resolved requests, and provider logs. The existing retention command covers only the categories described below.
+- [ ] **Backups and private storage.** Record backup expiry and restore access. Ensure private files still require authorization after a restore, and define how approved deletions are applied after restoring historical data. Review encrypted backups of the database and object storage.
+- [ ] **Processors and regions.** Record Vercel hosting and Blob, Neon PostgreSQL or the actual database provider, mail delivery, and browser/CDN requests for fonts, scanner assets and any embedded media. Verify configured processing and backup regions, access, contracts, and redaction and retention across providers.
+- [ ] **Historical exposure.** Restrict repository access. Assess the previously committed database, workbook and archives and any clones or exports. With the operator, rotate any potentially exposed signing keys, database, Blob and mail credentials, review imported user credentials, and invalidate sessions or bearer URLs as required. Treat any history cleanup and incident notification as separately approved work.
+- [ ] **Formalities and sign-off.** Confirm the responsible operator, published contact and notices, applicable CNDP filing or authorization and foreign transfers, purpose and retention approvals, and incident handling with the operator and counsel. Record the decision before public release. Preview uses synthetic data. [CNDP website guidance](https://www.cndp.ma/conformite-des-sites-web/) · [CNDP formalities](https://www.cndp.ma/formalites/)
+
 ## Publishing the legal pages
 
 Orionex operates from Morocco. Set `ORIONEX_OPERATOR_NAME` to the legal name of the person or organization responsible for the site and `ORIONEX_PRIVACY_EMAIL` to a mailbox that someone checks. Identify the actual mail delivery provider in `ORIONEX_MAIL_PROVIDER`. Enter `ORIONEX_CNDP_REFERENCE` after the relevant CNDP filing or authorization has a reference. Read through the privacy and terms texts with the operator before publishing them. Update the corresponding version in `core/privacy.py` whenever the approved text changes in a material way and keep a copy of each version.
