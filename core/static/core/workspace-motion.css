@@ -67,23 +67,6 @@ html[data-theme='dark'] .workspace-field-error { color: #ffafbe; }
   background: rgb(10 15 37 / .54);
 }
 
-[data-workspace-progress] > span {
-  display: none;
-}
-
-[data-workspace-progress][data-workspace-slow] > span {
-  display: block;
-  position: absolute;
-  inset: 12px clamp(13px, 3vw, 38px) auto auto;
-  width: 88px;
-  height: 18px;
-  border-radius: 4px;
-  opacity: .52;
-  background:
-    linear-gradient(90deg, var(--amethyst), var(--glacier)) left top / 100% 4px no-repeat,
-    linear-gradient(90deg, var(--amethyst), var(--glacier)) left 10px / 70% 4px no-repeat;
-}
-
 @media (max-width: 760px) {
   [data-workspace-shell] .workspace-backdrop {
     display: block;
@@ -113,7 +96,7 @@ html[data-theme='dark'] .workspace-field-error { color: #ffafbe; }
     animation: workspace-enter var(--workspace-menu) var(--workspace-ease) both;
   }
 
-  [data-workspace-shell] :is(.toast, .errorlist, .workspace-field-error, [data-request-notice], [data-workspace-progress][data-workspace-slow] > span) {
+  [data-workspace-shell] :is(.toast, .errorlist, .workspace-field-error, [data-request-notice]) {
     animation: workspace-enter var(--workspace-menu) var(--workspace-ease) both;
   }
 

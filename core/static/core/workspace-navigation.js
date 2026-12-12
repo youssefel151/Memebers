@@ -85,7 +85,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function setLoading(loading) {
     progress.hidden = !loading;
-    if (!loading) delete progress.dataset.workspaceSlow;
     main.setAttribute('aria-busy', String(loading));
     status.textContent = loading ? requests.t('Loading page', 'Chargement…') : '';
   }
@@ -166,7 +165,6 @@ document.addEventListener('DOMContentLoaded', () => {
       document.dispatchEvent(new Event('workspace:navigate'));
     }
     const timer = window.setTimeout(() => setLoading(true), 160);
-    const slow = window.setTimeout(() => { progress.dataset.workspaceSlow = ''; }, 480);
     let fallback = destination;
 
     try {
@@ -198,7 +196,6 @@ document.addEventListener('DOMContentLoaded', () => {
       else location.assign(fallback);
     } finally {
       window.clearTimeout(timer);
-      window.clearTimeout(slow);
       if (pending === request) {
         pending = undefined;
         pendingDestination = undefined;
