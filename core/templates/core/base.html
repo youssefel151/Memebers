@@ -57,7 +57,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
       </button>
       {% endif %}
-      <a class="brand{% if not user.is_authenticated %} orbital-target{% endif %}" href="{% if user.is_authenticated %}/home/{% else %}/{% endif %}"{% if not user.is_authenticated and request.path == '/' %} aria-current="page"{% endif %}>
+      <a class="brand" href="{% if user.is_authenticated %}/home/{% else %}/{% endif %}"{% if not user.is_authenticated and request.path == '/' %} aria-current="page"{% endif %}>
         <img src="{% static 'core/orionex-mark.svg' %}?v=orbit-lockup-1" alt="" width="36" height="36">
         <span class="brand-wordmark">ORION<span class="brand-accent">EX</span></span>
       </a>
@@ -111,7 +111,7 @@
       </nav>
       {% if not user.is_authenticated %}
       <div class="orbital-controls">
-        <a href="/login/" class="orbital-link orbital-signin orbital-target"{% if request.path == "/login/" %} aria-current="page"{% endif %}>Member sign in</a>
+        <a href="/login/" class="orbital-link orbital-signin"{% if request.path == "/login/" %} aria-current="page"{% endif %}>Member sign in</a>
       {% endif %}
       <button type="button" class="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode">
         <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
@@ -195,7 +195,7 @@
       <p>Orionex uses cookies and device storage for sign-in and preferences. <a href="{% url 'privacy_policy' %}">Learn how we use them</a>.</p>
       <button class="button button-outline button-small" type="button" data-dismiss-device-notice>Dismiss</button>
     </section>
-    {% if workspace_shell %}<div data-workspace-progress aria-hidden="true" hidden><span></span></div>{% endif %}
+    {% if workspace_shell %}<div data-workspace-progress aria-hidden="true" hidden></div>{% endif %}
     {% endif %}
     {% if workspace_shell %}<div id="workspace-content">{% endif %}
     {% block body %}{% endblock %}
@@ -370,7 +370,7 @@
     {% if not user.is_authenticated %}
     const orbitalHeader = navWrap.closest('.orbital-header');
     const orbitalMarker = navWrap.querySelector('.orbital-indicator');
-    const orbitTargets = [...navWrap.querySelectorAll('.orbital-target')];
+    const orbitTargets = [...publicNav.querySelectorAll('.orbital-target')];
     const currentOrbit = orbitTargets.find((target) => target.matches('[aria-current="page"], [data-orbit-current]'));
     let hoveredOrbit;
     let indicatorFrame;

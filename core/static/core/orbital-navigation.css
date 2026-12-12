@@ -381,7 +381,7 @@ html[data-theme="dark"] .site-header.orbital-header {
     box-shadow: none;
   }
 
-  .orbital-nav :is(.orbital-link[aria-current], summary[data-orbit-current])::before {
+  .orbital-nav .orbital-target:is([aria-current], [data-orbit-current])::before {
     content: "";
     position: absolute;
     inset-inline-start: 7px;

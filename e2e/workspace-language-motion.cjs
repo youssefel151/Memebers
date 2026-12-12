@@ -40,6 +40,7 @@ async function signIn(page, username) {
 const section = (page, path) => page.locator(`#workspace-sidebar nav a[href="${path}"]`);
 const toggle = (page) => page.locator('.language-quick-toggle');
 const sameShell = (page) => page.evaluate(() => window.fixtureShell === document.querySelector('.site-header'));
+const visibleProgress = (page) => page.locator('[data-workspace-progress]:not([hidden])');
 
 async function memberFlow(browser) {
   const { context, network } = await contextFor(browser, { reducedMotion: 'no-preference' });
@@ -99,10 +100,7 @@ async function memberFlow(browser) {
 
   network.slow = '/resources/';
   await section(page, '/resources/').evaluate((link) => link.click());
-  await page.waitForFunction(() => {
-    const progress = document.querySelector('[data-workspace-progress]:not([hidden])[data-workspace-slow]');
-    return Boolean(progress?.firstElementChild.getBoundingClientRect().height);
-  });
+  await visibleProgress(page).waitFor({ state: 'attached' });
   await toggle(page).evaluate((button) => { button.click(); button.click(); button.click(); });
   await page.waitForURL('**/resources/');
   assert.equal(await page.locator('html').getAttribute('lang'), 'fr');
@@ -176,6 +174,16 @@ async function adminFlow(browser) {
   assert.equal(network.writes.length, before);
   assert.equal(await page.locator('#workspace-content').evaluate((root) => root.getAnimations().length), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), true);
+  network.slow = '/profile/';
+  await page.locator('.mobile-bottom-nav a[href="/profile/"]').click();
+  const progress = visibleProgress(page);
+  await progress.waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#main-content').getAttribute('aria-busy'), 'true');
+  assert.equal(await progress.locator('> *').count(), 0);
+  assert.equal(await progress.evaluate((bar) => getComputedStyle(bar, '::before').height), '3px');
+  await page.waitForURL('**/profile/');
+  await progress.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('#main-content').getAttribute('aria-busy'), 'false');
   assert.deepEqual(errors, []);
   await context.close();
   return { reducedMotion: true, localizedConfirmation: true, noWriteOnCancel: true, mobileDrawer: true };
