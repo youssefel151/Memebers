@@ -14,35 +14,36 @@ from tempfile import TemporaryDirectory
 from urllib.parse import quote
 
 
-def burst(clients):
+def burst(clients, requests, label):
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
 
     barrier = threading.Barrier(len(clients))
 
-    def request(client):
+    def request(item):
+        client, (params, expected) = item
         try:
             barrier.wait(timeout=30)
             start = time.perf_counter()
             with CaptureQueriesContext(connection) as queries:
-                response = client.get('/workspace/sync/', {'topic': 'summary'}, headers={'X-Orionex-Request': 'workspace'})
+                response = client.get('/workspace/sync/', params, headers=expected)
             return response.status_code, len(queries), len(response.content), (time.perf_counter() - start) * 1000
         finally:
             connection.close()
 
     start = time.perf_counter()
     with ThreadPoolExecutor(max_workers=len(clients)) as workers:
-        rows = list(workers.map(request, clients))
+        rows = list(workers.map(request, zip(clients, requests, strict=True)))
     elapsed = time.perf_counter() - start
     status, queries, size, timings = zip(*rows, strict=True)
-    if any(code != 200 for code in status):
+    if any(code not in (200, 304) for code in status):
         raise RuntimeError(f'Unexpected status codes: {set(status)}')
+    p95 = sorted(timings)[(len(timings) * 95 + 99) // 100 - 1]
     return {
-        'concurrent_clients': len(clients), 'elapsed_ms': round(elapsed * 1000, 1),
-        'median_request_ms': round(statistics.median(timings), 1), 'max_request_ms': round(max(timings), 1),
-        'total_queries': sum(queries), 'response_bytes': sum(size),
-        'estimated_summary_requests_per_second': round(len(clients) / 25, 2),
-        'estimated_all_conversation_requests_per_second': round(len(clients) * (1 / 25 + 1 / 4.5), 2),
+        'workload': label, 'concurrent_clients': len(clients), 'elapsed_ms': round(elapsed * 1000, 1),
+        'median_request_ms': round(statistics.median(timings), 1), 'p95_request_ms': round(p95, 1),
+        'requests': len(status), 'conditional_304': status.count(304), 'total_queries': sum(queries),
+        'response_bytes': sum(size),
     }
 
 
@@ -69,12 +70,28 @@ def main():
         users = User.objects.bulk_create([User(username=f'workspace-load-fixture-{idx}', password='!') for idx in range(150)])
         Member.objects.bulk_create([Member(user=user) for user in users])
         Notification.objects.bulk_create([Notification(recipient=user, title='Fixture notification') for user in users])
-        Message.objects.bulk_create([Message(sender=users[(idx + 1) % 150], recipient=user, body='Fixture message')
-                                     for idx, user in enumerate(users)])
+        peers = [users[(idx + 1) % 150] for idx in range(150)]
+        initial = Message.objects.bulk_create([Message(sender=peer, recipient=user, body='Earlier fixture message')
+                                               for user, peer in zip(users, peers, strict=True)])
+        latest = Message.objects.bulk_create([Message(sender=peer, recipient=user, body='Latest fixture message')
+                                              for user, peer in zip(users, peers, strict=True)])
         clients = [Client() for _ in users]
         for client, user in zip(clients, users, strict=True):
             client.force_login(user)
-        results = [burst(clients[:size]) for size in (10, 50, 100, 150)]
+        headers = {'X-Orionex-Request': 'workspace'}
+        summary = [({'topic': 'summary'}, headers)] * len(clients)
+        notifications = [({'topic': 'notifications'}, headers)] * len(clients)
+        active = [({'topic': 'conversation', 'id': peer.pk, 'cursor': message.pk, 'count': 1}, headers)
+                  for peer, message in zip(peers, initial, strict=True)]
+        quiet = []
+        for client, peer, message in zip(clients, peers, latest, strict=True):
+            params = {'topic': 'conversation', 'id': peer.pk, 'cursor': message.pk, 'count': 2}
+            warmup = client.get('/workspace/sync/', params, headers=headers)
+            quiet.append((params, {**headers, 'If-None-Match': warmup['ETag']}))
+        mixed = [(summary, quiet, active, notifications, summary)[index % 5][index] for index in range(len(clients))]
+        workloads = {'badge': summary, 'quiet': quiet, 'active': active, 'mixed': mixed}
+        results = [burst(clients[:size], requests[:size], label)
+                   for size in (10, 50, 100, 150) for label, requests in workloads.items()]
         connection.close()
         print(json.dumps({'environment': 'Concurrent Django Test Client calls on local SQLite', 'bursts': results}, indent=2))
 

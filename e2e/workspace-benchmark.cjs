@@ -6,7 +6,14 @@ const origin = new URL(process.env.ORIONEX_TEST_URL || 'http://127.0.0.1:8000');
 const { ORIONEX_TEST_MEMBER: username, ORIONEX_TEST_PASSWORD: password } = process.env;
 assert.ok(['127.0.0.1', 'localhost'].includes(origin.hostname) && username && password);
 const bridge = process.env.ORIONEX_BROWSER_BRIDGE && require(process.env.ORIONEX_BROWSER_BRIDGE)(Number(origin.port));
-const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const loginRuns = Number(process.env.ORIONEX_TEST_LOGIN_RUNS || 5);
+const navigationRuns = Number(process.env.ORIONEX_TEST_NAVIGATION_RUNS || 24);
+const memoryRuns = Number(process.env.ORIONEX_TEST_MEMORY_PAIRS || 75);
+const percentile = (values, fraction) => [...values].sort((a, b) => a - b)[Math.ceil(values.length * fraction) - 1];
+const median = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2;
+};
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.ORIONEX_BROWSER_EXECUTABLE });
@@ -31,8 +38,8 @@ const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.l
       else requests[stage]++;
       if (['navigation', 'form', 'memory'].includes(stage) && request.resourceType() === 'document') requests.workspaceDocuments++;
     });
-    const login = [], initial = [], navigation = [], form = [];
-    for (let index = 0; index < 3; index++) {
+    const login = [], initial = [], navigation = [], form = [], representative = [], scripts = [];
+    for (let index = 0; index < loginRuns; index++) {
       await context.clearCookies();
       stage = 'initial';
       await page.goto(new URL('/login/', origin).href);
@@ -69,24 +76,34 @@ const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.l
     stage = 'navigation';
     await open('/home/', '.mission-page');
     const scriptBefore = await scriptTime();
-    for (let index = 0; index < 9; index++) {
+    for (let index = 0; index < navigationRuns; index++) {
+      const before = await scriptTime();
       const start = performance.now();
       await open('/profile/', '.profile-page');
       navigation.push(Math.round(performance.now() - start));
+      scripts.push(Math.round((await scriptTime() - before) * 1000));
+      const sectionStarted = performance.now();
+      await open('/activities/', '[data-sync-region="activities"]');
+      representative.push(Math.round(performance.now() - sectionStarted));
       await open('/home/', '.mission-page');
     }
     const navigationScriptMs = Math.round((await scriptTime() - scriptBefore) * 1000);
     const memoryBefore = await dom();
     stage = 'memory';
-    for (let index = 0; index < 25; index++) {
+    const longSessionStarted = performance.now();
+    for (let index = 0; index < memoryRuns; index++) {
       await open('/profile/', '.profile-page');
       await open('/home/', '.mission-page');
     }
     const memoryAfter = await dom();
     assert.equal(requests.workspaceDocuments, 0);
-    console.log(JSON.stringify({ initial, login, navigation, form, medians_ms: {
-      initial: median(initial), login: median(login), navigation: median(navigation), form: median(form),
-    }, navigationScriptMs, requests, memoryBefore, memoryAfter, memoryNavigations: 50 }, null, 2));
+    const samples = { initial, login, navigation, form, representative, scripts };
+    const timings = Object.fromEntries(Object.entries(samples).map(([name, values]) => [
+      name, { samples: values.length, median_ms: median(values),
+        ...(values.length >= 20 && { p95_ms: percentile(values, .95) }) },
+    ]));
+    console.log(JSON.stringify({ samples, timings, navigationScriptMs, requests, memoryBefore, memoryAfter,
+      memoryNavigations: memoryRuns * 2, longSessionSeconds: Math.round((performance.now() - longSessionStarted) / 1000) }, null, 2));
   } finally {
     await browser.close();
     bridge?.stop();

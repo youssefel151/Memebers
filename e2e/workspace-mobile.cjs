@@ -13,7 +13,8 @@ async function route(page, pathname, selector) {
 }
 
 async function check(browser, device, viewport) {
-  const context = await browser.newContext({ ...playwright.devices[device], viewport, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const context = await browser.newContext({ ...playwright.devices[device], viewport, reducedMotion: 'reduce', serviceWorkers: 'block',
+    ...(engine === 'firefox' && { isMobile: false }) });
   try {
     if (bridge) await context.route('**/*', (request) => new URL(request.request().url()).origin === origin.origin
       ? bridge.dispatch(context, request) : request.abort());

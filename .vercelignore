@@ -1,0 +1,19 @@
+# Keep local databases, member records, credentials, and QA tools out of CLI uploads.
+/.env
+/.env.*
+/.e2e/
+/.venv/
+/venv/
+/node_modules/
+/media/
+/output/
+/playwright-report/
+/test-results/
+/udpate version/
+/members.xlsx
+/*.zip
+*.sqlite3*
+*.log
+
+# Vercel's Django build collects static files from the application sources.
+/staticfiles/
