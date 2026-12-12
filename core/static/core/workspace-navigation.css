@@ -22,7 +22,7 @@ body[data-workspace-hidden] {
 
 [data-workspace-progress] {
   position: sticky;
-  top: var(--workspace-topbar-height, 60px);
+  top: var(--orbital-clearance, 60px);
   z-index: 2;
   height: 0;
   pointer-events: none;
