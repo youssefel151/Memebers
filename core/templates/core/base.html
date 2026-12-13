@@ -139,6 +139,7 @@
       {% endif %}
       </div>
       <span class="orbital-indicator" aria-hidden="true"></span>
+      {% if workspace_shell %}<span data-workspace-progress aria-hidden="true" hidden></span>{% endif %}
     </div>
   </header>
   <div class="navigation-skeleton" aria-hidden="true">
@@ -192,7 +193,6 @@
       <p>Orionex uses cookies and device storage for sign-in and preferences. <a href="{% url 'privacy_policy' %}">Learn how we use them</a>.</p>
       <button class="button button-outline button-small" type="button" data-dismiss-device-notice>Dismiss</button>
     </section>
-    {% if workspace_shell %}<div data-workspace-progress aria-hidden="true" hidden></div>{% endif %}
     {% endif %}
     {% if workspace_shell %}<div id="workspace-content">{% endif %}
     {% block body %}{% endblock %}
