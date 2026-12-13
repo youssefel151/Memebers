@@ -47,7 +47,7 @@ window.orionexSync = (() => {
           badge = document.createElement(mobile ? 'i' : 'span');
           badge.className = bell ? 'notification-nav-count' : mobile ? 'mobile-nav-badge'
             : link.closest('.workspace-sidebar') ? 'workspace-nav-badge' : 'badge';
-          (mobile ? link.querySelector(':scope > span:last-child') : link).append(badge);
+          link.append(badge);
         }
         badge.textContent = bell && count > 9 ? '9+' : text;
         if (increased && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

@@ -51,17 +51,6 @@ html:has([data-workspace-shell] dialog[open]) {
     overscroll-behavior: contain;
   }
 
-  [data-workspace-shell] .mobile-bottom-nav {
-    padding-inline: max(7px, var(--workspace-left)) max(7px, var(--workspace-right));
-  }
-
-  html:not([data-theme='dark']) [data-workspace-shell] .mobile-bottom-nav > :is(a, button) { color: #535a74; }
-  html:not([data-theme='dark']) [data-workspace-shell] .mobile-bottom-nav > :is(.active, [aria-expanded='true']) { color: #5438ae; }
-  [data-workspace-shell] .mobile-bottom-nav > :is(a, button):focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: -2px;
-  }
-
   [data-workspace-shell] .workspace-main {
     min-height: calc(100dvh - var(--workspace-header));
     padding-inline: var(--workspace-left) var(--workspace-right);

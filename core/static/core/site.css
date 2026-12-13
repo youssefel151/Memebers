@@ -309,16 +309,93 @@ html[data-theme="dark"] .workspace-sidebar-toggle:hover{background:#252d58;borde
   .workspace-main{min-height:calc(100vh - 60px);margin:0}
   .workspace-app .page{min-height:calc(100vh - 130px);padding:27px 20px 42px}
   .workspace-app .footer{padding:17px 20px calc(22px + env(safe-area-inset-bottom))}
-  .mobile-bottom-nav{position:fixed;z-index:38;right:0;bottom:0;left:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch;min-height:62px;padding:6px 7px calc(6px + env(safe-area-inset-bottom));border-top:1px solid rgba(222,226,239,.9);background:rgba(255,255,255,.96);box-shadow:0 -8px 28px rgba(18,25,58,.08);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-  .mobile-bottom-nav>a,.mobile-bottom-more{position:relative;display:flex;min-width:0;min-height:48px;align-items:center;justify-content:center;flex-direction:column;gap:3px;padding:4px 2px;border:0;border-radius:12px;background:transparent;color:#78809a;font-size:10px;font-weight:700;line-height:1.1;text-align:center;-webkit-tap-highlight-color:transparent}
-  .mobile-bottom-nav svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  .mobile-bottom-nav>a.active,.mobile-bottom-more[aria-expanded="true"]{color:#695be0;background:#f0efff}
-  .mobile-bottom-nav>a:active,.mobile-bottom-more:active{background:#f0efff}
-  .mobile-nav-badge{position:absolute;top:1px;right:calc(50% - 17px);min-width:15px;padding:2px 4px;border-radius:999px;background:#e85067;color:#fff;font-size:8px;font-style:normal;line-height:1}
-  .workspace-app .workspace-main{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
-  html[data-theme="dark"] .mobile-bottom-nav{border-color:#303a63;background:rgba(18,26,56,.97);box-shadow:0 -8px 28px rgba(0,0,0,.22)}
-  html[data-theme="dark"] .mobile-bottom-nav>a,html[data-theme="dark"] .mobile-bottom-more{color:#aeb7d2}
-  html[data-theme="dark"] .mobile-bottom-nav>a.active,html[data-theme="dark"] .mobile-bottom-more[aria-expanded="true"]{color:#d1caff;background:#282651}
+  .mobile-bottom-nav {
+    --dock-ink: #3e4560;
+    --dock-active: #5438ae;
+    --dock-selection: linear-gradient(125deg, rgb(140 120 242 / .22), rgb(95 201 216 / .14));
+    position: fixed;
+    z-index: 38;
+    inset: auto max(12px, var(--workspace-right, env(safe-area-inset-right)))
+      calc(10px + var(--workspace-bottom, env(safe-area-inset-bottom)))
+      max(12px, var(--workspace-left, env(safe-area-inset-left)));
+    max-inline-size: 430px;
+    margin-inline: auto;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 3px;
+    padding: 5px;
+    border: 1px solid rgb(110 96 179 / .24);
+    border-radius: 999px;
+    background: rgb(249 250 255 / .86);
+    box-shadow: inset 0 1px rgb(255 255 255 / .8), 0 8px 30px rgb(24 28 62 / .17);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
+    backdrop-filter: blur(20px) saturate(145%);
+  }
+  html[data-theme="dark"] .mobile-bottom-nav {
+    --dock-ink: #d1d7ec;
+    --dock-active: #dfd5ff;
+    --dock-selection: linear-gradient(125deg, rgb(140 120 242 / .27), rgb(95 201 216 / .13));
+    border-color: rgb(179 154 255 / .32);
+    background: rgb(15 20 41 / .88);
+    box-shadow: inset 0 1px rgb(195 182 255 / .12), 0 8px 28px rgb(0 0 0 / .34);
+  }
+  .mobile-bottom-nav > :is(a, button) {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-inline-size: 0;
+    min-block-size: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--dock-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mobile-bottom-nav svg {
+    display: block;
+    inline-size: 24px;
+    block-size: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .mobile-bottom-nav > :is(.active, [aria-expanded="true"], :active) {
+    background: var(--dock-selection);
+    color: var(--dock-active);
+  }
+  .mobile-bottom-nav > :is(.active, [aria-expanded="true"])::after {
+    content: "";
+    position: absolute;
+    inset-block-end: 5px;
+    inset-inline-start: calc(50% - 2px);
+    inline-size: 4px;
+    block-size: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    pointer-events: none;
+  }
+  .mobile-bottom-nav > :focus-visible {
+    outline: 2px solid var(--dock-active);
+    outline-offset: -2px;
+  }
+  .mobile-nav-badge {
+    position: absolute;
+    inset-block-start: 4px;
+    inset-inline-start: calc(50% + 6px);
+    min-inline-size: 16px;
+    padding: 3px 4px;
+    border-radius: 999px;
+    background: #a62f60;
+    color: white;
+    font: 800 9px/1 'DM Sans', sans-serif;
+    text-align: center;
+  }
+  html:has(.workspace-app) { scroll-padding-block-end: calc(76px + env(safe-area-inset-bottom)); }
+  .workspace-app .workspace-main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 @media(max-width:600px){.landing-page{padding-top:12px}.landing-page .join-callout{margin-bottom:22px}.join-callout{align-items:stretch;flex-direction:column;gap:16px;margin-top:16px;padding:20px;border-radius:18px}.join-callout>.button{width:100%;min-height:46px}.applications-header{align-items:stretch;flex-direction:column;gap:12px;margin-bottom:17px}.applications-header .button{width:100%;min-height:46px}.application-card{grid-template-columns:minmax(0,1fr);gap:16px;padding:17px}.application-info h2{font-size:18px}.application-actions{gap:9px}.application-status-form{grid-template-columns:minmax(0,1fr) auto;gap:8px}.application-status-form select{height:46px;min-height:46px;max-height:46px;font-size:13px}.application-status-form button{min-width:98px}.application-remove summary{min-height:44px}}
 @media(max-width:380px){.workspace-app .nav-wrap{gap:5px;padding-inline:9px}.workspace-app .brand{font-size:13px}.workspace-app .brand img{width:27px;height:27px}.workspace-app .mobile-menu-toggle,.workspace-app .nav-wrap>.theme-toggle,.workspace-app .nav-wrap>.notification-nav-button,.workspace-app .nav-wrap>.language-quick-toggle{width:34px;height:34px;flex-basis:34px}}

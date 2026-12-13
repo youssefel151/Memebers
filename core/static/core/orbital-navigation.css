@@ -276,6 +276,8 @@ html[data-theme="dark"] .site-header.orbital-header {
   text-transform: uppercase;
 }
 
+.orbital-explore .orbital-dropdown-label { color: var(--orbital-star); }
+
 .orbital-dropdown a {
   display: flex;
   align-items: center;
