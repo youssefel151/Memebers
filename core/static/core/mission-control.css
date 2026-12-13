@@ -349,7 +349,7 @@ html[data-theme="dark"] .mission-control {
 .mc-pulse-link > .mc-arrow { margin-left: auto; }
 .mc-unread { display: inline-flex; align-items: center; gap: 6px; color: var(--mc-muted); font-size: .74rem; }
 .mc-unread i { position: relative; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--mc-cyan); }
-.mc-unread i::after, .mission-control .notification-nav-count::after {
+.mc-unread i::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -358,11 +358,6 @@ html[data-theme="dark"] .mission-control {
   color: var(--mc-cyan);
   pointer-events: none;
 }
-.mission-control .notification-nav-count {
-  right: 0;
-  background: #6742cc;
-}
-.mission-control .notification-nav-count::after { inset: 3px; }
 .mc-admin { margin-top: var(--mc-gap); }
 .mc-admin-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 7px; }
 .mc-admin-links a { display: flex; align-items: center; justify-content: space-between; gap: 7px; padding: 8px 11px; min-height: 44px; border: 1px solid var(--mc-line); border-radius: 9px; font-size: .8rem; font-weight: 800; }
@@ -405,7 +400,7 @@ html[data-theme="dark"] .mission-control {
   .mc-button, .mc-stat, .mc-shortcut .mc-arrow, .mc-event-link .mc-arrow { transition: transform .18s ease, border-color .18s ease, background-color .18s ease; }
   .mc-button:active, .mc-stat:active { transform: scale(.98); }
   .mc-shortcut:is(:hover, :focus-visible) .mc-arrow, .mc-event-link:is(:hover, :focus-visible) .mc-arrow { transform: translateX(3px); }
-  .mc-unread i::after, .mission-control .notification-nav-count::after { animation: mc-notification 1.6s ease-out 3 both; }
+  .mc-unread i::after { animation: mc-notification 1.6s ease-out 3 both; }
   @keyframes mc-notification { from { opacity: .86; } to { transform: scale(2.5); opacity: 0; } }
   .mc-orbit { view-transition-name: mission-orbit; }
   ::view-transition-old(root), ::view-transition-new(root),

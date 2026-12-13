@@ -85,6 +85,8 @@ function syncResponse(page, topic) {
     const item = page.locator('[data-sync-region="notification-menu"]').getByText(marker, { exact: false });
     await item.waitFor();
     assert.match(await item.textContent(), /Nouvelle annonce/);
+    const preview = page.locator('.notification-preview.is-unread').filter({ hasText: marker });
+    assert.ok(await preview.locator('time[datetime]').isVisible());
     const summary = syncResponse(page, 'summary');
     await pulse(page);
     await summary;

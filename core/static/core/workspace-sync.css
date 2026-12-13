@@ -2,12 +2,139 @@
 .workspace-notification-menu > summary::after { display: none; }
 .workspace-notification-menu > summary { list-style: none; cursor: pointer; }
 .workspace-notification-menu > summary::-webkit-details-marker { display: none; }
+.workspace-notification-menu[open] > .notification-nav-button {
+  background: var(--orbital-hover);
+  border-color: var(--orbital-line);
+}
 
-.workspace-notification-panel { width: min(21rem, calc(100vw - 2rem)); }
-.workspace-notification-panel [data-sync-region] { max-height: min(45vh, 20rem); overflow: auto; }
-.workspace-notification-panel [data-sync-key] { padding: .35rem .5rem; overflow-wrap: anywhere; }
-.workspace-notification-panel [data-sync-key].is-unread { border-inline-start: 2px solid var(--amethyst); }
-.workspace-notification-panel a { display: block; }
+.workspace-notification-panel {
+  --notification-bottom-space: 20px;
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(100% + var(--orbital-block) + 10px);
+  inset-inline-end: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  inline-size: min(23rem, calc(100vw - 24px));
+  max-block-size: min(28rem, calc(100vh - var(--orbital-clearance) - var(--notification-bottom-space) - env(safe-area-inset-bottom)));
+  max-block-size: min(28rem, calc(100dvh - var(--orbital-clearance) - var(--notification-bottom-space) - env(safe-area-inset-bottom)));
+  overflow: hidden;
+  border: 1px solid var(--orbital-line);
+  border-radius: 21px;
+  background: rgb(var(--orbital-surface));
+  color: var(--orbital-text);
+  box-shadow: var(--orbital-shadow);
+}
+
+.workspace-notification-menu:not([open]) > .workspace-notification-panel { display: none; }
+
+.workspace-notification-heading {
+  margin: 0;
+  padding: 13px 16px;
+  border-block-end: 1px solid var(--orbital-line);
+  font: 800 .9375rem/1.3 Manrope, 'DM Sans', sans-serif;
+}
+
+.workspace-notification-panel [data-sync-region] {
+  min-block-size: 0;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.workspace-notification-panel [data-sync-region]:empty { padding: 0; }
+
+.notification-preview + .notification-preview { margin-block-start: 2px; }
+.notification-preview-content {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  min-block-size: 48px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: .875rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.notification-preview-title { font-weight: 600; }
+.notification-preview-content time {
+  color: var(--orbital-muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.notification-preview:where(.is-unread) .notification-preview-content {
+  padding-inline-end: 29px;
+  background: var(--orbital-track);
+}
+
+.notification-preview.is-unread .notification-preview-title { font-weight: 800; }
+.notification-preview.is-unread .notification-preview-content::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 15px;
+  inset-inline-end: 13px;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--orbital-star);
+}
+
+.notification-preview-empty {
+  margin: 0;
+  padding: 18px 10px;
+  color: var(--orbital-muted);
+  font-size: .875rem;
+  text-align: center;
+}
+
+.workspace-notification-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-block-size: 48px;
+  padding: 8px 16px;
+  border-block-start: 1px solid var(--orbital-line);
+  color: var(--orbital-star);
+  font-size: .8125rem;
+  font-weight: 800;
+}
+
+.workspace-notification-footer svg {
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.workspace-notification-footer:dir(rtl) svg { scale: -1 1; }
+.workspace-notification-panel a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  background: var(--orbital-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .workspace-notification-panel a:hover { background: var(--orbital-hover); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-notification-menu[open] > .workspace-notification-panel {
+    animation: notification-panel-in var(--orbital-motion) both;
+  }
+
+  @keyframes notification-panel-in {
+    from { transform: translateY(-4px); }
+    to { transform: none; }
+  }
+}
 
 .workspace-connection {
   position: fixed;
@@ -24,6 +151,10 @@
 [data-sync-new-messages]:not([hidden]) { position: sticky; bottom: 5.5rem; z-index: 2; }
 
 @media (max-width: 760px) {
-  .workspace-app .nav-wrap > .workspace-notification-menu { order: 3; }
-  .workspace-notification-menu .nav-dropdown-right { inset-inline-end: -2.5rem; }
+  .workspace-notification-menu { position: static; }
+  .workspace-notification-panel {
+    --notification-bottom-space: 86px;
+    inset-block-start: calc(100% + 8px);
+    inline-size: min(24rem, 100%);
+  }
 }

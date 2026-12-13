@@ -215,6 +215,23 @@ html[data-theme="dark"] .site-header.orbital-header {
   margin: auto;
 }
 
+.orbital-controls .notification-nav-count {
+  inset: auto;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding-inline: 3px;
+  border: 1px solid rgb(var(--orbital-surface));
+  background: var(--orbital-star);
+  color: rgb(var(--orbital-surface));
+  font-size: .625rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
 .orbital-header :is(.orbital-controls > button, .orbital-brand > button, .orbital-controls .notification-nav-button):is(:focus-visible, [aria-expanded="true"]) {
   background: var(--orbital-hover);
   border-color: var(--orbital-line);
@@ -463,13 +480,6 @@ html[data-theme="dark"] .site-header.orbital-header {
   .site-header.orbital-header.workspace-topbar .orbital-bar { grid-template-columns: 1fr auto; }
   .workspace-topbar :is(.orbital-nav, .orbital-indicator) { display: none; }
   .workspace-topbar .workspace-profile-menu { display: none; }
-  .workspace-topbar .workspace-notification-menu { position: static; }
-  .workspace-topbar .orbital-controls > .workspace-notification-menu > .nav-dropdown {
-    inset-block-start: calc(100% + 8px);
-    min-inline-size: 0;
-    inline-size: min(21rem, 100%);
-  }
-
   .workspace-app .workspace-main { min-block-size: calc(100dvh - var(--orbital-clearance)); }
 
   .workspace-app .workspace-sidebar {

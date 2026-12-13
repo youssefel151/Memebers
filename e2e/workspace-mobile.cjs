@@ -45,13 +45,16 @@ async function check(browser, device, viewport) {
     await bell.tap();
     const panel = page.locator('.workspace-notification-panel');
     await panel.waitFor();
+    const dock = page.getByRole('navigation', { name: 'Quick navigation' });
+    const dockBounds = await dock.boundingBox();
     const panelBounds = await panel.boundingBox();
     assert.ok(panelBounds.x >= 0 && panelBounds.x + panelBounds.width <= viewport.width);
+    assert.ok(panelBounds.y + panelBounds.height < dockBounds.y);
+    assert.match(await panel.evaluate((node) => getComputedStyle(node).backgroundColor), /^rgb\(/);
+    assert.ok(await panel.getByRole('link', { name: 'View all notifications' }).isVisible());
     await bell.tap();
     await panel.waitFor({ state: 'hidden' });
-    const dock = page.getByRole('navigation', { name: 'Quick navigation' });
     assert.equal(await dock.getByRole('link', { name: 'Home' }).getAttribute('aria-current'), 'page');
-    const dockBounds = await dock.boundingBox();
     assert.ok(dockBounds.x > 0 && dockBounds.x + dockBounds.width < viewport.width);
     assert.ok(dockBounds.y + dockBounds.height < viewport.height);
     const inset = await dock.evaluate((nav) => {
