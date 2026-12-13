@@ -46,8 +46,7 @@ html[data-theme="dark"] .mission-control {
   color: var(--mc-text);
 }
 .mission-page :where(h1, h2, h3, p, strong, small, time) { overflow-wrap: anywhere; }
-.mission-page a:focus-visible,
-.mission-control .mobile-bottom-nav :is(a, button):focus-visible {
+.mission-page a:focus-visible {
   outline: 2px solid var(--mc-focus);
   outline-offset: 3px;
 }
@@ -395,26 +394,6 @@ html[data-theme="dark"] .mission-control {
   .mc-bento { grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); }
 }
 .mc-actions-panel:first-child, .mc-pulse-panel:not(.mc-work-panel + .mc-pulse-panel) { grid-column: 1 / -1; }
-@media (max-width: 760px) {
-  html:has(.mission-control) { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-  .mission-control .mobile-bottom-nav {
-    background: var(--mc-surface);
-    background: color-mix(in srgb, var(--mc-surface) 93%, transparent);
-    border-color: var(--mc-line);
-    padding-inline: max(7px, env(safe-area-inset-left)) max(7px, env(safe-area-inset-right));
-  }
-  .mission-control .mobile-bottom-nav > :is(a, button) { color: var(--mc-muted); }
-  .mission-control .mobile-bottom-nav > :is(.active, [aria-expanded="true"]) { color: var(--mc-violet); background: var(--mc-violet-bg); }
-  .mission-control .mobile-bottom-nav > :is(.active, [aria-expanded="true"])::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    width: 19px;
-    height: 2px;
-    border-radius: 6px;
-    background: currentColor;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   .mc-mesh { animation: mc-mesh-drift 15s ease-in-out infinite alternate; }
   @keyframes mc-mesh-drift { to { transform: translate3d(-3%, 4%, 0) scale(1.08); } }
@@ -428,10 +407,6 @@ html[data-theme="dark"] .mission-control {
   .mc-shortcut:is(:hover, :focus-visible) .mc-arrow, .mc-event-link:is(:hover, :focus-visible) .mc-arrow { transform: translateX(3px); }
   .mc-unread i::after, .mission-control .notification-nav-count::after { animation: mc-notification 1.6s ease-out 3 both; }
   @keyframes mc-notification { from { opacity: .86; } to { transform: scale(2.5); opacity: 0; } }
-  .mission-control .mobile-bottom-nav > :is(.active, [aria-expanded="true"])::after { animation: mc-nav-indicator .25s ease-out both; }
-  .mission-control .mobile-bottom-nav svg { transition: transform .18s ease; }
-  .mission-control .mobile-bottom-nav > :is(a, button):active svg { transform: translateY(-3px); }
-  @keyframes mc-nav-indicator { from { opacity: .3; transform: scaleX(.35); } }
   .mc-orbit { view-transition-name: mission-orbit; }
   ::view-transition-old(root), ::view-transition-new(root),
   ::view-transition-old(mission-orbit), ::view-transition-new(mission-orbit) { animation-duration: .22s; }

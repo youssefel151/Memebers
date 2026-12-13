@@ -49,13 +49,25 @@ async function check(browser, device, viewport) {
     assert.ok(panelBounds.x >= 0 && panelBounds.x + panelBounds.width <= viewport.width);
     await bell.tap();
     await panel.waitFor({ state: 'hidden' });
-    const inset = await page.evaluate(() => {
+    const dock = page.getByRole('navigation', { name: 'Quick navigation' });
+    assert.equal(await dock.getByRole('link', { name: 'Home' }).getAttribute('aria-current'), 'page');
+    const dockBounds = await dock.boundingBox();
+    assert.ok(dockBounds.x > 0 && dockBounds.x + dockBounds.width < viewport.width);
+    assert.ok(dockBounds.y + dockBounds.height < viewport.height);
+    const inset = await dock.evaluate((nav) => {
       document.body.style.setProperty('--workspace-left', '18px');
-      const padding = getComputedStyle(document.querySelector('.mobile-bottom-nav')).paddingLeft;
+      const left = nav.getBoundingClientRect().left;
       document.body.style.removeProperty('--workspace-left');
-      return padding;
+      return left;
     });
-    assert.equal(inset, '18px');
+    assert.equal(inset, 18);
+    await page.evaluate(() => {
+      window.orionexSync.applyCounts({ messages: 0 });
+      window.orionexSync.applyCounts({ messages: 2 });
+    });
+    const badge = dock.getByRole('link', { name: /^Messages/ }).locator('> .mobile-nav-badge');
+    assert.equal(await badge.textContent(), '2');
+    assert.ok(await badge.isVisible());
     const more = page.locator('.mobile-bottom-more');
     await more.tap();
     assert.equal(await more.getAttribute('aria-expanded'), 'true');
