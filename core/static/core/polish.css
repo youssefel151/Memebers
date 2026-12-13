@@ -310,7 +310,7 @@ html[data-theme="dark"] :is(.form-card, .login-wrap) .errorlist { color: #ffafbe
 
 /* 7. Header declutter on phones for signed-in members: theme and language move into the menu drawer. */
 .pref-row{display:none}
-@media(max-width:560px){
+@media(max-width:760px){
   .workspace-app .site-header .theme-toggle,.workspace-app .site-header .language-quick-toggle{display:none}
   .workspace-app .pref-row{display:flex;gap:10px;padding:12px 8px 6px;border-top:1px solid #edf0f6}
   html[data-theme="dark"] .pref-row{border-color:#293458}
@@ -343,7 +343,7 @@ html[data-theme="dark"] .scanner #result.status-error{background:rgba(220,83,112
 .qr-zoom button{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));margin:0}
 .qr-zoom button:focus-visible{outline-color:#d7ceff}
 @keyframes qr-zoom-in{from{opacity:0}to{opacity:1}}
-@media(max-width:560px){.workspace-app .pref-row{margin-top:auto}.workspace-app .pref-row+.workspace-sidebar-account{margin-top:0}}
+@media(max-width:760px){.workspace-app .pref-row{margin-top:auto}.workspace-app .pref-row+.workspace-sidebar-account{margin-top:0}}
 
 /* Fonts: these two rules named Manrope with no fallback, so numbers showed in a serif font while it loaded. */
 .stat strong,.dashboard-event-date b{font-family:Manrope,'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
