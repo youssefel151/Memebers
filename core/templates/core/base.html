@@ -119,7 +119,12 @@
         <summary class="notification-nav-button" aria-label="Notifications{% if notification_unread %}, {{ notification_unread }} unread{% endif %}" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{% if notification_unread %}<span class="notification-nav-count">{% if notification_unread > 9 %}9+{% else %}{{ notification_unread }}{% endif %}</span>{% endif %}</summary>
         <div class="workspace-notification-panel">
           <p class="workspace-notification-heading">Notifications</p>
-          <div data-sync-region="notification-menu"></div>
+          <div data-sync-region="notification-menu">
+            <p class="notification-preview-status" role="status">
+              <span class="notification-loading">Loading notifications…</span>
+              <span class="notification-error" hidden>Couldn’t load notifications.</span>
+            </p>
+          </div>
           <a class="workspace-notification-footer" href="/notifications/">
             <span>View all notifications</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
