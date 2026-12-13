@@ -36,19 +36,6 @@ html:has([data-workspace-shell] dialog[open]) {
     overscroll-behavior: contain;
   }
 
-  [data-workspace-shell] .workspace-notification-menu { position: static; }
-  [data-workspace-shell] .workspace-notification-menu .workspace-notification-panel {
-    position: absolute;
-    inset-block-start: 100%;
-    inset-inline: auto max(9px, var(--workspace-right));
-    width: min(21rem, calc(100% - max(9px, var(--workspace-left)) - max(9px, var(--workspace-right))));
-  }
-
-  [data-workspace-shell] .workspace-notification-panel [data-sync-region] {
-    max-height: min(45dvh, 20rem);
-    overscroll-behavior: contain;
-  }
-
   [data-workspace-shell] .workspace-main {
     min-height: calc(100dvh - var(--workspace-header));
     padding-inline: var(--workspace-left) var(--workspace-right);
