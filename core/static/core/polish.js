@@ -334,6 +334,8 @@
       themeBtn.type = 'button';
       themeBtn.className = 'pref-btn pref-theme';
       themeBtn.replaceChildren(...Array.from(themeToggle.childNodes, (node) => node.cloneNode(true)));
+      themeBtn.setAttribute('aria-label', themeToggle.getAttribute('aria-label'));
+      themeBtn.title = themeToggle.title;
       const languageBtn = document.createElement('button');
       languageBtn.type = 'button';
       languageBtn.className = 'pref-btn';
@@ -346,15 +348,12 @@
          observers rewriting each other's text would loop forever. Only write when the value changed. */
       const setIfChanged = (node, prop, value) => { if (node[prop] !== value) node[prop] = value; };
       const mirror = () => {
-        themeBtn.setAttribute('aria-label', themeToggle.getAttribute('aria-label') || '');
         if (!workspaceLanguage) {
           languageBtn.setAttribute('aria-label', languageToggle.getAttribute('aria-label') || '');
           setIfChanged(languageBtn, 'textContent', languageToggle.textContent.trim());
         }
       };
       const mirrorSoon = () => window.setTimeout(mirror, 60);
-      themeBtn.addEventListener('click', () => { themeToggle.click(); mirrorSoon(); });
-      themeToggle.addEventListener('click', mirrorSoon);
       if (!workspaceLanguage) {
         languageBtn.addEventListener('click', () => { languageToggle.click(); mirrorSoon(); window.setTimeout(mirror, 400); });
         languageToggle.addEventListener('click', mirrorSoon);
