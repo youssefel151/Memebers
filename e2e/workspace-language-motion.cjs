@@ -179,8 +179,13 @@ async function adminFlow(browser) {
   const progress = visibleProgress(page);
   await progress.waitFor({ state: 'attached' });
   assert.equal(await page.locator('#main-content').getAttribute('aria-busy'), 'true');
-  assert.equal(await progress.locator('> *').count(), 0);
-  assert.equal(await progress.evaluate((bar) => getComputedStyle(bar, '::before').height), '3px');
+  const [line, bar] = await Promise.all([
+    progress.boundingBox(),
+    page.locator('.orbital-bar').boundingBox(),
+  ]);
+  assert.equal(line.height, 2);
+  assert.ok(line.x > bar.x && line.x + line.width < bar.x + bar.width);
+  assert.ok(line.y >= bar.y && line.y + line.height < bar.y + bar.height);
   await page.waitForURL('**/profile/');
   await progress.waitFor({ state: 'detached' });
   assert.equal(await page.locator('#main-content').getAttribute('aria-busy'), 'false');

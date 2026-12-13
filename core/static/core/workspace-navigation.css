@@ -21,30 +21,25 @@ body[data-workspace-hidden] {
 }
 
 [data-workspace-progress] {
-  position: sticky;
-  top: var(--orbital-clearance, 60px);
-  z-index: 2;
-  height: 0;
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 3px;
+  inline-size: min(44%, 10rem);
+  block-size: 2px;
+  margin-inline: auto;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--amethyst), var(--glacier));
   pointer-events: none;
 }
 
-[data-workspace-progress]::before {
-  content: '';
-  display: block;
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--amethyst), var(--glacier));
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  [data-workspace-progress]::before {
-    transform-origin: left;
+  [data-workspace-progress]:not([hidden]) {
     animation: workspace-progress var(--workspace-load, 650ms) var(--workspace-ease, ease-out) both;
   }
 
   @keyframes workspace-progress {
-    from { transform: scaleX(.04); }
-    to { transform: scaleX(.82); }
+    from { transform: scaleX(.15); }
+    to { transform: scaleX(1); }
   }
 }
 
