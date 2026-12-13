@@ -36,8 +36,6 @@ html:has([data-workspace-shell] dialog[open]) {
     overscroll-behavior: contain;
   }
 
-  [data-workspace-shell] .workspace-backdrop { inset-block-start: var(--workspace-header); }
-
   [data-workspace-shell] .workspace-notification-menu { position: static; }
   [data-workspace-shell] .workspace-notification-menu .workspace-notification-panel {
     position: absolute;

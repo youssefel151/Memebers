@@ -304,7 +304,7 @@ html[data-theme="dark"] .workspace-sidebar-toggle:hover{background:#252d58;borde
   .workspace-app .nav-user{display:none}
   .workspace-app .workspace-sidebar{z-index:45;top:60px;right:0;left:auto;width:min(290px,84vw);padding-bottom:calc(12px + env(safe-area-inset-bottom));border-right:0;border-left:1px solid #e5e8f1;box-shadow:-16px 0 40px rgba(12,18,48,.12);transform:translateX(105%);transition:transform .22s ease}
   .workspace-sidebar-open .workspace-sidebar{transform:translateX(0)}
-  .workspace-backdrop{position:fixed;z-index:40;inset:60px 0 0;background:rgba(10,15,37,.36);opacity:0;pointer-events:none;transition:opacity .2s}
+  .workspace-backdrop{position:fixed;z-index:40;inset:0;background:rgba(10,15,37,.36);opacity:0;pointer-events:none;transition:opacity .2s}
   .workspace-sidebar-open .workspace-backdrop{display:block;opacity:1;pointer-events:auto}
   .workspace-main{min-height:calc(100vh - 60px);margin:0}
   .workspace-app .page{min-height:calc(100vh - 130px);padding:27px 20px 42px}

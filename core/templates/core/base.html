@@ -19,9 +19,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Michroma&display=swap">
   <script nonce="{{ csp_nonce }}">try{var s=localStorage.getItem('orionex-theme');if(s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.dataset.theme='dark';document.getElementById('theme-color-meta').content='#0b1026'}}catch(e){}</script>
-  <link rel="stylesheet" href="{% static 'core/site.css' %}?v=mobile-dock-1">
+  <link rel="stylesheet" href="{% static 'core/site.css' %}?v=mobile-backdrop-1">
   <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=workspace-mobile-prefs-1">
-  <script defer src="{% static 'core/polish.js' %}?v=workspace-sync-1"></script>
+  <script defer src="{% static 'core/polish.js' %}?v=mobile-theme-1"></script>
   <script defer src="{% static 'core/language.js' %}?v=orbital-language-1"></script>
   {% if workspace_shell or request.resolver_match.url_name == 'login' %}
   <script defer src="{% static 'core/workspace-requests.js' %}"></script>
@@ -311,7 +311,9 @@
         closeMobileMenu(true);
       } else {
         setMobileMenuOpen(true);
-        (workspaceApp ? drawer : publicNav).focus({ preventScroll: true });
+        const menu = workspaceApp ? drawer : publicNav;
+        const firstLink = workspaceApp && event.detail === 0 ? menu.querySelector('a[href]') : null;
+        (firstLink || menu).focus({ preventScroll: !firstLink });
       }
     };
 
@@ -429,13 +431,14 @@
     });
     updateOrbitalDensity();
     updateIndicator();
-    const themeToggle = document.querySelector('.theme-toggle');
     const themeColorMeta = document.getElementById('theme-color-meta');
     const syncThemeControl = () => {
       const isDark = document.documentElement.dataset.theme === 'dark';
       const label = isDark ? 'Switch to light mode' : 'Switch to dark mode';
-      themeToggle.setAttribute('aria-label', label);
-      themeToggle.title = label;
+      for (const control of document.querySelectorAll('.theme-toggle, .pref-theme')) {
+        control.setAttribute('aria-label', label);
+        control.title = label;
+      }
       if (themeColorMeta) themeColorMeta.content = isDark ? '#0b1026' : '#f6f7fb';
     };
     syncThemeControl();
@@ -446,8 +449,9 @@
       try { localStorage.setItem('orionex-theme', nextTheme); } catch (e) {}
       syncThemeControl();
     };
-    themeToggle.addEventListener('click', () => {
-      const animate = document.body.classList.contains('mission-control') &&
+    document.addEventListener('click', (event) => {
+      if (!event.target.closest('.theme-toggle, .pref-theme')) return;
+      const animate = !mobileMenuIsOpen() && document.body.classList.contains('mission-control') &&
         document.startViewTransition && window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
       if (animate) document.startViewTransition(toggleTheme);
       else toggleTheme();

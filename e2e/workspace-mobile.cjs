@@ -71,6 +71,9 @@ async function check(browser, device, viewport) {
     const more = page.locator('.mobile-bottom-more');
     await more.tap();
     assert.equal(await more.getAttribute('aria-expanded'), 'true');
+    const drawer = page.locator('#workspace-sidebar');
+    assert.ok(await drawer.evaluate((node) =>
+      node === document.activeElement && getComputedStyle(node).outlineStyle === 'none'));
     assert.equal(await page.locator('.workspace-main').evaluate((node) => node.inert), true);
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow), 'hidden');
     assert.equal(await page.locator('.pref-theme').evaluate((node) => node.getBoundingClientRect().height), 44);
@@ -79,6 +82,12 @@ async function check(browser, device, viewport) {
     await page.waitForFunction(() => document.documentElement.lang === 'fr');
     await language.tap();
     await page.waitForFunction(() => document.documentElement.lang === 'en');
+    await page.keyboard.press('Escape');
+    assert.equal(await more.evaluate((node) => node === document.activeElement), true);
+    await page.keyboard.press('Enter');
+    const firstLink = drawer.locator('.workspace-nav a').first();
+    assert.ok(await firstLink.evaluate((node) =>
+      node === document.activeElement && node.matches(':focus-visible') && getComputedStyle(node).outlineStyle !== 'none'));
     await page.keyboard.press('Escape');
     assert.equal(await more.evaluate((node) => node === document.activeElement), true);
 
@@ -92,6 +101,33 @@ async function check(browser, device, viewport) {
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
     assert.equal(await pass.evaluate((node) => document.activeElement === node), true);
+
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await header.locator('.orbital-bar').waitFor();
+    await page.waitForFunction(() => window.scrollY > 28);
+    const scrollPosition = await page.evaluate(() => window.scrollY);
+    const bar = header.locator('.orbital-bar');
+    const headerTop = (await bar.boundingBox()).y;
+    await more.tap();
+    assert.equal(await more.getAttribute('aria-expanded'), 'true');
+    assert.ok(await bar.evaluate((node) => {
+      const bounds = node.getBoundingClientRect();
+      const backdrop = document.querySelector('.workspace-backdrop');
+      return backdrop.getBoundingClientRect().top === 0 &&
+        document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2) === backdrop;
+    }));
+    const theme = drawer.locator('.pref-theme');
+    const wasDark = await page.evaluate(() => document.documentElement.dataset.theme === 'dark');
+    for (const dark of [!wasDark, wasDark]) {
+      await theme.tap();
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme === 'dark'), dark);
+      assert.equal(await more.getAttribute('aria-expanded'), 'true');
+      assert.equal((await bar.boundingBox()).y, headerTop);
+    }
+    await page.keyboard.press('Escape');
+    assert.equal(await more.getAttribute('aria-expanded'), 'false');
+    assert.equal((await bar.boundingBox()).y, headerTop);
+    assert.equal(await page.evaluate(() => window.scrollY), scrollPosition);
 
     await route(page, '/messages/', '.mobile-bottom-nav a[href="/messages/"]');
     await route(page, conversation, `#workspace-content a[href="${conversation}"]`);
