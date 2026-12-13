@@ -212,6 +212,8 @@
     "This preference is saved on this device. On iPhone, enabling tilt asks for motion access.":"Cette préférence est enregistrée sur cet appareil. Sur iPhone, l’activation demande l’accès aux mouvements.",
     "More":"Plus",
     "Loading page":"Chargement de la page",
+    "Loading notifications…":"Chargement des notifications…",
+    "Couldn’t load notifications.":"Impossible de charger les notifications.",
     "Hide sidebar":"Masquer le menu latéral",
     "Show sidebar":"Afficher le menu latéral",
     "Open more navigation":"Ouvrir le menu",

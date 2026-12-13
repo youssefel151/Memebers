@@ -43,7 +43,23 @@
   scrollbar-width: thin;
 }
 
-.workspace-notification-panel [data-sync-region]:empty { padding: 0; }
+.notification-loading:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+
+.notification-loading::before {
+  content: "";
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--orbital-line);
+  border-block-start-color: var(--orbital-star);
+  border-inline-end-color: var(--orbital-star);
+}
 
 .notification-preview + .notification-preview { margin-block-start: 2px; }
 .notification-preview-content {
@@ -82,6 +98,7 @@
   background: var(--orbital-star);
 }
 
+.notification-preview-status,
 .notification-preview-empty {
   margin: 0;
   padding: 18px 10px;
@@ -126,6 +143,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .notification-loading::before { animation: notification-spin .8s linear infinite; }
+  @keyframes notification-spin { to { transform: rotate(1turn); } }
+
   .workspace-notification-menu[open] > .workspace-notification-panel {
     animation: notification-panel-in var(--orbital-motion) both;
   }

@@ -72,8 +72,19 @@ function syncResponse(page, topic) {
     await open(page, '/settings/');
     await page.locator('#first_name').fill('Unsaved fixture');
     const bell = page.locator('[data-sync-menu] summary');
+    let releaseMenu;
+    const menuPending = new Promise(resolve => { releaseMenu = resolve; });
+    await page.route('**/workspace/sync/?topic=notification-menu', async route => {
+      await menuPending;
+      await route.fallback();
+    }, { times: 1 });
     await bell.click();
+    const loading = page.locator('[data-sync-menu] .notification-loading');
+    await loading.waitFor({ state: 'visible' });
+    assert.equal(await page.locator('.notification-preview-empty').count(), 0);
+    releaseMenu();
     await page.waitForFunction(() => Boolean(document.querySelector('[data-sync-region="notification-menu"] [data-sync-key]')));
+    assert.equal(await loading.count(), 0);
 
     await open(author.page, '/announcements/new/');
     await author.page.locator('#id_title').fill(marker);

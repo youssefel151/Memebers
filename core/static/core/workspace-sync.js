@@ -123,7 +123,16 @@ window.orionexSync = (() => {
     };
     const now = () => performance.now();
 
+    // The first successful sync replaces the placeholder. Keep cached rows during refreshes.
+    function notificationLoading(loading) {
+      const placeholder = menu?.querySelector('.notification-preview-status');
+      if (!placeholder) return;
+      placeholder.querySelector('.notification-loading').hidden = !loading;
+      placeholder.querySelector('.notification-error').hidden = loading;
+    }
+
     function connection() {
+      if (navigator.onLine === false) notificationLoading(false);
       status.hidden = navigator.onLine !== false && failures < 2;
       const text = navigator.onLine === false ? requests.t('Offline', 'Hors ligne')
         : requests.t('Reconnecting…', 'Reconnexion…');
@@ -246,6 +255,7 @@ window.orionexSync = (() => {
       if (!allowed() || active || receipt) return;
       const job = [...jobs.values()].sort((a, b) => a.due - b.due)[0];
       if (!job || Math.max(job.due, retryAt) > now()) { schedule(); return; }
+      if (job.topic === 'notification-menu') notificationLoading(true);
       const scheduled = job.due = now() + delay(job);
       const controller = new AbortController();
       const request = { controller, job };
@@ -266,7 +276,11 @@ window.orionexSync = (() => {
           document.dispatchEvent(new Event('workspace:identity-changed'));
           return;
         }
-        if (response.status === 403 || response.status === 404) { jobs.delete(job.topic); return; }
+        if (response.status === 403 || response.status === 404) {
+          if (job.topic === 'notification-menu') notificationLoading(false);
+          jobs.delete(job.topic);
+          return;
+        }
         if (response.status !== 304) {
           const seconds = Number(response.headers.get('Retry-After'));
           if (Number.isFinite(seconds) && seconds > 0) retryHint = seconds * 1000;
@@ -284,6 +298,7 @@ window.orionexSync = (() => {
         retryAt = 0;
       } catch {
         if (timedOut || !controller.signal.aborted) {
+          if (job.topic === 'notification-menu' && jobs.get(job.topic) === job) notificationLoading(false);
           failures++;
           const backoff = Math.min(120000, 2500 * 2 ** Math.min(failures - 1, 6) * (.9 + Math.random() * .2));
           retryAt = now() + Math.max(retryHint, backoff);
@@ -312,8 +327,10 @@ window.orionexSync = (() => {
       schedule();
     });
     menu?.addEventListener('toggle', () => {
-      if (menu.open) subscribe('notification-menu', menu.querySelector('[data-sync-region]'), true);
-      else {
+      if (menu.open) {
+        notificationLoading(navigator.onLine !== false);
+        subscribe('notification-menu', menu.querySelector('[data-sync-region]'), true);
+      } else {
         jobs.delete('notification-menu');
         if (active?.job.topic === 'notification-menu') cancel();
       }
