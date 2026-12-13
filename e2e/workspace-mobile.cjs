@@ -37,6 +37,11 @@ async function check(browser, device, viewport) {
     assert.equal(measured.viewport, viewport.width);
     assert.ok(measured.notificationTarget >= 44, `Notification target: ${JSON.stringify(measured)}`);
     const bell = page.locator('.notification-nav-button');
+    const header = page.locator('.workspace-topbar');
+    assert.ok(await header.locator('.brand-wordmark').isVisible());
+    for (const selector of ['.theme-toggle', '.language-quick-toggle', '.mobile-menu-toggle']) {
+      assert.equal(await header.locator(selector).isVisible(), false, selector);
+    }
     await bell.tap();
     const panel = page.locator('.workspace-notification-panel');
     await panel.waitFor();

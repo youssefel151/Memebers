@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Michroma&display=swap">
   <script nonce="{{ csp_nonce }}">try{var s=localStorage.getItem('orionex-theme');if(s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.dataset.theme='dark';document.getElementById('theme-color-meta').content='#0b1026'}}catch(e){}</script>
   <link rel="stylesheet" href="{% static 'core/site.css' %}?v=glass-cards-1">
-  <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=orbit-mobile-contrast-1">
+  <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=workspace-mobile-prefs-1">
   <script defer src="{% static 'core/polish.js' %}?v=workspace-sync-1"></script>
   <script defer src="{% static 'core/language.js' %}?v=orbital-language-1"></script>
   {% if workspace_shell or request.resolver_match.url_name == 'login' %}
@@ -132,9 +132,11 @@
         <div class="nav-dropdown nav-dropdown-right"><a href="/profile/">My profile</a><a href="/settings/">Settings</a></div>
       </details>
       {% endif %}
-        <button type="button" class="mobile-menu-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="{% if user.is_authenticated %}workspace-sidebar{% else %}public-navigation{% endif %}" title="Open navigation">
+      {% if not user.is_authenticated %}
+        <button type="button" class="mobile-menu-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="public-navigation" title="Open navigation">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>
         </button>
+      {% endif %}
       </div>
       <span class="orbital-indicator" aria-hidden="true"></span>
     </div>
@@ -280,14 +282,16 @@
       document.body.classList.toggle('workspace-sidebar-open', isOpen && workspaceApp);
       if (!workspaceApp) publicNav.inert = mobileLayout.matches && !isOpen;
       syncDrawerAccess();
-      mobileMenuToggle.setAttribute('aria-expanded', String(isOpen));
       if (mobileBottomMore) {
         mobileBottomMore.setAttribute('aria-expanded', String(isOpen));
         mobileBottomMore.setAttribute('aria-label', isOpen ? 'Close more navigation' : 'Open more navigation');
       }
-      const label = isOpen ? 'Close navigation' : 'Open navigation';
-      mobileMenuToggle.setAttribute('aria-label', label);
-      mobileMenuToggle.title = label;
+      if (mobileMenuToggle) {
+        const label = isOpen ? 'Close navigation' : 'Open navigation';
+        mobileMenuToggle.setAttribute('aria-expanded', String(isOpen));
+        mobileMenuToggle.setAttribute('aria-label', label);
+        mobileMenuToggle.title = label;
+      }
       if (!isOpen) disclosures.forEach((disclosure) => { disclosure.open = false; });
     };
 
@@ -311,7 +315,7 @@
       }
     };
 
-    mobileMenuToggle.addEventListener('click', toggleMobileMenu);
+    mobileMenuToggle?.addEventListener('click', toggleMobileMenu);
     mobileBottomMore?.addEventListener('click', toggleMobileMenu);
     if (!workspaceApp) publicNav.inert = mobileLayout.matches;
     mobileLayout.addEventListener('change', () => {
