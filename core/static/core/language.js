@@ -36,7 +36,7 @@
 
   Object.assign(translations, {
     "Confirm":"Confirmer", "Event":"Événement", "Task":"Tâche", "report":"rapport",
-    "New messages":"Nouveaux messages", "View all notifications":"Voir toutes les notifications",
+    "View all notifications":"Voir toutes les notifications",
     "upcoming":"à venir", "pending":"en attente", "members":"membres",
     "Orionex uses cookies and device storage for sign-in and preferences.":"Orionex utilise des cookies et le stockage de l’appareil pour la connexion et les préférences.",
     "Workspace navigation":"Navigation de l’espace de travail", "Quick navigation":"Navigation rapide",

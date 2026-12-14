@@ -132,6 +132,7 @@ function syncResponse(page, topic) {
     await author.page.locator('#body').fill(marker);
     await author.page.locator('#workspace-content form:not([data-background-post]) button[type="submit"]').click();
     await page.locator('[data-sync-region="conversation"]').getByText(marker, { exact: true }).waitFor();
+    assert.equal(await page.locator('[data-sync-new-messages]').count(), 0);
     assert.equal(await page.locator('#body').inputValue(), 'Unsent draft');
     assert.equal(await page.locator('[data-sync-region="conversation"]').getByText(marker, { exact: true }).count(), 1);
 

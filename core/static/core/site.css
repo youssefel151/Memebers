@@ -310,9 +310,14 @@ html[data-theme="dark"] .workspace-sidebar-toggle:hover{background:#252d58;borde
   .workspace-app .page{min-height:calc(100vh - 130px);padding:27px 20px 42px}
   .workspace-app .footer{padding:17px 20px calc(22px + env(safe-area-inset-bottom))}
   .mobile-bottom-nav {
-    --dock-ink: #3e4560;
-    --dock-active: #5438ae;
-    --dock-selection: linear-gradient(125deg, rgb(140 120 242 / .22), rgb(95 201 216 / .14));
+    --dock-ink: #28304c;
+    --dock-active: #4c2ca9;
+    --dock-tint: 245 247 255;
+    --dock-opacity: .48;
+    --dock-rim: rgb(255 255 255 / .92);
+    --dock-highlight: rgb(255 255 255 / .62);
+    --dock-shade: rgb(46 50 91 / .18);
+    --dock-selection: linear-gradient(135deg, rgb(187 170 255 / .58), rgb(168 222 255 / .38));
     position: fixed;
     z-index: 38;
     inset: auto max(12px, var(--workspace-right, env(safe-area-inset-right)))
@@ -323,22 +328,55 @@ html[data-theme="dark"] .workspace-sidebar-toggle:hover{background:#252d58;borde
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    gap: 3px;
     padding: 5px;
-    border: 1px solid rgb(110 96 179 / .24);
+    border: 1px solid var(--dock-rim);
     border-radius: 999px;
-    background: rgb(249 250 255 / .86);
-    box-shadow: inset 0 1px rgb(255 255 255 / .8), 0 8px 30px rgb(24 28 62 / .17);
-    -webkit-backdrop-filter: blur(20px) saturate(145%);
-    backdrop-filter: blur(20px) saturate(145%);
+    background:
+      radial-gradient(ellipse at 20% 0%, var(--dock-highlight), transparent 48%),
+      linear-gradient(160deg, transparent 65%, var(--dock-highlight)),
+      rgb(var(--dock-tint) / var(--dock-opacity));
+    box-shadow: inset 0 1px 2px var(--dock-rim), inset 0 -2px 4px var(--dock-highlight),
+      inset 0 -5px 10px rgb(104 118 184 / .12), 0 0 0 1px rgb(100 108 159 / .14),
+      0 8px 28px var(--dock-shade), 0 2px 6px rgb(25 32 69 / .08);
+    -webkit-backdrop-filter: blur(14px) saturate(185%);
+    backdrop-filter: blur(14px) saturate(185%);
   }
   html[data-theme="dark"] .mobile-bottom-nav {
-    --dock-ink: #d1d7ec;
-    --dock-active: #dfd5ff;
-    --dock-selection: linear-gradient(125deg, rgb(140 120 242 / .27), rgb(95 201 216 / .13));
-    border-color: rgb(179 154 255 / .32);
-    background: rgb(15 20 41 / .88);
-    box-shadow: inset 0 1px rgb(195 182 255 / .12), 0 8px 28px rgb(0 0 0 / .34);
+    --dock-ink: #e0e6ff;
+    --dock-active: #fff;
+    --dock-tint: 12 17 38;
+    --dock-opacity: .58;
+    --dock-rim: rgb(218 226 255 / .36);
+    --dock-highlight: rgb(196 209 255 / .14);
+    --dock-shade: rgb(0 0 0 / .38);
+    --dock-selection: linear-gradient(135deg, rgb(157 127 255 / .5), rgb(104 201 247 / .22));
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .mobile-bottom-nav { background: rgb(var(--dock-tint)); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .mobile-bottom-nav { background: rgb(var(--dock-tint)); }
+  }
+  .mobile-bottom-nav::before {
+    content: "";
+    position: absolute;
+    inset: 5px auto 5px 5px;
+    width: calc((100% - 10px) / var(--dock-count, 5));
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(calc(100% * var(--dock-index, 0)));
+    background: linear-gradient(var(--dock-highlight), transparent 52%), var(--dock-selection);
+    box-shadow: inset 0 1px 1px var(--dock-rim), inset 0 -1px 2px var(--dock-highlight),
+      0 1px 4px rgb(58 55 122 / .14);
+  }
+  .mobile-bottom-nav[data-selected]::before { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .mobile-bottom-nav::before {
+      transition: transform 350ms cubic-bezier(.22,.86,.28,1.09), opacity 150ms ease;
+    }
+    .mobile-bottom-nav svg { transition: transform 180ms ease; }
+    .mobile-bottom-nav > :active svg { transform: scale(.88); }
   }
   .mobile-bottom-nav > :is(a, button) {
     position: relative;
@@ -363,21 +401,11 @@ html[data-theme="dark"] .workspace-sidebar-toggle:hover{background:#252d58;borde
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .mobile-bottom-nav > :is(.active, [aria-expanded="true"], :active) {
-    background: var(--dock-selection);
+  .mobile-bottom-nav:not(:has([aria-expanded="true"])) > .active,
+  .mobile-bottom-nav > :is([aria-expanded="true"], :active) {
     color: var(--dock-active);
   }
-  .mobile-bottom-nav > :is(.active, [aria-expanded="true"])::after {
-    content: "";
-    position: absolute;
-    inset-block-end: 5px;
-    inset-inline-start: calc(50% - 2px);
-    inline-size: 4px;
-    block-size: 4px;
-    border-radius: 50%;
-    background: currentColor;
-    pointer-events: none;
-  }
+  .mobile-bottom-nav:not([data-selected]) > .active { background: var(--dock-selection); }
   .mobile-bottom-nav > :focus-visible {
     outline: 2px solid var(--dock-active);
     outline-offset: -2px;
