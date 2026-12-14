@@ -99,10 +99,20 @@ async function memberFlow(browser) {
   assert.match(await error.textContent(), /Ensure this value has at most 30 characters/);
 
   network.slow = '/resources/';
-  await section(page, '/resources/').evaluate((link) => link.click());
+  const skeleton = page.locator('.navigation-skeleton');
+  const loadingOnClick = await section(page, '/resources/').evaluate((link) => {
+    link.click();
+    return document.querySelector('.navigation-skeleton').getClientRects().length > 0;
+  });
+  assert.ok(loadingOnClick);
   await visibleProgress(page).waitFor({ state: 'attached' });
+  await skeleton.waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#workspace-content').evaluate((root) => root.inert), true);
   await toggle(page).evaluate((button) => { button.click(); button.click(); button.click(); });
   await page.waitForURL('**/resources/');
+  await skeleton.waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'main-content');
+  assert.equal(await page.locator('#workspace-content').evaluate((root) => root.inert), false);
   assert.equal(await page.locator('html').getAttribute('lang'), 'fr');
   assert.match(await page.title(), /Bibliothèque/);
   await page.locator('form[role="search"] input').fill('guide');
@@ -128,6 +138,8 @@ async function memberFlow(browser) {
     navigation.querySelector('a[href="/directory/"]').click();
     navigation.querySelector('a[href="/profile/"]').click();
   });
+  await page.waitForURL('**/profile/');
+  await skeleton.waitFor({ state: 'hidden' });
   await page.locator('.profile-qr-panel button').click();
   assert.equal(await page.evaluate(() => window.fixtureMounts), 1);
   network.slow = '';
@@ -177,7 +189,11 @@ async function adminFlow(browser) {
   network.slow = '/profile/';
   await page.locator('.mobile-bottom-nav a[href="/profile/"]').click();
   const progress = visibleProgress(page);
+  const skeleton = page.locator('.navigation-skeleton');
   await progress.waitFor({ state: 'attached' });
+  await skeleton.waitFor({ state: 'visible' });
+  assert.equal(await skeleton.evaluate((node) => node.getAnimations({ subtree: true }).length), 0);
+  assert.equal(await skeleton.evaluate((node) => node.scrollWidth <= node.clientWidth), true);
   assert.equal(await page.locator('#main-content').getAttribute('aria-busy'), 'true');
   const [line, bar] = await Promise.all([
     progress.boundingBox(),
@@ -188,6 +204,7 @@ async function adminFlow(browser) {
   assert.ok(line.y >= bar.y && line.y + line.height < bar.y + bar.height);
   await page.waitForURL('**/profile/');
   await progress.waitFor({ state: 'detached' });
+  await skeleton.waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#main-content').getAttribute('aria-busy'), 'false');
   assert.deepEqual(errors, []);
   await context.close();
