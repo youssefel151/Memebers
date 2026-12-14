@@ -66,6 +66,12 @@ Django build collects static assets from source. For a local build, run
 `python manage.py clearratelimits` and `python manage.py clearsessions` for
 daily maintenance.
 
+Set `ORIONEX_APPLICATION_ALERT_EMAIL` to one private inbox on the host and
+redeploy to enable new membership application alerts. Leave it blank to disable
+them. After a successful submission the configured email backend sends the
+application number and a link to the pending review queue. A failed delivery
+is logged and the application remains available for review.
+
 To import a workbook, run `python manage.py import_members <path-to-workbook>`.
 Newly imported members can use the password reset form to set their password.
 

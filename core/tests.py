@@ -371,6 +371,52 @@ class CheckInAndExportTests(TestCase):
         self.assertEqual(_safe_csv_cell("ordinary name"), "ordinary name")
 
 
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    SITE_URL="https://orionex.example",
+    ORIONEX_APPLICATION_ALERT_EMAIL="reviewer@example.test",
+)
+class ApplicationAlertTests(TestCase):
+    data = {
+        "first_name": "Amine", "email": "applicant@example.test", "motivation": "Private motivation",
+        "terms_accepted": "on", "processing_consent": "on",
+    }
+
+    def test_one_private_alert_after_save(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post("/apply/", self.data)
+            self.assertEqual(len(mail.outbox), 0)
+        self.assertRedirects(response, "/apply/?received=1")
+        self.client.get("/apply/?received=1")
+        self.assertEqual(len(mail.outbox), 1)
+        alert = mail.outbox[0]
+        self.assertEqual(alert.to, ["reviewer@example.test"])
+        self.assertIn(f"#{JoinApplication.objects.get().pk}", alert.subject)
+        self.assertIn("https://orionex.example/applications/?filter=pending", alert.body)
+        for key in ("first_name", "email", "motivation"):
+            self.assertNotIn(self.data[key], alert.subject + alert.body)
+
+    def test_no_alert_for_invalid_submission(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post("/apply/", self.data | {"processing_consent": ""})
+        self.assertFalse(JoinApplication.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    @override_settings(ORIONEX_APPLICATION_ALERT_EMAIL="")
+    def test_no_recipient_disables_alerts(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post("/apply/", self.data)
+        self.assertTrue(JoinApplication.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    @patch("core.views.send_mail", side_effect=OSError("SMTP unavailable"))
+    def test_failed_delivery_keeps_submission(self, _send):
+        with self.assertLogs("core.views", level="ERROR"), self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post("/apply/", self.data)
+        self.assertRedirects(response, "/apply/?received=1")
+        self.assertTrue(JoinApplication.objects.exists())
+
+
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", SITE_URL="https://orionex.example")
 class JoinApplicationEmailTests(TestCase):
     def setUp(self):

@@ -13,7 +13,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib import messages
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.core.validators import validate_email
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMultiAlternatives, send_mail
 from django.conf import settings
 from django.db import transaction, IntegrityError
 from django.db.models import Q, Sum, Prefetch, Count, Exists, F, OuterRef
@@ -21,6 +21,7 @@ from django.core.paginator import Paginator
 from django.http import HttpResponse, Http404, JsonResponse, FileResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 from django.views.decorators.cache import never_cache
@@ -1475,6 +1476,23 @@ def resource_file(request, resource_id):
     return FileResponse(file_handle, as_attachment=True, filename=resource.file.name.rsplit("/", 1)[-1], content_type="application/octet-stream")
 
 
+def _notify_new_application(application_id, recipient, review_url):
+    try:
+        validate_email(recipient)
+        sent = send_mail(
+            f"New Orionex membership application #{application_id}",
+            f"Orionex received membership application #{application_id}.\n\n"
+            f"Sign in to review pending applications.\n{review_url}",
+            settings.DEFAULT_FROM_EMAIL,
+            [recipient],
+        )
+    except Exception:
+        logger.error("Application alert delivery failed (application_id=%s).", application_id)
+        return
+    if not sent:
+        logger.warning("Application alert was not accepted (application_id=%s).", application_id)
+
+
 def apply_to_join(request):
     data = request.POST if request.method == "POST" else None
     form = JoinApplicationForm(data)
@@ -1484,6 +1502,10 @@ def apply_to_join(request):
         for field, value in submission_acceptance().items():
             setattr(application, field, value)
         application.save()
+        recipient = settings.ORIONEX_APPLICATION_ALERT_EMAIL
+        if recipient:
+            review_url = _email_link(request, reverse("applications") + "?filter=pending")
+            transaction.on_commit(lambda: _notify_new_application(application.pk, recipient, review_url))
         return redirect(f"{request.path}?received=1")
     return render(request, "core/apply.html", {
         "form": form,
