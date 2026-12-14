@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Michroma&display=swap">
   <script nonce="{{ csp_nonce }}">try{var s=localStorage.getItem('orionex-theme');if(s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.dataset.theme='dark';document.getElementById('theme-color-meta').content='#0b1026'}}catch(e){}</script>
-  <link rel="stylesheet" href="{% static 'core/site.css' %}?v=navigation-skeleton-1">
+  <link rel="stylesheet" href="{% static 'core/site.css' %}?v=glass-dock-1">
   <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=navigation-skeleton-1">
   <script defer src="{% static 'core/polish.js' %}?v=mobile-theme-1"></script>
   <script defer src="{% static 'core/language.js' %}?v=orbital-language-1"></script>
@@ -36,7 +36,7 @@
   <script defer src="{% static 'core/workspace-motion.js' %}"></script>
   <script defer src="{% static 'core/workspace-forms.js' %}"></script>
   <link rel="stylesheet" href="{% static 'core/workspace-sync.css' %}">
-  <script defer src="{% static 'core/workspace-sync.js' %}"></script>
+  <script defer src="{% static 'core/workspace-sync.js' %}?v=dm-read-1"></script>
   <script defer src="{% static 'core/workspace-navigation.js' %}?v=navigation-skeleton-1"></script>
   {% endif %}
   {% if workspace_shell or request.resolver_match.url_name == 'login' %}
@@ -244,6 +244,20 @@
     const navWrap = document.querySelector('.nav-wrap');
     const mobileMenuToggle = document.querySelector('.mobile-menu-toggle');
     const mobileBottomMore = document.querySelector('.mobile-bottom-more');
+    if (mobileBottomMore) {
+      const dock = mobileBottomMore.parentElement;
+      const tabs = Array.from(dock.children);
+      dock.style.setProperty('--dock-count', tabs.length);
+      const updateDock = () => {
+        const selected = dock.querySelector('[aria-expanded="true"]') || dock.querySelector('.active');
+        dock.toggleAttribute('data-selected', Boolean(selected));
+        if (selected) dock.style.setProperty('--dock-index', tabs.indexOf(selected));
+      };
+      new MutationObserver(updateDock).observe(dock, {
+        subtree: true, attributes: true, attributeFilter: ['class', 'aria-expanded'],
+      });
+      updateDock();
+    }
     const workspaceSidebarToggle = document.querySelector('.workspace-sidebar-toggle');
     const workspaceApp = document.body.classList.contains('workspace-app');
     const pageLoadingStatus = document.getElementById('page-loading-status');

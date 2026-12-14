@@ -168,7 +168,6 @@
   pointer-events: none;
 }
 
-[data-sync-new-messages]:not([hidden]) { position: sticky; bottom: 5.5rem; z-index: 2; }
 
 @media (max-width: 760px) {
   .workspace-notification-menu { position: static; }

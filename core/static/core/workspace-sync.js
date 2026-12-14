@@ -227,8 +227,6 @@ window.orionexSync = (() => {
         if (data.reset) unreadThrough = 0;
         if (!nearEnd && !wasAtComposer && window.scrollY !== top) window.scrollTo({ top, left: window.scrollX, behavior: 'instant' });
         if (Number.isSafeInteger(data.unread)) unreadThrough = Math.max(unreadThrough, data.unread);
-        const indicator = root.querySelector('[data-sync-new-messages]');
-        if (indicator) indicator.hidden = !unreadThrough || nearEnd;
         if (nearEnd && unreadThrough) await markRead(job, signal);
         return true;
       }
@@ -324,6 +322,15 @@ window.orionexSync = (() => {
       const region = root.querySelector('[data-sync-region]');
       if (region) subscribe(region.dataset.syncRegion, region);
       else if (root.querySelector('[data-sync-count="upcoming"], [data-sync-count="guests"], [data-sync-count="members"]')) subscribe('dashboard');
+      if (region?.dataset.syncRegion === 'conversation') {
+        // A reader catching up can reach the latest message between sync requests.
+        const observer = new IntersectionObserver(([entry]) => {
+          const job = jobs.get('conversation');
+          if (entry.isIntersecting && unreadThrough && job?.region === region) void markRead(job);
+        });
+        observer.observe(root.querySelector('.conversation-composer'));
+        signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+      }
       schedule();
     });
     menu?.addEventListener('toggle', () => {
@@ -335,15 +342,6 @@ window.orionexSync = (() => {
         if (active?.job.topic === 'notification-menu') cancel();
       }
       schedule();
-    });
-    root.addEventListener('click', (event) => {
-      if (!event.target.closest('[data-sync-new-messages]')) return;
-      const job = jobs.get('conversation');
-      if (!job) return;
-      job.region.lastElementChild?.scrollIntoView({ block: 'nearest' });
-      event.target.closest('[data-sync-new-messages]').hidden = true;
-      if (!active) void markRead(job);
-      else refresh('conversation');
     });
     document.addEventListener('workspace:foreground-start', () => { foreground = true; cancel(); });
     document.addEventListener('workspace:foreground-end', () => { foreground = false; schedule(); });
