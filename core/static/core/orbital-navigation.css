@@ -350,10 +350,8 @@ html[data-theme="dark"] .site-header.orbital-header {
   inset-inline: 0 auto;
 }
 
-.workspace-topbar .orbital-dropdown {
-  max-block-size: min(65vh, 420px);
-  overflow: auto;
-  overscroll-behavior: contain;
+.site-header.orbital-header.workspace-topbar .orbital-bar {
+  grid-template-columns: 1fr auto;
 }
 
 .workspace-topbar .workspace-profile-menu > summary > span {
@@ -375,10 +373,6 @@ html[data-theme="dark"] .site-header.orbital-header {
     border-color: var(--orbital-line);
   }
   .orbital-dropdown a:hover { background: var(--orbital-hover); }
-}
-
-@media (max-width: 1100px) {
-  .workspace-topbar .orbital-nav > .orbital-menu { display: none; }
 }
 
 @media (max-width: 920px) {
@@ -477,8 +471,6 @@ html[data-theme="dark"] .site-header.orbital-header {
     inset: 0 0 auto;
     z-index: 39;
   }
-  .site-header.orbital-header.workspace-topbar .orbital-bar { grid-template-columns: 1fr auto; }
-  .workspace-topbar :is(.orbital-nav, .orbital-indicator) { display: none; }
   .workspace-topbar .workspace-profile-menu { display: none; }
   .workspace-app .workspace-main { min-block-size: calc(100dvh - var(--orbital-clearance)); }
 

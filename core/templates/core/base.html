@@ -42,7 +42,7 @@
   {% if workspace_shell or request.resolver_match.url_name == 'login' %}
   <link rel="stylesheet" href="{% static 'core/workspace-mobile.css' %}">
   {% endif %}
-  <link rel="stylesheet" href="{% static 'core/orbital-navigation.css' %}">
+  <link rel="stylesheet" href="{% static 'core/orbital-navigation.css' %}?v=sidebar-header-1">
   {% block head %}{% endblock %}
   {% endif %}
 </head>
@@ -60,34 +60,8 @@
         <span class="brand-wordmark">ORION<span class="brand-accent">EX</span></span>
       </a>
       </div>
+      {% if not user.is_authenticated %}
       <nav class="orbital-nav" id="public-navigation" aria-label="Main navigation" tabindex="-1">
-        {% if user.is_authenticated %}
-          <a href="/home/" class="orbital-link orbital-target"{% if request.path == '/home/' %} aria-current="page"{% endif %}>Home</a>
-          {% if capabilities.can_access_events %}<a href="/activities/" class="orbital-link orbital-target"{% if request.path == '/activities/' %} aria-current="page"{% endif %}>Events</a>{% endif %}
-          {% if capabilities.can_access_projects or capabilities.can_access_calendar %}<details class="orbital-menu">
-            <summary class="orbital-link orbital-target">My work</summary>
-            <div class="orbital-dropdown">{% if capabilities.can_access_projects %}<a href="/projects/">Projects</a><a href="/tasks/">My tasks</a>{% endif %}{% if capabilities.can_access_calendar %}<a href="/calendar/">Calendar</a>{% endif %}</div>
-          </details>{% endif %}
-          {% if capabilities.can_access_directory or capabilities.can_access_messages or capabilities.can_access_resources or capabilities.can_access_notifications %}<details class="orbital-menu">
-            <summary class="orbital-link orbital-target">Community</summary>
-            <div class="orbital-dropdown">{% if capabilities.can_access_directory %}<a href="/directory/">Member directory</a>{% endif %}{% if capabilities.can_access_messages %}<a href="/messages/">Messages{% if unread %}<span class="badge">{{ unread }}</span>{% endif %}</a>{% endif %}{% if capabilities.can_access_resources %}<a href="/resources/">Learning library</a>{% endif %}{% if capabilities.can_access_notifications %}<a href="/notifications/">Notifications{% if notification_unread %}<span class="badge">{{ notification_unread }}</span>{% endif %}</a>{% endif %}</div>
-          </details>{% endif %}
-          {% if capabilities.can_manage_events or capabilities.can_manage_guests or capabilities.can_scan or capabilities.can_manage_announcements or capabilities.can_manage_members or capabilities.can_manage_applications or capabilities.can_review_assigned_applications or capabilities.can_manage_permissions %}
-          <details class="orbital-menu">
-            <summary class="orbital-link orbital-target">Manage</summary>
-            <div class="orbital-dropdown">
-              <a href="/manage/">Management home</a>
-              {% if capabilities.can_manage_events %}<span class="orbital-dropdown-label">Events</span><a href="/events/">Manage events</a><a href="/event-feedback/">Feedback</a><a href="/analytics/">Reports</a><a href="/budget/">Budget</a>{% endif %}
-              {% if capabilities.can_scan %}<a href="/scan/">Check-in scanner</a>{% endif %}
-              {% if capabilities.can_manage_guests %}<a href="/guests/">Guest requests</a>{% endif %}
-              {% if capabilities.can_manage_announcements %}<span class="orbital-dropdown-label">Community</span><a href="/announcements/">Announcements</a>{% endif %}
-              {% if capabilities.can_manage_members %}<span class="orbital-dropdown-label">Members</span><a href="/members/">Member roster</a>{% endif %}
-              {% if capabilities.can_manage_applications or capabilities.can_review_assigned_applications %}<span class="orbital-dropdown-label">Applications</span><a href="/applications/">Join applications{% if pending_application_count %}<span class="badge">{{ pending_application_count }}</span>{% endif %}</a>{% endif %}
-              {% if capabilities.can_manage_permissions %}<a href="/responsibilities/">Responsibilities</a>{% endif %}
-            </div>
-          </details>
-          {% endif %}
-        {% else %}
           <a href="/activities/" class="orbital-link orbital-target"{% if request.path == '/activities/' %} aria-current="page"{% endif %}>Events</a>
           <details class="orbital-menu orbital-explore">
             <summary class="orbital-link orbital-target"{% if request.path == '/about/' or request.path == '/team/' or request.path == '/partners/' or request.path == '/projects/showcase/' %} data-orbit-current{% endif %}>Explore</summary>
@@ -104,8 +78,8 @@
             <span>Join Orionex</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10"/></svg>
           </a>
           <a href="/login/" class="orbital-link orbital-mobile-signin"{% if request.path == "/login/" %} aria-current="page"{% endif %}>Member sign in</a>
-        {% endif %}
       </nav>
+      {% endif %}
       <div class="orbital-controls">
       {% if not user.is_authenticated %}
         <a href="/login/" class="orbital-link orbital-signin"{% if request.path == "/login/" %} aria-current="page"{% endif %}>Member sign in</a>
@@ -147,7 +121,7 @@
         </button>
       {% endif %}
       </div>
-      <span class="orbital-indicator" aria-hidden="true"></span>
+      {% if not user.is_authenticated %}<span class="orbital-indicator" aria-hidden="true"></span>{% endif %}
       {% if workspace_shell %}<span data-workspace-progress aria-hidden="true" hidden></span>{% endif %}
     </div>
   </header>
@@ -424,6 +398,7 @@
       event.preventDefault();
     });
     const orbitalHeader = navWrap.closest('.orbital-header');
+    {% if not user.is_authenticated %}
     const orbitalMarker = navWrap.querySelector('.orbital-indicator');
     const orbitTargets = [...publicNav.querySelectorAll('.orbital-target')];
     let hoveredOrbit;
@@ -473,19 +448,17 @@
     orbitalResize.observe(navWrap);
     orbitalResize.observe(publicNav);
     orbitTargets.forEach((target) => orbitalResize.observe(target));
-    if (workspaceApp) new MutationObserver(scheduleIndicator).observe(publicNav, {
-      subtree: true, attributes: true, attributeFilter: ['aria-current'],
-    });
+    window.addEventListener('pageshow', scheduleIndicator);
+    updateIndicator();
+    {% endif %}
 
     const updateOrbitalDensity = () => orbitalHeader.classList.toggle('orbital-compact', window.scrollY > 28);
     window.addEventListener('scroll', updateOrbitalDensity, { passive: true });
     window.addEventListener('pageshow', (event) => {
       updateOrbitalDensity();
       if (event.persisted && mobileMenuIsOpen()) closeMobileMenu(true);
-      scheduleIndicator();
     });
     updateOrbitalDensity();
-    updateIndicator();
     const themeColorMeta = document.getElementById('theme-color-meta');
     const syncThemeControl = () => {
       const isDark = document.documentElement.dataset.theme === 'dark';
