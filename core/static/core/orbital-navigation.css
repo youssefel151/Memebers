@@ -354,6 +354,30 @@ html[data-theme="dark"] .site-header.orbital-header {
   grid-template-columns: 1fr auto;
 }
 
+@media (min-width: 761px) {
+  .workspace-app {
+    --workspace-inset: max(var(--orbital-gutter), env(safe-area-inset-left));
+    --workspace-start: calc(var(--workspace-inset) + var(--workspace-sidebar-width));
+  }
+  .site-header.orbital-header.workspace-topbar .orbital-bar {
+    max-inline-size: none;
+    padding-inline: 21px;
+  }
+  .workspace-app .workspace-sidebar {
+    left: var(--workspace-inset);
+    top: calc(var(--orbital-clearance) + 12px);
+    bottom: var(--orbital-top);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+  }
+  .workspace-app:not(.workspace-sidebar-collapsed) .workspace-main {
+    margin-left: var(--workspace-start);
+  }
+  .workspace-app:not(.workspace-sidebar-collapsed) .navigation-skeleton {
+    left: var(--workspace-start);
+  }
+}
+
 .workspace-topbar .workspace-profile-menu > summary > span {
   max-inline-size: 8ch;
 }
