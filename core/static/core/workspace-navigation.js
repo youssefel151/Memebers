@@ -83,7 +83,10 @@ document.addEventListener('DOMContentLoaded', () => {
     else window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }
 
-  function setLoading(loading) {
+  function setLoading(state) {
+    const loading = state !== 'idle';
+    document.body.classList.toggle('navigation-loading', state === 'page');
+    root.inert = state === 'page';
     progress.hidden = !loading;
     main.setAttribute('aria-busy', String(loading));
     status.textContent = loading ? requests.t('Loading page', 'Chargement…') : '';
@@ -152,25 +155,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function navigate(destination, mode, { popEntry, form, source } = {}) {
     if (terminated || logoutPending || (mode === 'push' && pendingDestination === destination.href)) return;
-    if (['push', 'pop', 'search'].includes(mode)) revision++;
+    const pageNavigation = ['push', 'pop', 'search'].includes(mode);
+    if (pageNavigation) revision++;
     pending?.abort();
     motion.stop();
     const request = new AbortController();
     pending = request;
     pendingDestination = destination.href;
     document.dispatchEvent(new Event('workspace:route-start'));
-    if (mode !== 'refresh' && mode !== 'form') {
+    let timer;
+    if (pageNavigation) {
       savePosition();
       activate(destination);
       document.dispatchEvent(new Event('workspace:navigate'));
+      setLoading('page');
+    } else {
+      // Keep the current content visible during form updates and background refreshes.
+      setLoading('idle');
+      timer = window.setTimeout(() => setLoading('progress'), 160);
     }
-    const timer = window.setTimeout(() => setLoading(true), 160);
     let fallback = destination;
 
     try {
       const response = await requests.request(destination, { signal: request.signal, headers: { 'X-Orionex-Fragment': '1' } });
       if (request.signal.aborted) return;
       if (!response.ok && form) {
+        root.inert = false;
         requests.notice(form, requests.responseError(response));
         activate(current);
         return;
@@ -187,6 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {
       if (request.signal.aborted) return;
       if (form) {
+        root.inert = false;
         activate(current);
         requests.notice(form, requests.t(
           'The updated page could not be loaded. Check your connection and refresh this page.',
@@ -199,7 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (pending === request) {
         pending = undefined;
         pendingDestination = undefined;
-        setLoading(false);
+        setLoading('idle');
         document.dispatchEvent(new Event('workspace:route-end'));
       }
     }
@@ -216,7 +227,7 @@ document.addEventListener('DOMContentLoaded', () => {
     pendingDestination = undefined;
     motion.stop();
     document.dispatchEvent(new Event('workspace:route-end'));
-    setLoading(false);
+    setLoading('idle');
   }
 
   function suspend() {
@@ -283,8 +294,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const link = event.target.closest('a[href]');
     if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
     const destination = new URL(link.href);
-    if (!sectionFor(destination)) return;
-    if (destination.pathname === current.pathname && destination.search === current.search && destination.hash) return;
+    if (!sectionFor(destination) || destination.searchParams.get('format') === 'csv') return;
+    if (destination.pathname === current.pathname && destination.search === current.search && destination.href.includes('#')) return;
     event.preventDefault();
     navigate(destination, 'push', { source: link.closest('[data-workspace-shared]') || link.querySelector('[data-workspace-shared]') });
   });

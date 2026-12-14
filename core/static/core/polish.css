@@ -243,10 +243,6 @@ html[data-theme="dark"] .project-progress progress::-moz-progress-bar { backgrou
 .task-card .badge + .badge { margin-inline-start: .25rem; }
 .task-status-form select { min-width: 8.5rem; }
 .add-task-panel { margin-block-start: var(--section-space); }
-.navigation-skeleton { pointer-events: none; }
-.navigation-skeleton i { animation-iteration-count: 3; }
-html[data-theme="dark"] .navigation-skeleton { background: #0b1026; }
-html[data-theme="dark"] .navigation-skeleton i { border-color: #303a63; background: #18204a; }
 :is(.form-card, .login-wrap) :is(input, select, textarea)[aria-invalid="true"] { border-color: #b33c52; }
 .form-error-summary:focus { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
 :is(.form-card, .login-wrap) .errorlist { color: #a42c45; }

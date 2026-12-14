@@ -19,8 +19,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Michroma&display=swap">
   <script nonce="{{ csp_nonce }}">try{var s=localStorage.getItem('orionex-theme');if(s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.dataset.theme='dark';document.getElementById('theme-color-meta').content='#0b1026'}}catch(e){}</script>
-  <link rel="stylesheet" href="{% static 'core/site.css' %}?v=mobile-backdrop-1">
-  <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=workspace-mobile-prefs-1">
+  <link rel="stylesheet" href="{% static 'core/site.css' %}?v=navigation-skeleton-1">
+  <link rel="stylesheet" href="{% static 'core/polish.css' %}?v=navigation-skeleton-1">
   <script defer src="{% static 'core/polish.js' %}?v=mobile-theme-1"></script>
   <script defer src="{% static 'core/language.js' %}?v=orbital-language-1"></script>
   {% if workspace_shell or request.resolver_match.url_name == 'login' %}
@@ -37,7 +37,7 @@
   <script defer src="{% static 'core/workspace-forms.js' %}"></script>
   <link rel="stylesheet" href="{% static 'core/workspace-sync.css' %}">
   <script defer src="{% static 'core/workspace-sync.js' %}"></script>
-  <script defer src="{% static 'core/workspace-navigation.js' %}"></script>
+  <script defer src="{% static 'core/workspace-navigation.js' %}?v=navigation-skeleton-1"></script>
   {% endif %}
   {% if workspace_shell or request.resolver_match.url_name == 'login' %}
   <link rel="stylesheet" href="{% static 'core/workspace-mobile.css' %}">
@@ -151,11 +151,30 @@
       {% if workspace_shell %}<span data-workspace-progress aria-hidden="true" hidden></span>{% endif %}
     </div>
   </header>
-  <div class="navigation-skeleton" aria-hidden="true">
+  <div class="navigation-skeleton" aria-hidden="true" translate="no">
     <div class="navigation-skeleton-content">
-      <div class="skeleton-heading"><i></i><i></i><i></i></div>
-      <div class="skeleton-card-row"><i></i><i></i><i></i></div>
-      <div class="skeleton-body-row"><i></i><i></i></div>
+      <div class="skeleton-column">
+        <div class="skeleton-card skeleton-profile">
+          <i class="skeleton-avatar"></i>
+          <div class="skeleton-lines"><i></i><i></i><i></i></div>
+        </div>
+        <div class="skeleton-card skeleton-menu">
+          {% for item in "1234" %}<div class="skeleton-row"><i></i><i></i></div>{% endfor %}
+        </div>
+      </div>
+      <div class="skeleton-column">
+        {% for panel in "12" %}
+        <div class="skeleton-card skeleton-list">
+          <i class="skeleton-title"></i>
+          {% for item in "1234" %}
+          <div class="skeleton-row">
+            <i></i>
+            <div class="skeleton-lines"><i></i><i></i><i></i></div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
     </div>
   </div>
   <span id="page-loading-status" class="sr-only" role="status"></span>
@@ -228,26 +247,39 @@
     const workspaceSidebarToggle = document.querySelector('.workspace-sidebar-toggle');
     const workspaceApp = document.body.classList.contains('workspace-app');
     const pageLoadingStatus = document.getElementById('page-loading-status');
-    let navigationSkeletonTimer;
-    const resetNavigation = () => {
-      window.clearTimeout(navigationSkeletonTimer);
+    const pageContent = document.getElementById('main-content');
+    let documentNavigationTimer;
+    const resetDocumentNavigation = () => {
+      if (!documentNavigationTimer) return;
+      window.clearTimeout(documentNavigationTimer);
+      documentNavigationTimer = undefined;
       document.body.classList.remove('navigation-loading');
+      pageContent.inert = false;
+      pageContent.setAttribute('aria-busy', 'false');
       pageLoadingStatus.textContent = '';
     };
-    document.addEventListener('click', (event) => {
-      if (document.body.dataset.workspaceShell || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    // Run after the workspace router has claimed its in-page navigations.
+    window.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target.closest('a[href]');
-      if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+      if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
       const destination = new URL(link.href, window.location.href);
-      if (destination.origin !== window.location.origin || destination.protocol !== window.location.protocol || /\.(?:csv|xlsx|pdf)$/i.test(destination.pathname)) return;
-      if (destination.pathname === window.location.pathname && destination.search === window.location.search && destination.hash) return;
-      resetNavigation();
-      navigationSkeletonTimer = window.setTimeout(() => {
-        document.body.classList.add('navigation-loading');
-        pageLoadingStatus.textContent = 'Loading page';
-      }, 300);
+      if (destination.origin !== location.origin || destination.protocol !== location.protocol) return;
+      if (destination.searchParams.get('format') === 'csv' || /(?:\.(?:csv|xlsx|pdf)|\/file\/)$/i.test(destination.pathname)) return;
+      if (destination.pathname === location.pathname && destination.search === location.search && destination.href.includes('#')) return;
+      closeMobileMenu(false);
+      document.body.classList.add('navigation-loading');
+      pageContent.inert = true;
+      pageContent.setAttribute('aria-busy', 'true');
+      pageLoadingStatus.textContent = 'Loading page';
+      // A stopped document request may never fire pagehide.
+      window.clearTimeout(documentNavigationTimer);
+      documentNavigationTimer = window.setTimeout(resetDocumentNavigation, 15000);
     });
-    window.addEventListener('pageshow', resetNavigation);
+    window.addEventListener('pagehide', resetDocumentNavigation);
+    window.addEventListener('pageshow', resetDocumentNavigation);
+    window.navigation?.addEventListener('navigateerror', resetDocumentNavigation);
+    document.addEventListener('workspace:route-start', resetDocumentNavigation);
     if (workspaceApp && workspaceSidebarToggle) {
       try {
         if (localStorage.getItem('orionex-sidebar') === 'collapsed') document.body.classList.add('workspace-sidebar-collapsed');
