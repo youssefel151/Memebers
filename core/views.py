@@ -31,7 +31,7 @@ from .models import Member, Event, Attendance, Announcement, Message, Guest, Eve
 from .workspace_data import counts_for, grants_for, inbox_rows, thread_for
 from .forms import EventForm, AnnouncementForm, MemberPermissionsForm, ResponsibilityForm, ProjectForm, TaskForm, EventFeedbackForm, LearningResourceForm, JoinApplicationForm, BudgetEntryForm, ProfileSettingsForm, SubmissionAgreementForm
 from .privacy import submission_acceptance
-from .permissions import CAPABILITIES, capability_required, has_capability
+from .permissions import capability_required, has_capability
 from .emailing import email_site_url, request_language
 from .application_access import application_access_level, applications_visible_to, pending_applications_count
 from .storage import VercelBlobStorageError
@@ -300,11 +300,7 @@ def members_list(request):
             form = MemberPermissionsForm(request.POST, instance=member)
             if form.is_valid():
                 member = form.save(commit=False)
-                if request.POST.get("grant_full_access") == "on":
-                    for capability in CAPABILITIES:
-                        setattr(member, capability, True)
                 member.save(update_fields=form.fields)
-                form.save_m2m()
                 security_logger.info("Member permissions changed actor=%s target=%s", request.user.pk, member.pk)
                 messages.success(request, f"App permissions updated for {member}.")
             else:
@@ -332,8 +328,7 @@ def members_list(request):
         member_id__in=[member.pk for member in page], member__isnull=False
     ).values_list("member_id", flat=True))
     for member in page:
-        member.permissions_form = MemberPermissionsForm(instance=member)
-        member.has_full_admin_access = all(getattr(member, capability, False) for capability in CAPABILITIES)
+        member.permissions_form = MemberPermissionsForm(instance=member, auto_id=f"member-{member.pk}-%s")
         member.new_from_application = member.pk in application_member_ids
     setup_link = request.session.pop("member_password_setup_link", None)
     if settings.PRODUCTION and not request.user.is_superuser:

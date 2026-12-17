@@ -6,6 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 
 from .models import LearningResource, Member
+from .permissions import CAPABILITIES
 
 
 class WorkspaceFormTests(TestCase):
@@ -76,6 +77,33 @@ class WorkspaceFormTests(TestCase):
         public = Client().get('/activities/', headers=self.fetch)
         self.assertEqual(public.status_code, 401)
         self.assertNotContains(Client().get('/activities/'), 'workspace-content')
+
+    def test_permission_edits_take_effect_in_an_existing_member_session(self):
+        self.client.force_login(self.admin)
+        self.client.get('/members/')
+        member = self.member.member
+        session = Client()
+        session.force_login(self.member)
+        data = {'member_id': member.pk, **dict.fromkeys(CAPABILITIES, 'on')}
+        self.assertEqual(self.post('/members/', data).json(), {'location': '/members/'})
+        self.assertEqual(session.get('/scan/').status_code, 200)
+
+        # Older roster pages also send the full-access checkbox after a single revocation.
+        del data['can_scan']
+        data['grant_full_access'] = 'on'
+        self.assertEqual(self.post('/members/', data).json(), {'location': '/members/'})
+        member.refresh_from_db()
+        self.assertFalse(member.can_scan)
+        self.assertTrue(all(getattr(member, key) for key in CAPABILITIES if key != 'can_scan'))
+        self.assertEqual(session.get('/scan/').status_code, 403)
+        self.assertEqual(session.get('/messages/').status_code, 200)
+
+        self.post('/members/', {'member_id': member.pk})
+        member.refresh_from_db()
+        self.assertFalse(any(getattr(member, key) for key in CAPABILITIES))
+        self.assertEqual(session.get('/manage/').status_code, 403)
+        self.assertEqual(session.get('/messages/').status_code, 403)
+        self.assertEqual(session.get('/profile/').status_code, 200)
 
     def test_settings_error_preserves_fields_and_success_keeps_flash_message(self):
         self.login(self.member)

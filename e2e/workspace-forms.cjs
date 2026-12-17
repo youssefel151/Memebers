@@ -142,11 +142,49 @@ async function memberFlow(browser) {
     failedWritePreserved: true, navigationRace: true, logoutHistory: true, localizedFeedback: true, escapedMarkup: true };
 }
 
+async function permissionEdits(page) {
+  await page.locator('.mobile-bottom-more').click();
+  await sidebar(page, '/members/').click();
+  const roster = page.locator('#member-1 .roster-access');
+  const master = roster.locator('.roster-admin-grant input');
+  const permissions = roster.locator('.roster-permission-grid input');
+  const scanner = roster.locator('[name="can_scan"]');
+  const selected = (inputs) => inputs.evaluateAll((boxes) => boxes.filter((box) => box.checked).map((box) => box.name));
+  const other = page.locator('#member-3 .roster-permission-grid input');
+  const save = async () => {
+    await roster.locator('button[type="submit"]').click();
+    await roster.locator('form').waitFor({ state: 'hidden' });
+    await roster.locator('summary').click();
+  };
+
+  await roster.locator('summary').click();
+  const original = await selected(permissions);
+  const untouched = await selected(other);
+  await master.check();
+  assert.equal((await selected(permissions)).length, await permissions.count());
+  assert.deepEqual(await selected(other), untouched);
+  await save();
+  assert.ok(await master.isChecked());
+  await scanner.uncheck();
+  assert.equal(await master.isChecked(), false);
+  await save();
+  assert.equal(await scanner.isChecked(), false);
+  assert.equal((await selected(permissions)).length, await permissions.count() - 1);
+  await scanner.check();
+  assert.ok(await master.isChecked());
+  await master.uncheck();
+  assert.deepEqual(await selected(permissions), []);
+  for (const name of original) await roster.locator(`[name="${name}"]`).check();
+  await save();
+  assert.deepEqual(await selected(permissions), original);
+}
+
 async function administratorFlow(browser) {
   const { context, page, network, errors } = await newPage(browser, {
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
   });
   await signIn(page, admin);
+  await permissionEdits(page);
   network.delay = 500;
   await page.locator('.mobile-bottom-more').click();
   await sidebar(page, '/resources/').click();
@@ -193,7 +231,7 @@ async function administratorFlow(browser) {
   assert.equal(await page.locator('#workspace-content').count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
-  return { multipartValidation: true, privateDownload: !bridge, confirmation: true, mobile: true, latencyMilliseconds: 500, expiredSession: true };
+  return { permissionEdits: true, multipartValidation: true, privateDownload: !bridge, confirmation: true, mobile: true, latencyMilliseconds: 500, expiredSession: true };
 }
 
 (async () => {

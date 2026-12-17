@@ -27,7 +27,27 @@
         </div>
         {% endwith %}
         {% if capabilities.can_manage_permissions and not m.user.is_superuser and m.user_id != user.id %}
-          <details class="roster-access"><summary>Permissions</summary><form method="post" action="/members/" class="roster-permission-form">{% csrf_token %}<input type="hidden" name="member_id" value="{{ m.id }}"><label class="roster-admin-grant"><input type="checkbox" name="grant_full_access" {% if m.has_full_admin_access %}checked{% endif %}><span><strong>Full app administrator</strong><small>Grant access to every member and admin function listed below.</small></span></label><div class="roster-permission-grid"><p class="roster-permission-heading">Management permissions</p>{% for field in m.permissions_form %}{% if field.name == "can_access_events" %}<p class="roster-permission-heading">Member access</p>{% endif %}<label>{{ field }} {{ field.label }}</label>{% endfor %}</div><button class="button button-small" type="submit">Save permissions</button></form></details>
+          <details class="roster-access">
+            <summary>Permissions</summary>
+            <form method="post" action="{% url 'members' %}" class="roster-permission-form">
+              {% csrf_token %}
+              <input type="hidden" name="member_id" value="{{ m.id }}">
+              <div data-permission-toggle hidden>
+                <label class="roster-admin-grant">
+                  <input type="checkbox">
+                  <span><strong>Full app administrator</strong><small>Select or clear all permissions below, including member access.</small></span>
+                </label>
+              </div>
+              <div class="roster-permission-grid">
+                <p class="roster-permission-heading">Management permissions</p>
+                {% for field in m.permissions_form %}
+                  {% if field.name == "can_access_events" %}<p class="roster-permission-heading">Member access</p>{% endif %}
+                  <label>{{ field }} {{ field.label }}</label>
+                {% endfor %}
+              </div>
+              <button class="button button-small" type="submit">Save permissions</button>
+            </form>
+          </details>
         {% endif %}
       </article>
     {% empty %}<div class="empty">{% if query %}No members match that search.{% else %}No members have been added yet.{% endif %}</div>{% endfor %}

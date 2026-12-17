@@ -100,13 +100,20 @@
     root.querySelectorAll('.roster-public-team-form input[type="checkbox"]').forEach((checkbox) => {
       checkbox.addEventListener('change', () => checkbox.form.requestSubmit(), { signal });
     });
-    root.querySelectorAll('.roster-permission-form [name="grant_full_access"]').forEach((master) => {
+    root.querySelectorAll('.roster-permission-form').forEach((form) => {
+      const toggle = form.querySelector('[data-permission-toggle]');
+      const master = toggle.querySelector('input');
+      const grid = form.querySelector('.roster-permission-grid');
+      const permissions = [...grid.querySelectorAll('input[type="checkbox"]')];
+      const syncMaster = () => {
+        master.checked = permissions.every((permission) => permission.checked);
+      };
       master.addEventListener('change', () => {
-        if (master.checked) {
-          master.form.querySelectorAll('.roster-permission-grid input[type="checkbox"]')
-            .forEach((permission) => { permission.checked = true; });
-        }
+        permissions.forEach((permission) => { permission.checked = master.checked; });
       }, { signal });
+      grid.addEventListener('change', syncMaster, { signal });
+      syncMaster();
+      toggle.hidden = false;
     });
 
     root.querySelectorAll('[data-copy-setup-link], #copy-setup-link, [data-copy-invitation]').forEach((button) => {
