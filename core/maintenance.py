@@ -1,3 +1,6 @@
+import os
+from datetime import datetime, timezone
+
 from django.conf import settings
 from django.http import HttpResponse
 from django.template.loader import render_to_string
@@ -27,7 +30,14 @@ class MaintenanceMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if not settings.ORIONEX_MAINTENANCE_MODE:
+        # Neon suspended production until its monthly compute allowance resets.
+        # Check on each request so warm instances also reopen without a redeploy.
+        awaiting_reset = (
+            settings.VERCEL_DEPLOYMENT
+            and os.environ.get("VERCEL_ENV") == "production"
+            and datetime.now(timezone.utc) < datetime(2027, 1, 1, tzinfo=timezone.utc)
+        )
+        if not (settings.ORIONEX_MAINTENANCE_MODE or awaiting_reset):
             return self.get_response(request)
 
         request.get_host()
