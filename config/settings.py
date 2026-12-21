@@ -159,10 +159,19 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 RUNNING_DJANGO_TESTS = len(sys.argv) > 1 and sys.argv[1] == 'test'
+# Keep Vercel production separate from Preview and the previous Neon database.
+SUPABASE_PRODUCTION = (
+    VERCEL_DEPLOYMENT and os.environ.get('VERCEL_ENV') == 'production'
+    and not RUNNING_DJANGO_TESTS
+)
 if RUNNING_DJANGO_TESTS:
     # Keep test runs isolated from the configured application/Neon database.
     # Set DJANGO_TEST_DATABASE_URL only when PostgreSQL-specific tests are needed.
     DATABASE_URL = os.environ.get('DJANGO_TEST_DATABASE_URL')
+elif SUPABASE_PRODUCTION:
+    DATABASE_URL = os.environ.get('ORIONEX_SUPABASE_DATABASE_URL', '').strip()
+    if not DATABASE_URL:
+        raise ImproperlyConfigured('Set ORIONEX_SUPABASE_DATABASE_URL for Vercel production.')
 else:
     DATABASE_URL = os.environ.get('DATABASE_URL')
 
@@ -170,7 +179,7 @@ if DATABASE_URL:
     try:
         database = dj_database_url.parse(
             DATABASE_URL,
-            conn_max_age=600,
+            conn_max_age=0 if SUPABASE_PRODUCTION else 600,
         )
     except ValueError:
         raise ImproperlyConfigured('Set a valid database connection URL.') from None
@@ -179,6 +188,12 @@ if DATABASE_URL:
         sslmode = database_options.setdefault('sslmode', 'require')
         if sslmode not in ('require', 'verify-ca', 'verify-full'):
             raise ImproperlyConfigured('Production PostgreSQL must require TLS.')
+    if SUPABASE_PRODUCTION:
+        if not database.get('HOST', '').endswith('.pooler.supabase.com') or str(database.get('PORT')) != '6543':
+            raise ImproperlyConfigured('Use the Supabase transaction pooler on port 6543.')
+        # Transaction pooling can use a different server connection for each query.
+        database['DISABLE_SERVER_SIDE_CURSORS'] = True
+        database.setdefault('OPTIONS', {}).update(prepare_threshold=None, connect_timeout=10)
     DATABASES = {'default': database}
 else:
     DATABASES = {
