@@ -1,0 +1,15 @@
+--- a/config/settings.py
++++ b/config/settings.py
+@@ -309,7 +309,11 @@
+     if EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend' and not (
+         EMAIL_HOST and EMAIL_HOST_USER and EMAIL_HOST_PASSWORD and EMAIL_USE_TLS
+     ):
+-        raise ImproperlyConfigured('Configure authenticated SMTP with TLS for production.')
++        if VERCEL_DEPLOYMENT and os.environ.get('VERCEL_ENV') == 'preview':
++            # Without a complete SMTP sandbox, discard preview mail without logging tokens.
++            EMAIL_BACKEND = 'django.core.mail.backends.dummy.EmailBackend'
++        else:
++            raise ImproperlyConfigured('Configure authenticated SMTP with TLS for production.')
+     SECURE_SSL_REDIRECT = True
+     SESSION_COOKIE_SECURE = True
+     CSRF_COOKIE_SECURE = True

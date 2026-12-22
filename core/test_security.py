@@ -156,7 +156,7 @@ class SecurityRegressionTests(TestCase):
             "terms_accepted": "on", "processing_consent": "on",
         }
         first = self.client.post("/register/", payload)
-        second = self.client.post("/register/", payload)
+        second = self.client.post("/register/", payload | {"email": " Guest@EXAMPLE.test "})
         self.assertEqual((first.status_code, first.url), (second.status_code, second.url))
         self.assertEqual(Guest.objects.filter(event=event).count(), 1)
 

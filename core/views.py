@@ -15,7 +15,7 @@ from django.core.exceptions import ValidationError, PermissionDenied
 from django.core.validators import validate_email
 from django.core.mail import EmailMultiAlternatives, send_mail
 from django.conf import settings
-from django.db import transaction, IntegrityError
+from django.db import connection, transaction, IntegrityError
 from django.db.models import Q, Sum, Prefetch, Count, Exists, F, OuterRef
 from django.core.paginator import Paginator
 from django.http import HttpResponse, Http404, JsonResponse, FileResponse
@@ -1496,7 +1496,17 @@ def apply_to_join(request):
         application = form.save(commit=False)
         for field, value in submission_acceptance().items():
             setattr(application, field, value)
-        application.save()
+        with transaction.atomic():
+            # Serialize simultaneous submissions even when no row exists yet.
+            if connection.vendor == "postgresql":
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT pg_advisory_xact_lock(72104, hashtext(%s))",
+                        [application.email],
+                    )
+            if JoinApplication.objects.filter(email__iexact=application.email).exists():
+                return redirect(f"{request.path}?received=1")
+            application.save()
         recipient = settings.ORIONEX_APPLICATION_ALERT_EMAIL
         if recipient:
             review_url = _email_link(request, reverse("applications") + "?filter=pending")

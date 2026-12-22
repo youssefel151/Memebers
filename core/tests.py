@@ -382,6 +382,16 @@ class ApplicationAlertTests(TestCase):
         "terms_accepted": "on", "processing_consent": "on",
     }
 
+    def test_repeat_application_preserves_original_and_sends_one_alert(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            first = self.client.post("/apply/", self.data)
+            repeat = self.client.post("/apply/", self.data | {
+                "email": "  Applicant@EXAMPLE.test ", "motivation": "Replacement",
+            })
+        self.assertEqual(first.url, repeat.url)
+        self.assertEqual(JoinApplication.objects.get().motivation, self.data["motivation"])
+        self.assertEqual(len(mail.outbox), 1)
+
     def test_one_private_alert_after_save(self):
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post("/apply/", self.data)
