@@ -40,15 +40,16 @@
                 {% if row.guest.status == "pending" or row.guest.status == "rejected" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-small" type="submit" name="action" value="approve">Approve</button></form>{% endif %}
                 {% if row.guest.status == "pending" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-outline button-small" type="submit" name="action" value="reject">Decline</button></form>{% endif %}
                 {% if row.link %}<a class="admin-link" href="{{ row.link }}">Open invitation</a>{% endif %}
-                <details>
-                  <summary><span aria-hidden="true">&bull;&bull;&bull;</span><span class="hp">More actions</span></summary>
-                  <div class="queue-tools">
+                <button type="button" class="queue-more" popovertarget="guest-tools-{{ row.guest.pk }}">
+                  <span aria-hidden="true">&bull;&bull;&bull;</span><span class="hp">More actions</span>
+                  <span class="hp" translate="no">{{ row.guest.name }}</span>
+                </button>
+                <div class="queue-tools" id="guest-tools-{{ row.guest.pk }}" popover="auto">
                     {% if row.link %}<button class="button button-outline button-small" type="button" data-copy-invitation="{{ row.link }}">Copy invitation link</button>{% endif %}
                     {% if row.mailto %}<a class="admin-link" href="{{ row.mailto }}">Prepare email </a>{% endif %}
                     {% if row.guest.status == "approved" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-outline button-small" type="submit" name="action" value="reject">Revoke approval</button></form>{% endif %}
                     <form method="post" action="/guests/" data-confirm="Remove {{ row.guest.name }} from guest requests?">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-danger button-small" type="submit" name="action" value="delete">Remove guest</button></form>
-                  </div>
-                </details>
+                </div>
               </div>
             </article>
           {% endfor %}

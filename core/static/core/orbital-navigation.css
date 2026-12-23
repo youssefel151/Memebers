@@ -559,7 +559,7 @@ html[data-theme="dark"] main.guest-queue { --queue-accent:#c3bbff; --queue-line:
 .queue-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0 20px; }
 .queue-tabs a { display:flex; gap:8px; justify-content:center; align-items:center; min-height:44px; padding:6px 12px; font-size:.87rem; font-weight:700; border-radius:14px; color:inherit; border:1px solid var(--queue-line); }
 .queue-tabs b { padding:2px 7px; border-radius:8px; background:var(--queue-tint); font-variant-numeric:tabular-nums; }
-.queue-tabs a:hover,.queue-actions summary:hover,.queue-row:hover { background:var(--queue-tint); }
+.queue-tabs a:hover,.queue-actions .queue-more:hover,.queue-row:hover { background:var(--queue-tint); }
 .queue-tabs a[aria-current] { background:var(--queue-tint); color:var(--queue-accent); border-color:currentColor; }
 .queue-tabs a[aria-current] b { background:#6550cf; color:white; }
 .guest-queue .queue-event { padding:0; margin-bottom:20px; overflow:hidden; border-radius:22px; }
@@ -576,16 +576,32 @@ html[data-theme="dark"] main.guest-queue { --queue-accent:#c3bbff; --queue-line:
 .queue-identity .person p { font-size:.875rem; margin:3px 0 0; }
 .queue-identity a { color:inherit; }
 .queue-identity a:hover { text-decoration:underline; }
-.queue-actions,.queue-tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:flex-end; }
+.queue-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:flex-end; }
 .queue-actions form { margin:0; }
-.guest-queue .queue-actions :is(.button,.admin-link,summary) { min-height:44px; display:flex; justify-content:center; align-items:center; padding:8px 13px; white-space:normal; text-align:center; }
-.queue-actions summary { list-style:none; width:44px; cursor:pointer; border:1px solid var(--queue-line); border-radius:14px; }
-.queue-actions summary::-webkit-details-marker { display:none; }
-.queue-row:has(details[open]) { grid-template-columns:minmax(0,1fr); }
-.queue-actions details[open] { flex:1 0 100%; }
-.queue-actions details[open] summary { margin-left:auto; background:var(--queue-tint); }
-.queue-tools { margin-top:8px; }
-.queue-actions details:not([open]) .queue-tools { display:none; }
+.guest-queue .queue-actions :is(.button,.admin-link,.queue-more) { min-height:44px; display:flex; justify-content:center; align-items:center; padding:8px 13px; white-space:normal; text-align:center; }
+.guest-queue .queue-actions button.queue-more {
+  flex:0 0 44px; width:44px; min-width:44px; height:44px; padding:0;
+  cursor:pointer; color:inherit; background:transparent; border:1px solid var(--queue-line); border-radius:14px;
+}
+.queue-actions .queue-more:has(+ :popover-open) { background:var(--queue-tint); }
+.queue-tools[popover] {
+  position:fixed; inset:0; margin:auto; width:min(15rem,calc(100vw - 24px));
+  max-height:calc(100dvh - 24px); overflow:auto; padding:8px; border-radius:18px;
+  border:1px solid var(--queue-line); background:#fff; color:#181d36;
+  box-shadow:0 12px 40px rgb(5 10 36 / 24%);
+}
+html[data-theme="dark"] .queue-tools[popover] { background:#171f43; color:#f6f7ff; }
+.queue-tools:popover-open { display:grid; gap:6px; }
+.guest-queue .queue-tools .button { width:100%; }
+@supports (top:anchor(bottom)) and (position-try-fallbacks:flip-block) {
+  .queue-more:has(+ :popover-open) { anchor-name:--guest-trigger; }
+  .queue-tools[popover] {
+    position-anchor:--guest-trigger;
+    inset:auto; top:anchor(bottom); right:anchor(right); margin-block:6px;
+    position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline;
+    max-height:calc(50dvh - 32px);
+  }
+}
 .queue-event > nav { padding:0 12px 14px; }
 @container requests (max-width:780px) {
   .queue-row { grid-template-columns:minmax(0,1fr); padding:14px; }
@@ -605,7 +621,6 @@ html[data-theme="dark"] main.guest-queue { --queue-accent:#c3bbff; --queue-line:
   .queue-tabs a { font-size:.8rem; gap:5px; }
   .queue-identity .person .avatar,.guest-queue > .eyebrow { display:none; }
   .guest-queue .queue-actions .button { padding-inline:8px; }
-  .queue-tools { display:grid; grid-template-columns:minmax(0,1fr); }
 }
 
 /* Membership review */
