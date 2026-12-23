@@ -723,6 +723,21 @@ class AssignedApplicationReviewTests(TestCase):
         member = Member.objects.create(user=user, can_review_assigned_applications=can_review)
         return user, member
 
+    def test_search_counts_respect_assignments_and_keep_filter_after_review(self):
+        user, reviewer = self.reviewer("search-reviewer@example.com")
+        self.application.assigned_to = reviewer
+        self.application.save(update_fields=["assigned_to"])
+        JoinApplication.objects.create(first_name="Meryem", last_name="Applicant",
+                                       email="private@example.com", motivation="Private")
+        self.client.force_login(user)
+        url = "/applications/?filter=pending&q=meryem+applicant"
+        page = self.client.get(url)
+        self.assertEqual([count for _, _, count in page.context["review_tabs"]], [1, 1, 0, 0])
+        self.assertNotContains(page, "private@example.com")
+        self.assertNotContains(self.client.get("/applications/?q=engineering"), self.application.email)
+        response = self.client.post(url, {"application_id": self.application.pk, "status": "rejected"})
+        self.assertRedirects(response, url)
+
     def test_assignment_dropdown_is_limited_to_active_reviewers_and_notifies_assignee(self):
         reviewer_user, reviewer_member = self.reviewer("reviewer@example.com")
         self.reviewer("inactive-reviewer@example.com", active=False)

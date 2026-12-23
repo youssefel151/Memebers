@@ -1,65 +1,90 @@
 {% extends 'core/base.html' %}
 {% block title %}Join applications{% endblock %}
 {% block body %}
-<main class="page applications-page">
-  <span class="eyebrow">Membership</span>
-  <header class="applications-header">
-    <div><h1>Join applications</h1><p class="muted">Review applicants and their membership status.</p></div>
-    {% if access_level == 'manager' %}<a class="button button-outline" href="{% url 'applications_export' %}">Download applicants (.xlsx)</a>{% endif %}
+<main class="page review-hub">
+  <header class="review-top">
+    <div><span class="eyebrow">Membership</span><h1>Join applications</h1></div>
+    {% if access_level == 'manager' %}
+      <a class="button button-outline" href="{% url 'applications_export' %}">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+        <span>Download applicants (.xlsx)</span>
+      </a>
+    {% endif %}
   </header>
-  <form method="get" class="toolbar site-search" role="search" style="margin:18px 0">
-    <label class="hp" for="application-filter">Filter applications</label>
-    <select id="application-filter" name="filter">
-      <option value="all" {% if application_filter == 'all' %}selected{% endif %}>All</option>
-      <option value="unassigned" {% if application_filter == 'unassigned' %}selected{% endif %}>Unassigned</option>
-      <option value="assigned_to_me" {% if application_filter == 'assigned_to_me' %}selected{% endif %}>Assigned to me</option>
-      <option value="pending" {% if application_filter == 'pending' %}selected{% endif %}>Pending</option>
-      <option value="accepted" {% if application_filter == 'accepted' %}selected{% endif %}>Accepted</option>
-      <option value="rejected" {% if application_filter == 'rejected' %}selected{% endif %}>Rejected</option>
-    </select>
-    <button class="button button-outline button-small" type="submit">Filter</button>
+  <nav class="review-filters" aria-label="Filter applications">
+    {% for key,label,count in review_tabs %}
+      <a href="?filter={{ key }}&amp;q={{ query|urlencode }}" data-stage="{{ key }}" {% if application_filter == key %}aria-current="page"{% endif %}>
+        <span>{{ label }}</span><b>{{ count }}</b>
+      </a>
+    {% endfor %}
+  </nav>
+  <form class="review-search" method="get" role="search">
+    <label class="hp" for="review-query">Search applicants</label>
+    <input id="review-query" type="search" name="q" value="{{ query }}" maxlength="150" placeholder="Search applicants">
+    <input type="hidden" name="filter" value="{{ application_filter }}">
+    <button class="button" type="submit">Search</button>
+    {% if query or application_filter != "all" %}<a href="/applications/">Clear</a>{% endif %}
   </form>
-  <div class="stack application-list">
+  {% if access_level == 'manager' %}
+    <div class="review-assign">
+      <a href="?filter=assigned_to_me&amp;q={{ query|urlencode }}" {% if application_filter == "assigned_to_me" %}aria-current="page"{% endif %}>Assigned to me</a>
+      <a href="?filter=unassigned&amp;q={{ query|urlencode }}" {% if application_filter == "unassigned" %}aria-current="page"{% endif %}>Unassigned</a>
+    </div>
+  {% endif %}
+  <section class="card review-list">
     {% for item in applications %}
-      <article class="card application-card">
-        <div class="application-info">
-          <span class="badge">{{ item.get_status_display }}</span>
-          <h2 translate="no">{{ item.first_name }} {{ item.last_name }}</h2>
-          <p class="application-contact"><a href="mailto:{{ item.email }}"><span translate="no">{{ item.email }}</span></a>{% if item.phone %}<span><span translate="no">{{ item.phone }}</span></span>{% endif %}</p>
-          <p class="meta application-meta">{% if item.department %}<span translate="no">{{ item.department }}</span>{% else %}Department not provided{% endif %} <span aria-hidden="true">·</span> Applied {{ item.created_at|date:'d M Y' }}</p>
-          {% if item.motivation %}<p class="application-motivation"><span translate="no">{{ item.motivation|linebreaksbr }}</span></p>{% endif %}
-          <p class="meta">Assigned to: {% if item.assigned_to %}{{ item.assigned_to.user.get_full_name|default:item.assigned_to.user.username }}{% else %}Unassigned{% endif %}</p>
+      <details class="review-entry" data-stage="{{ item.status }}">
+        <summary>
+          <span class="review-initials" aria-hidden="true" translate="no">{{ item.first_name|first|upper }}{{ item.last_name|first|upper }}</span>
+          <span class="review-person">
+            <strong translate="no">{{ item.first_name }} {{ item.last_name }}</strong>
+            <span translate="no">{{ item.email }}</span>
+          </span>
+          <span class="review-time">
+            {% if item.department %}<strong translate="no">{{ item.department }}</strong>{% endif %}
+            <time datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:'d M Y' }}</time>
+          </span>
+          <span class="review-stage">{{ item.get_status_display }}</span>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 7 6 6 6-6"/></svg>
+        </summary>
+        <div class="review-body">
+          <div class="review-copy">
+            <h2>Motivation</h2>
+            <p translate="no">{{ item.motivation|linebreaksbr }}</p>
+            <div class="review-contact">
+              <a href="mailto:{{ item.email }}" translate="no">{{ item.email }}</a>
+              {% if item.phone %}<a href="tel:{{ item.phone }}" translate="no">{{ item.phone }}</a>{% endif %}
+            </div>
+            <p class="meta"><span>Assigned to:</span> {% if item.assigned_to %}<span translate="no">{{ item.assigned_to.user.get_full_name|default:item.assigned_to.user.username }}</span>{% else %}<span>Unassigned</span>{% endif %}</p>
           {% if item.member %}<p><a class="admin-link" href="/members/?q={{ item.member.user.email|default:item.member.user.username|urlencode }}#member-{{ item.member_id }}">On the member roster</a></p>{% endif %}
-        </div>
-        <div class="application-actions">
-          {% if access_level == 'manager' %}
-            <form method="post" class="application-status-form">
-              {% csrf_token %}<input type="hidden" name="application_id" value="{{ item.id }}"><input type="hidden" name="action" value="status">
-              <label class="sr-only" for="application-status-{{ item.id }}">Application status for {{ item.first_name }} {{ item.last_name }}</label>
-              <select id="application-status-{{ item.id }}" name="status" aria-label="Application status">
-                <option value="pending" {% if item.status == 'pending' %}selected{% endif %}>Pending</option>
+          </div>
+          <div class="review-decisions">
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="application_id" value="{{ item.id }}">
+              <input type="hidden" name="action" value="status">
+              <label for="application-status-{{ item.id }}">Application status</label>
+              <select id="application-status-{{ item.id }}" name="status" required>
+                {% if access_level == "manager" or item.status == "pending" %}
+                  <option {% if access_level != "manager" %}value=""{% else %}value="pending"{% endif %} {% if item.status == 'pending' %}selected{% endif %}>Pending</option>
+                {% endif %}
                 <option value="accepted" {% if item.status == 'accepted' %}selected{% endif %}>Accept</option>
                 <option value="rejected" {% if item.status == 'rejected' %}selected{% endif %}>Decline</option>
               </select>
-              <button class="button button-small" type="submit">Update</button>
+              <button class="button" type="submit">Update</button>
             </form>
+            {% if access_level == "manager" %}
             <details class="application-remove">
               <summary>Remove application</summary>
               <div class="application-remove-panel"><p>This permanently deletes the application and its submitted information.</p>
                 <form method="post">{% csrf_token %}<input type="hidden" name="application_id" value="{{ item.id }}"><input type="hidden" name="action" value="delete"><button class="button button-danger" type="submit">Confirm removal</button></form>
               </div>
             </details>
-          {% else %}
-            <form method="post" class="application-status-form">
-              {% csrf_token %}<input type="hidden" name="application_id" value="{{ item.id }}"><input type="hidden" name="action" value="status">
-              <label class="sr-only" for="application-status-{{ item.id }}">Application decision for {{ item.first_name }} {{ item.last_name }}</label>
-              <select id="application-status-{{ item.id }}" name="status" aria-label="Application decision"><option value="accepted" {% if item.status == 'accepted' %}selected{% endif %}>Accept</option><option value="rejected" {% if item.status == 'rejected' %}selected{% endif %}>Decline</option></select>
-              <button class="button button-small" type="submit">Update</button>
-            </form>
-          {% endif %}
+            {% endif %}
+          </div>
         </div>
-      </article>
+      </details>
     {% empty %}<div class="empty">No applications to review.</div>{% endfor %}
-  </div>
+  </section>
 </main>
 {% endblock %}

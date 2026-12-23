@@ -1551,7 +1551,7 @@ def applications(request):
             item.delete()
             security_logger.info("Application removed actor=%s application=%s", request.user.pk, application_id)
             messages.success(request, "Join application removed.")
-            return redirect("applications")
+            return redirect(request.get_full_path())
 
         if action == "assign":
             item = get_object_or_404(JoinApplication, pk=_parse_id(request.POST.get("application_id")))
@@ -1565,7 +1565,7 @@ def applications(request):
                 ).select_related("user").first()
                 if assigned_member is None:
                     messages.error(request, "Choose an active member who can review assigned applications.")
-                    return redirect("applications")
+                    return redirect(request.get_full_path())
             previous_assignee_id = item.assigned_to_id
             item.assigned_to = assigned_member
             item.save(update_fields=["assigned_to"])
@@ -1577,7 +1577,7 @@ def applications(request):
                     url="/applications/",
                 )
             messages.success(request, "Application assignment updated.")
-            return redirect("applications")
+            return redirect(request.get_full_path())
 
         new_status = request.POST.get("status")
         allowed_statuses = {"accepted", "rejected", "pending"} if access_level == "manager" else {"accepted", "rejected"}
@@ -1651,9 +1651,25 @@ def applications(request):
             messages.success(request, f"Application updated to {item.get_status_display().lower()}. The member account remains on the roster.")
         else:
             messages.success(request, f"Application updated to {item.get_status_display().lower()}.")
-        return redirect("applications")
+        return redirect(request.get_full_path())
 
     applications_qs = applications_visible_to(request.user).select_related("member__user", "assigned_to__user")
+    query = request.GET.get("q", "").strip()[:150]
+    for term in query.split()[:8]:
+        applications_qs = applications_qs.filter(
+            Q(first_name__icontains=term) | Q(last_name__icontains=term)
+            | Q(email__icontains=term) | Q(department__icontains=term) | Q(phone__icontains=term)
+        )
+    counts = applications_qs.aggregate(
+        total=Count("pk"),
+        pending=Count("pk", filter=Q(status="pending")),
+        accepted=Count("pk", filter=Q(status="accepted")),
+        rejected=Count("pk", filter=Q(status="rejected")),
+    )
+    review_tabs = [
+        ("all", "All", counts["total"]), ("pending", "Pending", counts["pending"]),
+        ("accepted", "Accepted", counts["accepted"]), ("rejected", "Rejected", counts["rejected"]),
+    ]
     application_filter = request.GET.get("filter", "all")
     if application_filter == "unassigned":
         applications_qs = applications_qs.filter(assigned_to__isnull=True)
@@ -1669,6 +1685,8 @@ def applications(request):
     ).select_related("user").order_by("user__first_name", "user__last_name", "user__username") if access_level == "manager" else []
     return render(request, "core/applications.html", {
         "applications": applications_qs,
+        "review_tabs": review_tabs,
+        "query": query,
         "access_level": access_level,
         "assignable_members": assignable_members,
         "application_filter": application_filter,

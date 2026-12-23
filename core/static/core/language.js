@@ -190,6 +190,7 @@
     "No team members are listed publicly yet.":"Aucun membre n’est encore affiché publiquement dans l’équipe.",
     "Search name or email":"Rechercher par nom ou e-mail",
     "More actions":"Autres actions","Approve":"Accepter",
+    "Search applicants":"Rechercher une candidature",
     "Search name, email, phone":"Rechercher par nom, e-mail ou téléphone",
     "Search names, location, responsibilities":"Rechercher un nom, un lieu ou une responsabilité",
     "No resources found. Share the first one below.":"Aucune ressource trouvée. Ajoutez la première ci-dessous.",
