@@ -528,16 +528,33 @@ def guests_list(request):
     status_filter = request.GET.get("status", "")
     event_filter = request.GET.get("event", "")
     query = request.GET.get("q", "").strip()
-    if status_filter in {"pending", "approved", "rejected"}:
-        guests = guests.filter(status=status_filter)
     if event_filter.isdigit():
         guests = guests.filter(event_id=int(event_filter))
     if query:
         guests = guests.filter(Q(name__icontains=query) | Q(email__icontains=query) | Q(phone__icontains=query))
+    # Keep every tab count scoped to the same search and event, before pagination.
+    counts = guests.aggregate(
+        total=Count("pk"),
+        pending=Count("pk", filter=Q(status="pending")),
+        approved=Count("pk", filter=Q(status="approved")),
+        rejected=Count("pk", filter=Q(status="rejected")),
+        checked=Count("pk", filter=Q(checked_in_at__isnull=False)),
+    )
+    tabs = [
+        ("", "All", counts["total"]), ("pending", "Pending", counts["pending"]),
+        ("approved", "Approved", counts["approved"]), ("rejected", "Declined", counts["rejected"]),
+        ("checked", "Checked in", counts["checked"]),
+    ]
+    if status_filter == "checked":
+        guests = guests.filter(checked_in_at__isnull=False)
+    elif status_filter in {"pending", "approved", "rejected"}:
+        guests = guests.filter(status=status_filter)
+    else:
+        status_filter = ""
     event_groups = []
     matching_events = Event.objects.filter(guests__in=guests).distinct().order_by("date")
     for event in matching_events:
-        event_guests = guests.filter(event=event)
+        event_guests = guests.filter(event=event).order_by("name", "pk")
         page = Paginator(event_guests, 25).get_page(request.GET.get(f"page_{event.id}"))
         rows = []
         for guest in page:
@@ -557,11 +574,9 @@ def guests_list(request):
             "event": event,
             "rows": rows,
             "page": page,
-            "total": event_guests.count(),
-            "approved": event_guests.filter(status="approved").count(),
-            "checked_in": event_guests.filter(checked_in_at__isnull=False).count(),
+            "total": page.paginator.count,
         })
-    return render(request, "core/guests.html", {"event_groups": event_groups, "status_filter": status_filter, "event_filter": event_filter, "query": query, "events": Event.objects.order_by("date")})
+    return render(request, "core/guests.html", {"tabs": tabs, "event_groups": event_groups, "status_filter": status_filter, "event_filter": event_filter, "query": query, "events": Event.objects.order_by("date")})
 
 
 def _guest_list_redirect(request):

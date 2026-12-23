@@ -83,6 +83,15 @@ class GuestRemovalTests(TestCase):
         Member.objects.create(user=self.admin, can_manage_guests=True, can_scan=True)
         self.client.force_login(self.admin)
 
+    def test_guest_tabs_count_search_matches_before_status_filter(self):
+        Guest.objects.create(event=self.event, name="Alex", status="pending")
+        Guest.objects.create(event=self.event, name="Sami", status="pending")
+        present = Guest.objects.create(event=self.event, name="Alex B", status="approved", checked_in_at=timezone.now())
+        response = self.client.get("/guests/", {"q": "Alex", "event": self.event.pk, "status": "checked"})
+        counts = {key: count for key, label, count in response.context["tabs"]}
+        self.assertEqual(counts, {"": 2, "pending": 1, "approved": 1, "rejected": 0, "checked": 1})
+        self.assertEqual(list(response.context["event_groups"][0]["page"]), [present])
+
     def test_guest_removal_is_post_only_and_requires_guest_permission(self):
         guest = Guest.objects.create(event=self.event, name="Pending Guest")
 

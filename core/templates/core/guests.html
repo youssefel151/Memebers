@@ -1,38 +1,48 @@
 {% extends 'core/base.html' %}
 {% block title %}Guest requests{% endblock %}
 {% block body %}
-<main class="page guest-desk">
+<main class="page guest-queue">
   <span class="eyebrow">Registration desk</span>
   <h1>Guest requests</h1>
-
-  <form method="get" class="guest-search{% if query or event_filter or status_filter %} has-filters{% endif %}" role="search">
+  <form class="queue-search" method="get" role="search">
+    <input type="hidden" name="status" value="{{ status_filter }}">
     <label class="hp" for="guest-query">Search guest requests</label>
     <input id="guest-query" type="search" name="q" value="{{ query }}" placeholder="Search name, email, phone">
     <select name="event" aria-label="Filter by event"><option value="">All events</option>{% for e in events %}<option value="{{ e.id }}" {% if event_filter == e.id|stringformat:"s" %}selected{% endif %} translate="no">{{ e.title }}</option>{% endfor %}</select>
-    <select name="status" aria-label="Filter by status"><option value="">All statuses</option><option value="pending" {% if status_filter == "pending" %}selected{% endif %}>Pending</option><option value="approved" {% if status_filter == "approved" %}selected{% endif %}>Approved</option><option value="rejected" {% if status_filter == "rejected" %}selected{% endif %}>Declined</option></select>
-    <button class="button" type="submit">Filter</button>{% if query or event_filter or status_filter %}<a class="button button-outline search-clear" href="/guests/">Clear</a>{% endif %}
+    <button class="button" type="submit">Filter</button>
+    {% if query or event_filter or status_filter %}<a class="queue-clear" href="/guests/">Clear</a>{% endif %}
   </form>
-  <div class="stack desk-results">
-    {% for group in event_groups %}
-      <section class="guest-event-group">
-        <header class="card guest-event-heading">
-          <div><span class="eyebrow">{{ group.event.date|date:"d M Y · H:i" }}</span><h2><span translate="no">{{ group.event.title }}</span></h2>{% if group.event.place %}<p class="meta"><span translate="no">{{ group.event.place }}</span></p>{% endif %}</div>
-          <div class="guest-event-counts"><span class="badge">{{ group.total }} request{{ group.total|pluralize }}</span><span class="badge badge-approved">{{ group.approved }} approved</span><span class="badge badge-approved">{{ group.checked_in }} checked in</span></div>
-        </header>
-        <div class="stack guest-event-list">
+  <nav class="queue-tabs" aria-label="Filter by status">
+    {% for key, label, count in tabs %}
+      <a href="?q={{ query|urlencode }}&amp;event={{ event_filter|urlencode }}&amp;status={{ key }}" {% if key == status_filter %}aria-current="page"{% endif %}>
+        <span>{{ label }}</span><b>{{ count }}</b>
+      </a>
+    {% endfor %}
+  </nav>
+  {% for group in event_groups %}
+    <section class="card queue-event">
+      <header class="queue-header">
+        <time datetime="{{ group.event.date|date:'c' }}"><b>{{ group.event.date|date:"d" }}</b>{{ group.event.date|date:"M" }}</time>
+        <div>
+          <h2 translate="no">{{ group.event.title }}</h2>
+          <p class="meta">{{ group.event.date|date:"Y" }} &middot; {{ group.event.date|date:"H:i" }}{% if group.event.place %} &middot; <span translate="no">{{ group.event.place }}</span>{% endif %}</p>
+        </div>
+        <span class="badge">{{ group.total }} request{{ group.total|pluralize }}</span>
+      </header>
+        <div class="queue-list">
           {% for row in group.rows %}
-            <article class="card guest-card">
-              <div class="row-card">
-                <div class="person"><div class="avatar"><span translate="no">{{ row.guest.name|slice:":1"|upper }}</span></div><div><h3><span translate="no">{{ row.guest.name }}</span></h3><p>{% if row.guest.email %}<a translate="no" href="mailto:{{ row.guest.email }}">{{ row.guest.email }}</a>{% else %}No email{% endif %}{% if row.guest.phone %} <a translate="no" href="tel:{{ row.guest.phone }}">{{ row.guest.phone }}</a>{% endif %}</p></div></div>
-                <div class="guest-status"><span class="badge badge-{{ row.guest.status }}">{{ row.guest.get_status_display }}</span>{% if row.guest.checked_in_at %}<span class="badge badge-approved">Checked in · {{ row.guest.checked_in_at|date:"H:i" }}</span>{% elif row.guest.status == "approved" %}<span class="badge">Not checked in</span>{% endif %}</div>
+            <article class="queue-row">
+              <div class="queue-identity">
+                <div class="person"><div class="avatar"><span translate="no">{{ row.guest.name|slice:":1"|upper }}</span></div><div><h3><span translate="no">{{ row.guest.name }}</span></h3><p>{% if row.guest.email %}<a href="mailto:{{ row.guest.email }}" translate="no">{{ row.guest.email }}</a>{% else %}No email{% endif %}{% if row.guest.phone %} · <a href="tel:{{ row.guest.phone }}" translate="no">{{ row.guest.phone }}</a>{% endif %}</p></div></div>
+                <div class="guest-status"><span class="badge badge-{{ row.guest.status }}">{% if row.guest.status == "rejected" %}Declined{% else %}{{ row.guest.get_status_display }}{% endif %}</span>{% if row.guest.checked_in_at %}<span class="badge badge-approved">Checked in · {{ row.guest.checked_in_at|date:"H:i" }}</span>{% elif row.guest.status == "approved" %}<span class="badge">Not checked in</span>{% endif %}</div>
               </div>
-              <div class="guest-actions">
-                {% if row.guest.status == "pending" or row.guest.status == "rejected" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-small" type="submit" name="action" value="approve">Approve guest</button></form>{% endif %}
+              <div class="queue-actions">
+                {% if row.guest.status == "pending" or row.guest.status == "rejected" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-small" type="submit" name="action" value="approve">Approve</button></form>{% endif %}
                 {% if row.guest.status == "pending" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-outline button-small" type="submit" name="action" value="reject">Decline</button></form>{% endif %}
                 {% if row.link %}<a class="admin-link" href="{{ row.link }}">Open invitation</a>{% endif %}
-                <details class="desk-options">
-                  <summary><span aria-hidden="true">•••</span><span class="hp">More actions</span></summary>
-                  <div class="desk-tools">
+                <details>
+                  <summary><span aria-hidden="true">&bull;&bull;&bull;</span><span class="hp">More actions</span></summary>
+                  <div class="queue-tools">
                     {% if row.link %}<button class="button button-outline button-small" type="button" data-copy-invitation="{{ row.link }}">Copy invitation link</button>{% endif %}
                     {% if row.mailto %}<a class="admin-link" href="{{ row.mailto }}">Prepare email </a>{% endif %}
                     {% if row.guest.status == "approved" %}<form method="post" action="/guests/">{% csrf_token %}<input type="hidden" name="guest_id" value="{{ row.guest.id }}"><input type="hidden" name="return_query" value="{{ request.GET.urlencode }}"><button class="button button-outline button-small" type="submit" name="action" value="reject">Revoke approval</button></form>{% endif %}
